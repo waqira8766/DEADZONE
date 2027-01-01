@@ -51,5 +51,5 @@ priv fn lob_at_perch(mut g: Game, dmg: f32) {
     for zone in g.zones {
         if zone.kind==3u8 { return }
     }
-    g.zones.push(HazardZone {x:g.px,y:g.py,radius:55.0,dmg,life:1.18,max_life:1.18,tick_t:1.18,kind:3u8})
+    g.zones.push(HazardZone {source:20u64,x:g.px,y:g.py,radius:55.0,dmg,life:1.18,max_life:1.18,tick_t:1.18,kind:3u8})
 }

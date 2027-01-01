@@ -50,3 +50,11 @@ There are six survivors and twenty weapon families. Each weapon evolves at level
 The Input tab selects one of three saved layout slots. Each slot stores portrait and landscape positions independently. Toggle camera tips to see short instructions on first use in a session. In Aim, adjust field of view, center color, reticle shape and scoped speed. Use V or the shoulder arrow in third person. Gyro support depends on device permission and motion sensor availability. Calibrate while holding the device still.
 
 Use the HUD tab to reduce motion, increase contrast or hide secondary information. The Video tab includes a frame graph and an arena shortcut. Save any benchmark results before leaving the arena. Switching into the arena ends the current run.
+
+## Map and records
+
+Open Districts → Tactical Map to inspect cover, objectives, boss names and campaign unlocks. Pin open ground, select Free Run and follow the gold marker. Open the map from Pause to move or clear the pin. Spread two fingers to zoom or use the plus button. Drag to pan. The percentage resets the view. The deployment banner can be dismissed immediately.
+
+Tap Rank in the hangar to view your local profile. Every finished run awards 2 XP per kill, 120 per district secured and 200 for extraction. These ranks and commendations are cosmetic. Mastery increases every 10,000 damage dealt with that weapon. Effective damage excludes overkill. Skills and environmental damage have their own line. Boss damage is part of the total. Toggle DPS, damage numbers and streaks in Settings → HUD.
+
+The match report includes a grade, loot, weapon breakdown and event timeline. Extraction earns S. Three districts or 300 kills earn A. One district or 100 kills earn B. 25 kills earn C. Shorter attempts earn D. The last 20 reports are kept locally. Replay shows nearby threats and shots during roughly the final eight seconds of your last district. Drag the slider to inspect a moment before redeploying. The replay clears on reload or redeployment.

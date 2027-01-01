@@ -199,6 +199,7 @@
     .slots-panel { display: none; }
   }
 </style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css"><link rel="stylesheet" href="./settings.css">
+<link rel="stylesheet" href="./record.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -216,7 +217,20 @@
 <div id="lesson" hidden><progress max="3"></progress><span></span><button>SKIP</button><button>NEXT</button></div>
 <div id="xp-top"><div id="xp-fill"></div></div>
 
+<dialog id="atlas" aria-label="District map">
+<header><select id="chart-district" aria-label="District"></select><button id="chart-back" aria-label="Back">✕</button></header>
+<div id="chart-goal"></div><small id="chart-risk"></small>
+<canvas id="chart" width="900" height="660"></canvas>
+<div class="map-tools"><button id="chart-less" aria-label="Zoom out">−</button><button id="chart-scale" aria-label="Reset map">100%</button><button id="chart-more" aria-label="Zoom in">+</button><button id="chart-clear">Clear pin</button></div>
+<small id="chart-hint"></small>
+<footer><button id="chart-use"></button></footer>
+</dialog>
+<dialog id="file" aria-labelledby="file-title">
+  <header><div><small id="file-tag"></small><h2 id="file-title"></h2></div><button id="file-back" aria-label="Close">✕</button></header>
+  <nav></nav><section></section><footer></footer>
+</dialog>
 <div id="hud">
+  <button id="inbound" hidden></button>
   <div class="hud-top">
     <div class="left-col">
       <div class="glass hp-card">
@@ -233,7 +247,7 @@
 
     <div class="glass wave-card">
       <div class="clock-num" id="clock-txt">00:00</div>
-      <div class="wave-tag" id="wave-txt">WAVE 1</div>
+      <div id="dps" hidden></div><div class="wave-tag" id="wave-txt">WAVE 1</div>
       <div class="kills-sub"><span id="kills-txt">0</span> KILLS · <span id="score-txt">0</span></div>
     </div>
 
@@ -287,7 +301,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; EXTRACTION &nbsp; 1.7.1</span><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.8.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -309,6 +323,7 @@
 <div class="modal" id="workshop"><div class="modal-card"><div class="kicker">PERMANENT UPGRADES</div><h2>Workshop &nbsp; <span>⬡ <b id="balance"></b></span></h2><p id="shop-message">Earn salvage from kills, objectives and early boss calls. Upgrades apply to every survivor.</p><div id="tracks"></div><button class="deploy-btn" id="shop-back">BACK</button></div></div>
 <div class="modal" id="route-panel"><div class="modal-card">
   <header class="map-heading"><div><div class="kicker">OPERATIONS &nbsp; / &nbsp; 09 SECTORS</div><h2>Choose a district</h2></div><button id="back" aria-label="Close map selection">×</button></header>
+  <button id="chart-open">TACTICAL MAP   /   PLAN ROUTE ›</button>
   <button id="campaign" class="campaign-line"><b>Full campaign</b><span id="campaign-count"></span></button>
   <p id="mode-desc"></p>
   <div class="map-blurb"><strong>FREE RUN</strong> Select one district and try any handheld weapon. Earn salvage here. Clear the campaign route to unlock permanent kits.</div>
@@ -330,6 +345,7 @@
     <div class="kicker">PAUSED</div>
     <h2 style="margin:0 0 16px;font-size:26px">COMBAT PAUSED</h2>
     <p id="pause-ability"></p>
+    <button id="pause-map" class="option">TACTICAL MAP</button>
     <button id="pause-settings" class="option">⚙ SETTINGS <span id="fire-status"></span></button>
     <button id="camera-mode" class="option">CAMERA · WIDE</button>
     <p id="pause-guide"></p>
@@ -379,6 +395,7 @@
       <div class="c-box"><div class="c-val" id="go-kills">0</div><div class="c-lbl">KILLS</div></div>
     </div>
     <p id="haul"></p>
+    <button id="report-open" aria-haspopup="dialog">MATCH REPORT</button>
     <button class="deploy-btn" id="btn-retry" style="margin-bottom:10px">REDEPLOY</button>
     <button class="deploy-btn" id="btn-menu" style="background:#1e293b;box-shadow:none">CHANGE SURVIVOR</button>
   </div>
@@ -389,6 +406,8 @@ function bootError(e){let l=document.getElementById('loader');l.classList.remove
 window.addEventListener('error',e=>{if(e.message)bootError(e.message)});window.addEventListener('unhandledrejection',e=>bootError(e.reason));setTimeout(()=>{if(!window.readyDZ)bootError('Loading interrupted. Check your connection and enable WebGL 2.')},15000)
 </script><script type="module">
 import './controls.js';
+import {atlas} from './atlas.js';
+import {records} from './records.js';
 import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
 import {tactical} from './tactical.js';
 import {graph,teach} from './telemetry.js';
@@ -552,10 +571,10 @@ function playSfx(s1, s2) {
   if (s2 & 8) { oscShot(523, 0.12, "sine", 0.12, 784); setTimeout(() => oscShot(784, 0.18, "sine", 0.12, 1046), 85); }
 }
 
-// --- Blood WASM DZ12 Loader & Frame Decoder ---
+// --- Blood WASM DZ13 Loader & Frame Decoder ---
 async function loadWasm() {
   performance.mark("simulation-start");
-  const resp = await fetch("./game.wasm?v=dz12");
+  const resp = await fetch("./game.wasm?v=dz13");
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const bytes = new Uint8Array(await resp.arrayBuffer());
   const {instance}=await WebAssembly.instantiate(bytes,{});
@@ -569,7 +588,7 @@ function decodeFrame(memBuf, spanBig) {
   const ptr = Number(span & 0xffffffffn), len = Number(span >> 32n);
   const dv = new DataView(memBuf, ptr, len);
   let o = 0;
-  const magic=dv.getUint32(o,true);if(magic!==0x445A3132)throw Error("Incompatible game data. Refresh to update.");
+  const magic=dv.getUint32(o,true);if(magic!==0x445A3133)throw Error("Incompatible game data. Refresh to update.");
   o += 4;
   const phase = dv.getUint8(o++), heroId = dv.getUint8(o++), activeGun = dv.getUint8(o++), cageActive = dv.getUint8(o++) !== 0;
   const sfx1 = dv.getUint8(o++), sfx2 = dv.getUint8(o++);
@@ -687,7 +706,7 @@ function decodeFrame(memBuf, spanBig) {
     o += 17;
   }
 
-  let stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
+  let damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
   let energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
   let district=0,stage=0,objectiveDone=0,objectiveGoal=0,districtTime=0,targetX=0,targetY=0,targetRadius=0,targetProgress=0,cleared=0,banked=0,starter=255,endless=0;
   {
@@ -701,9 +720,10 @@ function decodeFrame(memBuf, spanBig) {
     cues=Array.from({length:byte()},()=>({kind:byte(),source:byte(),x:num(),y:num(),angle:num(),size:num()}));
     for(const b of bullets){b.radius=num();b.life=num();b.altitude=num();b.vz=num()}
     elevation=num();lift=num();mantle=num();land=num();roll=num();toX=num();toY=num();toZ=num();startDistrict=byte();spool=num();stance=num();slide=num();stamina=num();crouched=!!byte();
+    damage=Array.from({length:21},num);bossDamage=num();loot=Array.from({length:7},u32);
     if(o!==len)throw Error("Invalid game frame");
   }
-  return {stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
+  return {damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
     phase, heroId, activeGun, cageActive, sfx1, sfx2, upgOpts, wepLv, pasLv,
     worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
     hurtT, muzzleT, slashT, shakeT, comboT, orbitAng, droneAng, cageX, cageY, cageR,
@@ -1084,6 +1104,17 @@ const STICK_MAX = 56;
 let wasm = null, handle = 0n, lastPhase = -1, lastState = null, slotSig = "";
 
 labelCamera();
+let previewHandle=0n;
+const routeMap=atlas({state:()=>lastState,names:sectors,goals,bosses,weapons:WEAPONS,select:selectDistrict,
+  preview(i){
+    if(!previewHandle)previewHandle=wasm.dz_new(1729);
+    wasm.dz_action(previewHandle,4,0,0);
+    wasm.dz_action(previewHandle,14,i,0);
+    const span=wasm.dz_action(previewHandle,1,0,0);
+    return decodeFrame(wasm.memory.buffer,span);
+  }
+});
+const record=records(WEAPONS,HERO_PROFILES,sectors,prefs,getBest);
 const ops=operations((...args)=>{if(!paused)doAction(...args)});
 const pendingCues=[];
 function doAction(kind, a1 = 0, a2 = 0) {
@@ -1115,7 +1146,7 @@ function traverse(jump){
   doAction(jump?13:3,Math.round(x*1000),Math.round(y*1000));
 }
 window.addEventListener("keydown", (e) => {
-  if($('options').open)return;
+  if($('options').open||$('file').open||$('atlas').open)return;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code))touch.stopRun();
   if(e.code==='Space'&&e.target.tagName==='BUTTON'&&(paused||lastState?.phase!==1))return;
   keys.add(e.code);
@@ -1416,6 +1447,7 @@ function syncUI(st) {
   if(prefs.haptics&&st.phase===1&&st.hp<previousHp&&!lab)navigator.vibrate?.(16);
   previousHp=st.hp;
   ops.update(st);
+  if(!lab)record.observe(st);
   if(pov.active&&st.phase===1){
     const [mx,my]=getMoveVec(),length=Math.hypot(mx,my);
     const dx=length>.08?mx/length:Math.cos(pov.yaw),dy=length>.08?my/length:Math.sin(pov.yaw);
@@ -1492,7 +1524,7 @@ function syncUI(st) {
   } else elAlert.style.opacity = "0";
 
   const cTag = document.getElementById("combo-tag");
-  if (st.combo >= 3 && st.comboT > 0) { label(cTag,`KILLSTREAK x${st.combo}`); cTag.style.opacity = "1"; }
+  if (prefs.streak && st.combo >= 3 && st.comboT > 0) { label(cTag,`KILLSTREAK x${st.combo}`); cTag.style.opacity = "1"; }
   else cTag.style.opacity = "0";
 
   // Update 6 Active + 6 Passive Slots Grid
@@ -1708,6 +1740,7 @@ function render3DFrame(st, dt) {
   if (st.phase === 0) return;
 
   if(!st.blending){if(st.immersive)pov.overlay(st,ovCtx,W,H);else {drawField(st,W,H);mapControls.paint(st,W,H,stickL,stickR)}}
+  if(!st.blending&&st.phase===1)routeMap.compass(st,ovCtx,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
   if(!autoAttack&&st.phase===1){
     const firing=mouseDown||stickR.firing||trigger;
     ovCtx.save();ovCtx.textAlign='center';ovCtx.font='bold 11px monospace';

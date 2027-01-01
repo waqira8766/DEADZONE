@@ -8,6 +8,8 @@ Arena reset, four camera replays and synthetic frame scheduling were exercised i
 
 **Build 1.7.1** · Native tests and Chromium checks passed for crouch, slide, stamina recovery, simultaneous twin sticks, rotation, zoom and target toggling. The layout test also covers touch cancellation, sprint lock and saved controls.
 
+**Build 1.8** · 34 native tests passed. In Chromium, a match produced a timeline, source totals, grade, replay and saved mastery. Reopening the same profile after reload preserved the match without duplicating rewards. Previewed nine districts and placed a waypoint before deploying. The replay shows the final eight seconds from above and is available until redeployment or reload.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -69,14 +71,14 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 
 - [x] 021 · Make the lobby survivor rotatable and preview the held kit and outfit.
 - [x] 022 · Add an animated background with a low-power static fallback.
-- [ ] 023 · Add profile, rank, experience, mission alerts and quick deployment.
-- [ ] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
+- [x] 023 · Add profile, rank, experience, mission alerts and quick deployment.
+- [x] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
 - [ ] 025 · Add a workbench with exploded weapon views and attachment previews.
 - [ ] 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
 - [ ] 027 · Show evolution paths, passive requirements and animated upgrade previews.
-- [ ] 028 · Add a skippable deployment transition and final-moment replay.
-- [ ] 029 · Show a post-match timeline, damage by weapon, boss contribution, loot and grade.
-- [ ] 030 · Save match history, achievements, personal records and mastery progress.
+- [x] 028 · Add a skippable deployment transition and final-moment replay.
+- [x] 029 · Show a post-match timeline, damage by weapon, boss contribution, loot and grade.
+- [x] 030 · Save match history, achievements, personal records and mastery progress.
 
 **Phase check** — Choose a district, inspect a weapon, deploy and retry without losing settings.
 
@@ -118,7 +120,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 054 · Fade buildings that obscure the player and pull back during large encounters.
 - [ ] 055 · Add a radial weapon wheel, ability cooldown rings and quick item slots.
 - [ ] 056 · Add segmented health, armor, proximity arrows and a circular tactical radar.
-- [ ] 057 · Add configurable damage numbers, streaks and a live damage-per-second readout.
+- [x] 057 · Add configurable damage numbers, streaks and a live damage-per-second readout.
 - [ ] 058 · Add directional dash trails, readable attack zones and elite markers.
 - [ ] 059 · Pool enemies and effects, instance distant crowds and reduce distant animation work.
 - [ ] 060 · Benchmark 50, 100, 200 and 500 enemies. Choose a stable cap per device.

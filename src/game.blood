@@ -100,6 +100,7 @@ pub struct Zombie {
     pub hit_t: f32
     pub atk_cd: f32
     pub atk_anim: f32
+    pub burn_source: u64
     pub burn_t: f32
     pub shock_t: f32
     pub chill_t: f32
@@ -142,6 +143,7 @@ pub struct Bullet {
 }
 
 pub struct HazardZone {
+    pub source: u64
     pub x: f32
     pub y: f32
     pub radius: f32
@@ -267,6 +269,9 @@ pub struct Game {
     pub p_max_hp: f32
     pub p_walk_t: f32
 
+    pub damage: [f32; 21]
+    pub boss_damage: f32
+    pub loot: [u32; 7]
     pub wep_lv: [u16; 20]
     pub wep_cd: [f32; 20]
     pub pas_lv: [u8; 8]
@@ -503,6 +508,9 @@ pub fn Game.new(seed: u32) -> Game {
         p_hp: 135.0
         p_max_hp: 135.0
         p_walk_t: 0.0
+        damage: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        boss_damage: 0.0
+        loot: [0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32]
         wep_lv: [1u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16, 0u16]
         wep_cd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         pas_lv: [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
@@ -866,10 +874,25 @@ priv fn nearest_zombie_idx(g: Game, max_dist: f32) -> i64 {
     best
 }
 
-priv fn hit_zombie(mut g: Game, zi: u64, base_dmg: f32, kb_x: f32, kb_y: f32, elem: u8) {
+// Weapon slots 0..19 and a separate bucket for skills and environmental damage.
+priv fn projectile_weapon(kind:u8) -> u64 {
+    if kind==2u8 {return WEP_RAIL}
+    if kind==3u8 {return WEP_MOLOTOV}
+    if kind==5u8 {return WEP_KATANA}
+    kind.to_u64()
+}
+
+priv fn credit_damage(mut g:Game, source:u64, hp:f32, raw:f32, boss:bool) {
+    let amount=std.f32.max(0.0,std.f32.min(raw,hp))
+    g.damage[source]=g.damage[source]+amount
+    if boss { g.boss_damage+=amount }
+}
+
+priv fn hit_zombie(mut g: Game, source:u64, zi: u64, base_dmg: f32, kb_x: f32, kb_y: f32, elem: u8) {
     if zi >= g.zombies.len() { return }
     let is_crit = rand_f32(mut g) < crit_chance(g)
     let dmg = base_dmg * atk_mult(g) * (if is_crit { 1.85 } else { 1.0 })
+    credit_damage(mut g,source,g.zombies[zi].hp,dmg,g.zombies[zi].kind==Z_BOSS)
     g.zombies[zi].hp = g.zombies[zi].hp - dmg
     g.zombies[zi].hit_t = 0.12
     let knd = g.zombies[zi].kind
@@ -877,18 +900,18 @@ priv fn hit_zombie(mut g: Game, zi: u64, base_dmg: f32, kb_x: f32, kb_y: f32, el
     g.zombies[zi].vx = g.zombies[zi].vx + kb_x * kb_res
     g.zombies[zi].vy = g.zombies[zi].vy + kb_y * kb_res
     if elem == 2u8 { g.zombies[zi].shock_t = std.f32.max(g.zombies[zi].shock_t, 0.48) }
-    if elem == 3u8 { g.zombies[zi].burn_t = 2.8 }
+    if elem == 3u8 { g.zombies[zi].burn_t = 2.8; g.zombies[zi].burn_source=source }
     if elem == 4u8 { g.zombies[zi].chill_t = 2.2 }
     let pop_k = if elem >= 2u8 { elem } else if is_crit { 1u8 } else { 0u8 }
     add_popup(mut g, g.zombies[zi].x, g.zombies[zi].y, dmg.to_u32(), pop_k)
     g.sfx1 = g.sfx1 | 16u8
 }
 
-priv fn explode_at(mut g: Game, cx: f32, cy: f32, radius: f32, dmg: f32, hurt_player: bool) {
+priv fn explode_at(mut g: Game, source:u64, cx: f32, cy: f32, radius: f32, dmg: f32, hurt_player: bool) {
     cue(mut g,0u8,0u8,cx,cy,0.0,radius)
     g.shake_t = clamp_f32(g.shake_t + 0.36, 0.0, 0.58)
     add_decal(mut g, cx, cy, radius * 0.55, 2u8)
-    g.zones.push(HazardZone { x: cx, y: cy, radius: radius * 0.62, dmg: 22.0, life: 2.5, max_life: 2.5, tick_t: 0.0, kind: 0u8 })
+    g.zones.push(HazardZone {source:source, x: cx, y: cy, radius: radius * 0.62, dmg: 22.0, life: 2.5, max_life: 2.5, tick_t: 0.0, kind: 0u8 })
     for _ in 0u64..22u64 {
         let a = rand_range(mut g, 0.0, 6.28318)
         let sp = rand_range(mut g, 80.0, 410.0)
@@ -899,7 +922,7 @@ priv fn explode_at(mut g: Game, cx: f32, cy: f32, radius: f32, dmg: f32, hurt_pl
         let dx = z.x - cx
         let dy = z.y - cy
         if dx * dx + dy * dy <= radius * radius {
-            hit_zombie(mut g, zi, dmg, dx * 2.4, dy * 2.4, 3u8)
+            hit_zombie(mut g,source, zi, dmg, dx * 2.4, dy * 2.4, 3u8)
         }
     }
     if hurt_player {
@@ -920,7 +943,7 @@ priv fn damage_barrel(mut g: Game, bi: u64, dmg: f32) {
         g.barrels[bi].respawn_t = 16.0
         let bx = g.barrels[bi].x
         let by = g.barrels[bi].y
-        explode_at(mut g, bx, by, 195.0, 210.0, false)
+        explode_at(mut g,20u64, bx, by, 195.0, 210.0, false)
     }
 }
 
@@ -996,7 +1019,7 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
         x: sx, y: sy, vx: 0.0, vy: 0.0
         hp, max_hp: hp, radius, speed, dmg
         hit_t: 0.0, atk_cd: rand_range(mut g, 0.4, 1.2), atk_anim: 0.0
-        burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: rand_range(mut g, 0.0, 6.0)
+        burn_source: 20u64, burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: rand_range(mut g, 0.0, 6.0)
         phase_t: 2.4, charge_vx: 0.0, charge_vy: 0.0, kind
     })
 }
@@ -1132,7 +1155,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
                         // Sky-to-ground orbital Supercell bolt!
                         g.beams.push(BeamFx { x1: zx, y1: zy, x2: zx, y2: zy, life: 0.30, kind: 2u8, evo: 1u8 })
                     }
-                    hit_zombie(mut g, cur, dmg, (zx - prev_x) * 0.4, (zy - prev_y) * 0.4, 2u8)
+                    hit_zombie(mut g,WEP_TESLA, cur, dmg, (zx - prev_x) * 0.4, (zy - prev_y) * 0.4, 2u8)
                     spawn_burst(mut g, zx, zy, 0.0, -1.0, 4u64, 6u8)
                     prev_x = zx; prev_y = zy
                     let next_i: i64 = -1
@@ -1198,7 +1221,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
                     let dy = z.y - by
                     let rr = 26.0 * aoem + z.radius
                     if dx * dx + dy * dy <= rr * rr {
-                        hit_zombie(mut g, zi, dmg, (z.x - g.px) * 1.6, (z.y - g.py) * 1.6, 4u8)
+                        hit_zombie(mut g,WEP_CHAKRAM, zi, dmg, (z.x - g.px) * 1.6, (z.y - g.py) * 1.6, 4u8)
                         cue(mut g,3u8,5u8,bx,by,std.f32.atan2(dy,dx),1.0)
                         spawn_burst(mut g, bx, by, dx, dy, 2u64, 7u8)
                     }
@@ -1511,7 +1534,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                 let dy = z.y - fz.y
                 let rr = fz.radius + z.radius
                 if dx * dx + dy * dy <= rr * rr {
-                    hit_zombie(mut g, zi, fz.dmg, 0.0, 0.0, if fz.kind == 2u8 { 2u8 } else { 3u8 })
+                    hit_zombie(mut g,fz.source, zi, fz.dmg, 0.0, 0.0, if fz.kind == 2u8 { 2u8 } else { 3u8 })
                 }
             }
         }
@@ -1577,13 +1600,13 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
 
         if b.kind == 3u8 && dead {
             let rad = (82.0 + b.evo.to_f32() * 32.0) * aoem
-            g.zones.push(HazardZone { x: b.x, y: b.y, radius: rad, dmg: b.dmg, life: 3.6, max_life: 3.6, tick_t: 0.0, kind: b.evo })
+            g.zones.push(HazardZone {source:projectile_weapon(b.kind), x: b.x, y: b.y, radius: rad, dmg: b.dmg, life: 3.6, max_life: 3.6, tick_t: 0.0, kind: b.evo })
             add_decal(mut g, b.x, b.y, rad * 0.6, 2u8)
             cue(mut g,1u8,b.evo,b.x,b.y,0.0,rad)
             g.sfx1 = g.sfx1 | 2u8
         } else if b.kind == 7u8 && dead {
             let rad = (95.0 + b.evo.to_f32() * 38.0) * aoem
-            g.zones.push(HazardZone { x: b.x, y: b.y, radius: rad, dmg: b.dmg, life: 3.2, max_life: 3.2, tick_t: 0.0, kind: 2u8 })
+            g.zones.push(HazardZone {source:projectile_weapon(b.kind), x: b.x, y: b.y, radius: rad, dmg: b.dmg, life: 3.2, max_life: 3.2, tick_t: 0.0, kind: 2u8 })
             g.sfx1 = g.sfx1 | 8u8
         } else if !dead && (b.kind == 4u8 || b.kind == 9u8) {
             let dx = b.x - g.px
@@ -1612,7 +1635,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                     b.hit_id = z.id
                     let element: u8 = if b.kind == 15u8 { 3u8 } else if b.kind == 12u8 || b.kind == 19u8 { 4u8 } else if b.kind == 17u8 { 2u8 } else { 0u8 }
                     let push: f32 = if b.kind==16u8 { 3.6 } else { 1.0 }
-                    hit_zombie(mut g, zi, b.dmg*(if headshot {1.65} else {1.0}), b.vx*push, b.vy*push, element)
+                    hit_zombie(mut g,projectile_weapon(b.kind), zi, b.dmg*(if headshot {1.65} else {1.0}), b.vx*push, b.vy*push, element)
                     if b.kind==17u8 || b.kind==19u8 { discharge(mut g,zi,b) }
                     cue(mut g,3u8,b.kind,z.x,z.y,std.f32.atan2(b.vy,b.vx),if headshot { 3.0 } else if z.kind==Z_BRUTE || z.kind==Z_BOSS { 2.0 } else { 1.0 })
                     spawn_burst(mut g, b.x, b.y, b.vx, b.vy, 3u64, 0u8)
@@ -1624,7 +1647,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                                 let sx2 = g.zombies[zj].x - b.x
                                 let sy2 = g.zombies[zj].y - b.y
                                 if sx2 * sx2 + sy2 * sy2 <= 65.0 * 65.0 {
-                                    hit_zombie(mut g, zj, b.dmg * 0.5, sx2, sy2, 3u8)
+                                    hit_zombie(mut g,projectile_weapon(b.kind), zj, b.dmg * 0.5, sx2, sy2, 3u8)
                                 }
                             }
                         }
@@ -1648,7 +1671,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
 
         if dead {
             if b.kind == 13u8 {
-                explode_at(mut g, b.x, b.y, (100.0 + b.evo.to_f32() * 25.0) * aoem, b.dmg, false)
+                explode_at(mut g,WEP_GRENADE, b.x, b.y, (100.0 + b.evo.to_f32() * 25.0) * aoem, b.dmg, false)
             }
             let last = g.bullets.len() - 1u64
             g.bullets[bi] = g.bullets[last]
@@ -1667,6 +1690,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         let z = g.zombies[zi]
         if z.burn_t > 0.0 {
             z.burn_t = clamp_f32(z.burn_t - dt, 0.0, 5.0)
+            credit_damage(mut g,z.burn_source,z.hp,15.0*dt,z.kind==Z_BOSS)
             z.hp = z.hp - 15.0 * dt
         }
         if z.hp <= 0.0 {
@@ -1686,7 +1710,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                 let last = g.zombies.len() - 1u64
                 g.zombies[zi] = g.zombies[last]
                 let _ = try g.zombies.pop()
-                explode_at(mut g, bx, by, 130.0, 95.0, true)
+                explode_at(mut g,20u64, bx, by, 130.0, 95.0, true)
                 continue
             }
 
@@ -1911,6 +1935,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         }
         let picked = d2 <= (PLAYER_RADIUS + 20.0) * (PLAYER_RADIUS + 20.0)
         if picked {
+            if p.kind<7u8 {g.loot[p.kind.to_u64()]+=1u32}
             g.sfx1 = g.sfx1 | 128u8
             if p.kind == PICK_XP_SM { gain_xp(mut g, 11u32) }
             else if p.kind == PICK_XP_MD { gain_xp(mut g, 24u32) }
@@ -1923,7 +1948,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                     if g.pickups[mi].kind <= PICK_XP_LG { g.pickups[mi].magnetized = true }
                 }
             } else if p.kind == PICK_NUKE {
-                explode_at(mut g, p.x, p.y, 460.0, 320.0, false)
+                explode_at(mut g,20u64, p.x, p.y, 460.0, 320.0, false)
             } else if p.kind == PICK_CHEST {
                 g.score = g.score + 600u32
                 g.p_hp = clamp_f32(g.p_hp + 35.0, 0.0, g.p_max_hp)
@@ -1981,7 +2006,7 @@ priv fn push_f32_le(mut out: std.bytes.Bytes, v: f32) {
 
 pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.clear()
-    out.push_u32_le(0x445A_3132u32) // DZ12 includes stance and stamina.
+    out.push_u32_le(0x445A_3133u32) // DZ13 adds combat and pickup totals.
     out.push_byte(g.phase)
     out.push_byte(g.hero_id)
     out.push_byte(g.active_gun)
@@ -2182,6 +2207,9 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     push_f32_le(mut out,g.slide)
     push_f32_le(mut out,g.stamina)
     out.push_byte(if g.crouched {1u8} else {0u8})
+    for i in 0u64..21u64 { push_f32_le(mut out,g.damage[i]) }
+    push_f32_le(mut out,g.boss_damage)
+    for i in 0u64..7u64 { out.push_u32_le(g.loot[i]) }
 }
 
 // The developer arena owns its own Game instance. Keep sector progression

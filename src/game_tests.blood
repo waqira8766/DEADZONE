@@ -21,7 +21,7 @@ test "tesla electric weapon chains lightning and shocks zombies" {
         id: 1u32,
         x: g.px + 100.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
         radius: 16.0, speed: 80.0, dmg: 10.0, hit_t: 0.0, atk_cd: 1.0, atk_anim: 0.0
-        burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+        burn_source: 20u64, burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
     })
     g.step(1.0 / 60.0, 0.0, 0.0, 0.0, false)
     assert g.beams.len() >= 1u64
@@ -52,14 +52,14 @@ test "boss spawn activates laser cage arena and killing boss drops chest" {
     assert g.pickups.len() >= 1u64
 }
 
-test "encode_frame writes DZ12 header" {
+test "encode_frame writes DZ13 header" {
     let g = Game.new(99u32)
     g.start_run()
     let out = std.bytes.Bytes.new()
     g.encode_frame(mut out)
     let v = out.view_of()
     assert v.len() > 100u64
-    assert v[0] == 0x32u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
+    assert v[0] == 0x33u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
 }
 
 test "nine objectives and boss fights lead to extraction with earned kits" {
@@ -112,6 +112,7 @@ test "equipment hits chill burn or detonate on contact" {
         g.zombies[0].x = g.px + 56.0
         g.zombies[0].y = g.py
         g.step(0.05, 0.0, 0.0, 0.0, false)
+        assert g.damage[gun.to_u64()]>0.0
         if gun == 12u8 { assert g.zombies[0].chill_t > 0.0 }
         if gun == 13u8 { assert g.zones.len() > 0u64 }
         if gun == 15u8 { assert g.zombies[0].burn_t > 0.0 }
@@ -238,7 +239,7 @@ test "infected windup gives time to evade before contact" {
             id: 500u32,
             x: g.px + 29.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
             radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
-            burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+            burn_source: 20u64, burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
         })
         g.step(0.1,0.0,0.0,0.0,false)
         assert g.zombies[0].atk_anim > 0.55 && g.p_hp == g.p_max_hp
@@ -256,7 +257,7 @@ test "manual mode waits for input across the entire loadout" {
     g.zombies.push(Zombie {
         id: 550u32, x: g.px + 91.0, y: g.py, vx: 0.0, vy: 0.0, hp: 1000.0, max_hp: 1000.0
         radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
-        burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+        burn_source: 20u64, burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
     })
     for i in 0u64..WEAPON_COUNT { g.wep_lv[i] = 1u16; g.wep_cd[i] = 0.0 }
     g.step(0.10,0.0,0.0,0.0,false)
@@ -371,4 +372,19 @@ test "arena resets without progression" {
     assert g.kills==1u32 && g.earned==0u32 && g.zombies.len()==0u64
     open_arena(mut g,1729u32,256u32)
     assert g.kills==0u32 && g.px==1500.0 && g.zombies.len()==1u64
+}
+
+test "combat ledger caps overkill, tracks boss health and clears on redeploy" {
+    let g=Game.new(951u32)
+    g.start_run()
+    g.zombies.clear()
+    spawn_zombie(mut g,2u8)
+    g.zombies[0].hp=33.0
+    hit_zombie(mut g,WEP_RAIL,0u64,500.0,0.0,0.0,0u8)
+    hit_zombie(mut g,WEP_RIFLE,0u64,50.0,0.0,0.0,0u8)
+    assert g.damage[WEP_RAIL]==33.0 && g.damage[WEP_RIFLE]==0.0
+    assert g.boss_damage==33.0
+    assert projectile_weapon(5u8)==WEP_KATANA && projectile_weapon(2u8)==WEP_RAIL
+    g.start_run()
+    assert g.damage[WEP_RAIL]==0.0 && g.boss_damage==0.0
 }

@@ -35,7 +35,7 @@ priv fn activate(mut g: Game) {
     } else if id == HERO_PYRO {
         for i in 0u64..6u64 {
             let a = i.to_f32() * 1.047198
-            explode_at(mut g,g.px+std.f32.cos(a)*153.0,g.py+std.f32.sin(a)*153.0,175.0,115.0,false)
+            explode_at(mut g,20u64,g.px+std.f32.cos(a)*153.0,g.py+std.f32.sin(a)*153.0,175.0,115.0,false)
         }
     } else {
         let r: f32 = if id == HERO_RONIN { 245.0 } else if id == HERO_VOLT { 440.0 } else { 650.0 }
@@ -45,14 +45,14 @@ priv fn activate(mut g: Game) {
             let dy = z.y - g.py
             if dx*dx+dy*dy > r*r { continue }
             if id == HERO_RONIN {
-                hit_zombie(mut g,i,325.0,dx*8.0,dy*8.0,0u8)
+                hit_zombie(mut g,20u64,i,325.0,dx*8.0,dy*8.0,0u8)
                 g.beams.push(BeamFx {x1:g.px,y1:g.py,x2:z.x,y2:z.y,life:0.25,kind:4u8,evo:1u8})
             } else if id == HERO_VOLT {
-                hit_zombie(mut g,i,125.0,0.0,0.0,2u8)
+                hit_zombie(mut g,20u64,i,125.0,0.0,0.0,2u8)
                 g.zombies[i].shock_t = 2.0
                 g.beams.push(BeamFx {x1:z.x,y1:z.y,x2:z.x,y2:z.y,life:0.28,kind:2u8,evo:1u8})
             } else {
-                hit_zombie(mut g,i,80.0,0.0,0.0,4u8)
+                hit_zombie(mut g,20u64,i,80.0,0.0,0.0,4u8)
             }
         }
         if id == HERO_RONIN { g.dash_cd = 0.0 }
@@ -78,7 +78,7 @@ priv fn reroll(mut g: Game) {
 priv fn strike(mut g: Game, x: f32, y: f32, radius:f32, dmg:f32, delay:f32) {
     // Discard offshore impacts. Clamping piles several warnings on one edge.
     if x < 20.0 || y < 20.0 || x > WORLD_W-20.0 || y > WORLD_H-20.0 { return }
-    g.zones.push(HazardZone {x,y,radius,dmg,life:delay,max_life:delay,tick_t:delay,kind:3u8})
+    g.zones.push(HazardZone {source:20u64,x,y,radius,dmg,life:delay,max_life:delay,tick_t:delay,kind:3u8})
 }
 
 // A rotating fork blossoms from the marked position. Stepping backward or
@@ -144,6 +144,6 @@ priv fn bombard(mut g: Game, rage: bool) {
         let x = g.px + std.f32.cos(b) * r
         let y = g.py + std.f32.sin(b) * r
         let t = 1.48 + i.to_f32() * 0.11
-        g.zones.push(HazardZone {x,y,radius:104.0,dmg:22.0+g.district.to_f32()*2.0,life:t,max_life:t,tick_t:t,kind:3u8})
+        g.zones.push(HazardZone {source:20u64,x,y,radius:104.0,dmg:22.0+g.district.to_f32()*2.0,life:t,max_life:t,tick_t:t,kind:3u8})
     }
 }

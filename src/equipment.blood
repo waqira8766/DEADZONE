@@ -139,7 +139,7 @@ priv fn discharge(mut g: Game, index: u64, b: Bullet) {
         let zx=g.zombies[i].x
         let zy=g.zombies[i].y
         if (zx-x)*(zx-x)+(zy-y)*(zy-y)>reach*reach { continue }
-        hit_zombie(mut g,i,b.dmg*(if arc { 0.62 } else { 0.32 }),0.0,0.0,if arc {2u8} else {4u8})
+        hit_zombie(mut g,projectile_weapon(b.kind),i,b.dmg*(if arc { 0.62 } else { 0.32 }),0.0,0.0,if arc {2u8} else {4u8})
         g.beams.push(BeamFx{x1:x,y1:y,x2:zx,y2:zy,life:0.14,kind:if arc {0u8} else {1u8},evo:0u8})
         left-=1u64
         if left==0u64 { break }

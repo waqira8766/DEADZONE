@@ -1,6 +1,6 @@
 # DEADZONE • Extraction
 
-**1.7** · Browser and Android · Single player
+**1.8** · Browser and Android · Single player
 
 Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 
@@ -43,6 +43,8 @@ Run the relevant command from the repository root. Generated packages go in the 
 ## Browser checks
 
 With the web directory served locally, run `node tools/smoke.cjs http://127.0.0.1:8765/`. Set `PLAYWRIGHT_CORE` to the installed Playwright Core package directory and `CHROME_BINARY` to the Chromium executable if they are outside the default locations. The test opens all nine maps, checks weapon IDs and traversal, and verifies the hangar controls at five viewport sizes. The test page injects a fixed clock for reproducible movement. Run `node tools/touch.cjs` with the same server and browser settings to check layout editing, multi-touch aiming, sprint lock, camera changes and canceled gestures.
+
+The same arguments work with `tools/movement.cjs` for stance and gestures, `tools/records.cjs` for reports and save persistence, and `tools/atlas.cjs` for map planning and waypoints.
 
 ## Models
 

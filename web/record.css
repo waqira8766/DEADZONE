@@ -1,0 +1,54 @@
+#menu-screen #dossier{font:11px Plex;color:var(--mint);border-color:#75e2c55e;white-space:nowrap}
+#file{padding:0;width:min(94vw,575px);max-width:100%;max-height:94dvh;margin:auto;color:#f6f1e7;background:linear-gradient(145deg,#19282b,#0c1416 75%);border:1px solid #698781;box-shadow:0 20px 80px #000b;touch-action:pan-y}
+#file[open]{display:flex;flex-direction:column}
+#file::backdrop{background:#03090bcc}
+#file header,#file nav,#file footer,#file .entry,#file .history,#file .replay-controls{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#file header{padding:18px 19px 13px;border-top:3px solid var(--mint)}
+#file h2{font:clamp(22px,4vw,30px) Anton,sans-serif;letter-spacing:.02em;text-transform:uppercase;margin:3px 0 0}
+#file h3{font:12px Plex;letter-spacing:.12em;color:#ffb574;margin:24px 0 7px}
+#file small,#file b,#file-tag,#file .earned{font:12px Plex;color:var(--mint)}
+#file small{display:block;font-size:11px;color:#aec9c4}
+#file #file-tag{color:var(--mint);text-transform:uppercase}
+#file button,#report-open{font:17px Barlow,sans-serif;color:var(--paper);background:#18292e;border:1px solid #85a29a52;min-height:40px;padding:6px 12px}
+#file nav{gap:0;border-bottom:1px solid #73cbb046}
+#file nav button{flex:1;padding:6px 2px;border:0;border-bottom:2px solid transparent;font-size:16px}
+#file nav [aria-pressed=true]{color:var(--mint);background:#213b38;border-color:currentColor}
+#file section{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding:6px 19px 19px;min-height:0;font:18px Barlow,sans-serif}
+#file .entry{padding:11px 0 6px;border-top:1px solid #afffe312}
+#file b{text-align:right;flex-shrink:0}
+#file .pending b{color:#a7b9b5}
+#file progress{display:block;width:100%;height:5px;accent-color:var(--mint);margin:4px 0 10px}
+#file .history{width:100%;margin:7px 0;text-align:left}
+#file .history div{flex:1}
+#file .history strong{font:28px Anton;color:#ffbb68;min-width:1em}
+#file footer{padding:10px 19px;border-top:1px solid #afffe324}
+#file footer button{width:100%;background:#8ae4c8;color:#101d1f;letter-spacing:.1em}
+#file canvas{position:static;display:block;width:100%;height:auto;margin-top:8px}
+#file .replay-controls{margin:8px 0}
+#file input{min-width:0;flex:1;accent-color:var(--mint);touch-action:none;height:36px}
+#report-open{width:100%;color:var(--mint);margin-bottom:12px}
+#ov-over .modal-card{max-height:94dvh;overflow-y:auto;touch-action:pan-y}
+#hud #inbound{position:absolute;left:50%;top:31%;transform:translateX(-50%);max-width:88vw;pointer-events:auto;white-space:nowrap;color:#e0fff5;background:#0b1b1de6;border:0;border-left:3px solid var(--mint);padding:10px 16px;font:13px Plex;animation:insert .28s ease-out}
+@keyframes insert{from{opacity:0;transform:translate(-50%,-12px)}}
+#dps{font:11px Plex;color:var(--mint)}
+@media(max-width:520px){#menu-screen .menu-top>span{display:none}#menu-screen #dossier{padding:0 6px;font-size:10px}#file b{font-size:11px}}
+@media(max-width:368px){#menu-screen .menu-top>button{padding:0 5px;font-size:9px}}
+@media(max-height:490px){#file header{padding:5px 12px}#file h2{font-size:21px}#file footer{padding:5px 12px}#file nav button,#file footer button{min-height:34px}#file canvas{width:min(100%,calc(175dvh - 380px));margin:2px auto}}
+#atlas{width:min(96vw,680px);max-height:96dvh;margin:auto;padding:12px 15px;color:var(--paper);border:1px solid #64847f;background:#112023;overflow:auto;touch-action:pan-y}
+#atlas::backdrop{background:#02080ae6}
+#atlas header,#atlas footer,#atlas .map-tools{display:flex;align-items:center;gap:6px}
+#atlas button,#atlas select,#chart-open{font:17px Barlow,sans-serif;border:1px solid #91e3cc50;color:var(--mint);background:#1e3437;padding:5px 12px;min-height:39px}
+#atlas select,#atlas #chart-use,#chart-open{flex:1;width:100%;text-align:center}
+#atlas #chart-use{background:var(--mint);color:#142025}
+#atlas button:disabled{opacity:.44}
+#atlas .map-tools{justify-content:center}
+#chart{position:static;display:block;width:min(100%,75dvh);height:auto;touch-action:none;margin:8px auto;outline:1px solid #416465}
+#atlas #chart-risk,#atlas #chart-hint{display:block;font:11px/1.45 Plex;color:#c1d2ce;margin:4px 0 8px}
+#atlas #chart-goal{margin-top:9px;font-size:18px}
+#chart-open{margin-bottom:10px}
+@media(orientation:landscape) and (max-height:550px){
+ #atlas[open]{display:grid;grid-template-columns:1.4fr 1fr;gap:5px 14px;width:min(96vw,800px)}
+ #chart{grid-row:1/7;align-self:center;width:min(100%,115dvh)}
+ #atlas #chart-goal,#atlas #chart-risk,#atlas #chart-hint{margin:0}
+ #atlas button,#atlas select{font-size:15px;min-width:0;padding:4px 8px;min-height:35px}
+}

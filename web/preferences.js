@@ -7,7 +7,7 @@ const defaults={
   shake:100,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,haptics:false,
   master:90,ambience:70,effects:100,scale:100,shadow:'Auto',particles:'Auto',battery:false,
   fps:'60',monitor:false,tips:false,cross:'Classic',reticle:'Mint',fov:0,
-  numbers:true,profile:'Standard',gyro:'Off',gyroGain:100,still:false
+  streak:true,dps:false,numbers:true,profile:'Standard',gyro:'Off',gyroGain:100,still:false
 };
 export const prefs={...defaults};
 try{
@@ -119,6 +119,8 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
   field('HUD','palette','Danger palette',['Standard','Blue and gold','Purple and lime']);
   field('HUD','contrast','High contrast');
   field('HUD','numbers','Damage numbers');
+  field('HUD','streak','Kill streaks');
+  field('HUD','dps','Damage per second');
   field('HUD','reduce','Reduce motion');
   field('HUD','shake','Camera shake',[0,100,5]);
   field('Video','fps','Frame limit',['30','45','60']);
