@@ -1,7 +1,7 @@
 // A replay uses the same 3,600 inputs in every view, independent of frame pacing.
 const views=['Wide','Close','Third person','First person'];
 const round=n=>Math.round(n*100)/100;
-export function arena({weapons,reset,step,pov,renderer,state}){
+export function arena({weapons,sectors,spawn,reset,step,pov,renderer,state}){
   const outer=document.createElement('aside');
   outer.id='lab';
   outer.innerHTML=`<style>
@@ -16,8 +16,11 @@ export function arena({weapons,reset,step,pov,renderer,state}){
   <label>Count<input id="count" type="number" min="1" max="500" value="1"></label>
   <label>Weapon<select id="weapon"></select></label>
   <label>Infected<select id="kind"></select></label>
+  <label>District<select id="lab-district"></select></label>
+  <label>Weapon level<input id="lab-lv" type="number" min="1" max="36" value="1"></label>
   <label>Weather<select id="sky"></select></label>
   <label>View<select id="view"></select></label>
+  <button id="reinforce">Add wave</button><button id="lab-boss">Add boss</button>
   <button id="apply">Apply & reset</button><button id="suite">All views · 4 min</button>
   <button id="report">Export JSON</button><button id="leave">Exit arena</button></section>`;
   document.body.append(outer);
@@ -27,19 +30,27 @@ export function arena({weapons,reset,step,pov,renderer,state}){
   }
   options('weapon',weapons.map((w,i)=>i===5||i===6?'':w.name));
   options('kind',['Walker','Runner','Brute','Spitter','Boomer','Elite']);
-  options('sky',['Rain','Dry','Fog']);options('view',views);
+  options('lab-district',sectors);options('sky',['Rain','Dry','Fog']);options('view',views);
   get('view').value=pov.mode;
   let config,frames=[],ticks=0,prior=0,started=0,running=false,series=false,lastShow=0;
   const results=[];
   const integer=(id,limit)=>Math.min(limit,Math.max(1,Math.trunc(+get(id).value)||1));
   function begin(play=false,all=false,view=+get('view').value){
-    config={seed:integer('seed',2147483647),count:integer('count',500),kind:+get('kind').value,weapon:+get('weapon').value,weather:+get('sky').value,view};
+    config={district:+get('lab-district').value,level:integer('lab-lv',36),seed:integer('seed',2147483647),count:integer('count',500),kind:+get('kind').value,weapon:+get('weapon').value,weather:+get('sky').value,view};
     for(const id of ['seed','count','view'])get(id).value=config[id];
+    get('lab-lv').value=config.level;
     running=play;series=all;started=prior=ticks=lastShow=0;frames=[];
     panel.hidden=true;
     reset(config);
     get('go').textContent=play?'STOP':'REPLAY 60s';
   }
+  function add(boss){
+    if(running)return;
+    spawn(boss?6:+get('kind').value,boss?1:integer('count',500));
+    panel.hidden=true;
+  }
+  get('reinforce').onclick=()=>add(false);
+  get('lab-boss').onclick=()=>add(true);
   get('showlab').onclick=()=>{panel.hidden=!panel.hidden};
   get('resetlab').onclick=get('apply').onclick=()=>begin();
   get('go').onclick=()=>begin(!running);
@@ -73,7 +84,7 @@ export function arena({weapons,reset,step,pov,renderer,state}){
     if(ticks<3600)return;
     const ms=frames.map(f=>f[0]).sort((a,b)=>a-b);
     const peak=i=>Math.max(...frames.map(f=>f[i]));
-    const entry={build:'1.8.0',camera:views[config.view],config,width:innerWidth,height:innerHeight,ratio:renderer.getPixelRatio(),agent:navigator.userAgent,
+    const entry={build:'1.9.0',camera:views[config.view],config,width:innerWidth,height:innerHeight,ratio:renderer.getPixelRatio(),agent:navigator.userAgent,
       seconds:round((now-started)/1000),ticks,frames:frames.length,fps:round(1000*frames.length/(now-started)),
       medianMs:round(ms[Math.floor(ms.length/2)]),p95Ms:round(ms[Math.floor(ms.length*.95)]),
       slowestMs:ms.slice(-5).reverse().map(round),peakCalls:peak(1),peakEnemies:peak(2),peakGeometry:peak(3),peakTextures:peak(4),kills:st.kills};
@@ -82,5 +93,6 @@ export function arena({weapons,reset,step,pov,renderer,state}){
     else{running=false;get('go').textContent='REPLAY 60s';readout.textContent=entry.fps+' FPS · export ready';lastShow=now+5000}
   }
   begin();
+  if(new URLSearchParams(location.search).get('play')==='1')panel.hidden=false;
   return {get running(){return running},get weather(){return config.weather},advance,sample,results,abort(){if(running)begin()}};
 }

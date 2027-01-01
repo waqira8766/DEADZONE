@@ -217,6 +217,29 @@
 <div id="lesson" hidden><progress max="3"></progress><span></span><button>SKIP</button><button>NEXT</button></div>
 <div id="xp-top"><div id="xp-fill"></div></div>
 
+<div id="photo" hidden>
+<div id="pan" aria-label="Drag to look around"></div>
+<header><button id="photo-exit">‹ PAUSE</button>
+<select id="tone" aria-label="Filter"><option value="none">Original</option><option value="grayscale(1) contrast(1.28)">Silver</option><option value="sepia(.45) saturate(1.4) contrast(1.14)">Ember</option><option value="hue-rotate(24deg) saturate(.62) brightness(1.22)">Glacier</option></select>
+<button id="photo-home">RESET</button><button id="photo-clean">HIDE</button><button id="photo-save">CAPTURE</button></header>
+<div id="fly" aria-label="Camera stick"><i></i></div>
+<footer><label for="photo-fov">FOV</label><input id="photo-fov" type="range" min="20" max="95"></footer>
+<aside><button id="rise" aria-label="Fly up">↑</button><button id="lower" aria-label="Fly down">↓</button></aside>
+<div id="photo-preview" hidden><img id="photo-result" alt="Captured scene"><div><button id="photo-close">BACK</button><a download="DEADZONE.jpg" id="photo-link">SAVE JPEG</a></div></div>
+</div>
+<dialog id="contracts" aria-labelledby="contract-title">
+<button id="contract-close" aria-label="Close contracts">✕</button>
+<h2 id="contract-title">SPECIAL CONTRACTS</h2>
+<label>Mission<select id="contract-type"><option value="1">Boss Rush</option><option value="2">Last Stand</option><option value="3">Daily Siege</option></select></label>
+<label>District<select id="contract-area"></select></label>
+<p id="contract-info"></p>
+<label>Elite reinforcements<input type="checkbox" value="4"></label>
+<label>Fragile  /  −35% starting health<input type="checkbox" value="8"></label>
+<label>Fixed choices  /  No rerolls<input type="checkbox" value="16"></label>
+<label>Hardcore  /  Salvage at risk<input type="checkbox" id="risk" value="32"></label>
+<p id="contract-risk"></p><p id="contract-pay"></p>
+<button id="contract-start">DEPLOY</button>
+</dialog>
 <dialog id="atlas" aria-label="District map">
 <header><select id="chart-district" aria-label="District"></select><button id="chart-back" aria-label="Back">✕</button></header>
 <div id="chart-goal"></div><small id="chart-risk"></small>
@@ -301,7 +324,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.8.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.9.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -323,6 +346,8 @@
 <div class="modal" id="workshop"><div class="modal-card"><div class="kicker">PERMANENT UPGRADES</div><h2>Workshop &nbsp; <span>⬡ <b id="balance"></b></span></h2><p id="shop-message">Earn salvage from kills, objectives and early boss calls. Upgrades apply to every survivor.</p><div id="tracks"></div><button class="deploy-btn" id="shop-back">BACK</button></div></div>
 <div class="modal" id="route-panel"><div class="modal-card">
   <header class="map-heading"><div><div class="kicker">OPERATIONS &nbsp; / &nbsp; 09 SECTORS</div><h2>Choose a district</h2></div><button id="back" aria-label="Close map selection">×</button></header>
+  <button id="sandbox-open">PRACTICE SANDBOX  /  NO REWARDS ›</button>
+  <button id="contracts-open">BOSS RUSH   /   LAST STAND   /   DAILY ›</button>
   <button id="chart-open">TACTICAL MAP   /   PLAN ROUTE ›</button>
   <button id="campaign" class="campaign-line"><b>Full campaign</b><span id="campaign-count"></span></button>
   <p id="mode-desc"></p>
@@ -345,6 +370,7 @@
     <div class="kicker">PAUSED</div>
     <h2 style="margin:0 0 16px;font-size:26px">COMBAT PAUSED</h2>
     <p id="pause-ability"></p>
+    <button id="photo-open" class="option">PHOTO MODE</button>
     <button id="pause-map" class="option">TACTICAL MAP</button>
     <button id="pause-settings" class="option">⚙ SETTINGS <span id="fire-status"></span></button>
     <button id="camera-mode" class="option">CAMERA · WIDE</button>
@@ -406,6 +432,8 @@ function bootError(e){let l=document.getElementById('loader');l.classList.remove
 window.addEventListener('error',e=>{if(e.message)bootError(e.message)});window.addEventListener('unhandledrejection',e=>bootError(e.reason));setTimeout(()=>{if(!window.readyDZ)bootError('Loading interrupted. Check your connection and enable WebGL 2.')},15000)
 </script><script type="module">
 import './controls.js';
+import {photography} from './photo.js';
+import {contracts,missions} from './contracts.js';
 import {atlas} from './atlas.js';
 import {records} from './records.js';
 import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
@@ -571,10 +599,10 @@ function playSfx(s1, s2) {
   if (s2 & 8) { oscShot(523, 0.12, "sine", 0.12, 784); setTimeout(() => oscShot(784, 0.18, "sine", 0.12, 1046), 85); }
 }
 
-// --- Blood WASM DZ13 Loader & Frame Decoder ---
+// --- Blood WASM DZ14 Loader & Frame Decoder ---
 async function loadWasm() {
   performance.mark("simulation-start");
-  const resp = await fetch("./game.wasm?v=dz13");
+  const resp = await fetch("./game.wasm?v=dz14");
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const bytes = new Uint8Array(await resp.arrayBuffer());
   const {instance}=await WebAssembly.instantiate(bytes,{});
@@ -588,7 +616,7 @@ function decodeFrame(memBuf, spanBig) {
   const ptr = Number(span & 0xffffffffn), len = Number(span >> 32n);
   const dv = new DataView(memBuf, ptr, len);
   let o = 0;
-  const magic=dv.getUint32(o,true);if(magic!==0x445A3133)throw Error("Incompatible game data. Refresh to update.");
+  const magic=dv.getUint32(o,true);if(magic!==0x445A3134)throw Error("Incompatible game data. Refresh to update.");
   o += 4;
   const phase = dv.getUint8(o++), heroId = dv.getUint8(o++), activeGun = dv.getUint8(o++), cageActive = dv.getUint8(o++) !== 0;
   const sfx1 = dv.getUint8(o++), sfx2 = dv.getUint8(o++);
@@ -706,7 +734,7 @@ function decodeFrame(memBuf, spanBig) {
     o += 17;
   }
 
-  let damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
+  let contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
   let energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
   let district=0,stage=0,objectiveDone=0,objectiveGoal=0,districtTime=0,targetX=0,targetY=0,targetRadius=0,targetProgress=0,cleared=0,banked=0,starter=255,endless=0;
   {
@@ -714,7 +742,7 @@ function decodeFrame(memBuf, spanBig) {
     for(let i=10;i<WEAPONS.length;i++){wepLv.push(dv.getUint16(o,true));o+=2}
     pasLv.push(byte(),byte());district=byte();stage=byte();objectiveDone=byte();objectiveGoal=byte();districtTime=num();targetX=num();targetY=num();targetRadius=num();targetProgress=num();cleared=u32();banked=u32();starter=byte();endless=byte();
     for(const z of zombies)z.id=u32();
-    energy=num();powerT=num();relay=num();rerolls=byte();blitz=byte();earned=u32();
+    energy=num();powerT=num();relay=num();rerolls=byte();blitz=byte();earned=u32();contract=u32();day=u32();
     for(const c of corpses)c.id=u32();
     bladeTime=num();bladePeriod=num();bladeAngle=num();cut=u32();
     cues=Array.from({length:byte()},()=>({kind:byte(),source:byte(),x:num(),y:num(),angle:num(),size:num()}));
@@ -723,7 +751,7 @@ function decodeFrame(memBuf, spanBig) {
     damage=Array.from({length:21},num);bossDamage=num();loot=Array.from({length:7},u32);
     if(o!==len)throw Error("Invalid game frame");
   }
-  return {damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
+  return {contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
     phase, heroId, activeGun, cageActive, sfx1, sfx2, upgOpts, wepLv, pasLv,
     worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
     hurtT, muzzleT, slashT, shakeT, comboT, orbitAng, droneAng, cageX, cageY, cageR,
@@ -1104,6 +1132,9 @@ const STICK_MAX = 56;
 let wasm = null, handle = 0n, lastPhase = -1, lastState = null, slotSig = "";
 
 labelCamera();
+$('sandbox-open').onclick=()=>location.assign('?arena=1&play=1');
+const photo=photography({T:THREE,renderer,scene,camera,reset:resetInput});
+contracts(()=>lastState,sectors,doAction);
 let previewHandle=0n;
 const routeMap=atlas({state:()=>lastState,names:sectors,goals,bosses,weapons:WEAPONS,select:selectDistrict,
   preview(i){
@@ -1146,7 +1177,7 @@ function traverse(jump){
   doAction(jump?13:3,Math.round(x*1000),Math.round(y*1000));
 }
 window.addEventListener("keydown", (e) => {
-  if($('options').open||$('file').open||$('atlas').open)return;
+  if(photo.active||$('options').open||$('file').open||$('atlas').open||$('contracts').open)return;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code))touch.stopRun();
   if(e.code==='Space'&&e.target.tagName==='BUTTON'&&(paused||lastState?.phase!==1))return;
   keys.add(e.code);
@@ -1484,16 +1515,16 @@ function syncUI(st) {
   const sector=st.district;
   const action=sector===8&&st.objectiveDone===2?'Vent the core':goals[sector];
   const complete=st.objectiveDone>=st.objectiveGoal;
-  const order=lab?'Training  /  No rewards':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
+  const order=lab?'Training  /  No rewards':st.contract&&st.stage===3?'Survive  '+fmtClock(Math.ceil(Math.max(0,90-st.districtTime)))+'  /  Wave '+st.wave+' of 6':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
     st.stage===1?(st.bossHp<st.bossMaxHp*.5?'Enraged  /  ':'Defeat the ')+bosses[sector]:
     complete?'Hold relay '+(st.relay>0?Math.floor(100*st.relay)+'%':'to call boss')+' or wait '+fmtClock(Math.ceil(Math.max(0,(st.blitz?42:100)-st.districtTime))):
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
-  const title=lab?'OVERPASS  /  ARENA':(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
+  const title=lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
   if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
   mission.style.setProperty('--waypoint',st.stage===1?'#ff814b':complete?'#ffce77':'#8bf0cc');
-  mission.style.setProperty('--percent',Math.floor(100*(complete?st.relay:st.targetProgress))+'%');
+  mission.style.setProperty('--percent',Math.floor(100*(st.contract&&st.stage===3?Math.min(1,st.districtTime/90):complete?st.relay:st.targetProgress))+'%');
   $('gun-info').style.setProperty('--spool',(st.activeGun===18?Math.floor(100*st.spool):0)+'%');
   const activeRun = st.phase === 1 || st.phase === 2;
   elHud.classList.toggle("show", activeRun);
@@ -1574,7 +1605,7 @@ function syncUI(st) {
     if(st.phase===4){
       const free=st.startDistrict!==255;
       $('exfil-sector').textContent=sectors[st.district].toUpperCase()+' / SECURED';
-      $('exfil-reward').textContent=free?'Free Run complete. Extract to bank a 10,000 point bonus.':'Extract for 10,000 bonus points or risk another district against a stronger horde.';
+      $('exfil-reward').textContent=st.contract?'Contract cleared. Extract now for 10,000 bonus points and bank your salvage.':free?'Free Run complete. Extract to bank a 10,000 point bonus.':'Extract for 10,000 bonus points or risk another district against a stronger horde.';
       $('continue').hidden=free;
       saveBest(st.score,st.wave,st.kills);
     }
@@ -1874,12 +1905,13 @@ loadWasm().then(async (exports) => {
   if(new URLSearchParams(location.search).get('arena')==='1'){
     const {arena}=await import('./arena.js');
     renderer.info.autoReset=false;
-    lab=arena({weapons:WEAPONS,pov,renderer,state:()=>lastState,
+    lab=arena({weapons:WEAPONS,sectors,pov,renderer,state:()=>lastState,
+      spawn:(kind,count)=>doAction(19,kind,count),
       reset(c){
         paused=false;elPause.classList.remove('show');resetInput();pendingCues.length=0;
         tickDebt=0;renderedTime=-1;lastT=performance.now();
         pov.restart(c.view);labelCamera();autoAttack=false;showFireMode();
-        doAction(16,c.seed,c.count*256+c.kind*32+c.weapon);
+        doAction(16,c.seed,c.count*256+c.kind*32+c.weapon+c.district*262144+c.level*4194304);
       },
       step(dt,x,y,a,fire){
         const span=wasm.dz_step(handle,dt,x,y,a,2+Number(fire),0);
@@ -1896,6 +1928,7 @@ loadWasm().then(async (exports) => {
     const elapsed=Math.max(.001,(now-lastT)/1000);
     let dt=Math.min(.15,elapsed);
     lastT = now;
+    if(photo.active){photo.frame(dt);requestAnimationFrame(loop);return}
     fpsTimer += elapsed;
     if (fpsTimer >= 0.5) {
       const fps=fpsFrames/fpsTimer;

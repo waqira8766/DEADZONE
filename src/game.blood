@@ -233,6 +233,8 @@ pub struct Game {
     pub fixed_debt: f32
     pub next_id: u32
     pub arena: bool
+    pub contract: u32
+    pub day: u32
     pub practice: bool
     pub start_district: u8
     pub slope: f32
@@ -490,7 +492,7 @@ pub fn Game.new(seed: u32) -> Game {
         mods: 0u32, energy: 65.0, power_t: 0.0, rerolls: 2u8
         blitz: false, earned: 0u32, relay: 0.0
         fixed_debt: 0.0, next_id: 1u32
-        arena: false, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
+        arena: false, contract: 0u32, day: 0u32, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
         district: 0u8, stage: 0u8, objective_done: 0u8, objective_goal: 2u8
         district_t: 0.0, transition_t: 0.0, target_x: 760.0, target_y: 770.0
         target_r: 104.0, target_progress: 0.0, cleared: 0u32, unlocks: 0u32
@@ -627,7 +629,12 @@ pub fn Game.hangar(mut g: Game) {
 }
 
 pub fn Game.start_run(mut g: Game) {
+    let contract=g.contract
+    let day=g.day
     g.hangar()
+    g.contract=contract
+    g.day=day
+    if contract%4u32==3u32 {g.rng=day+7129u32}
     let seed = rand_u32(mut g)
     let hid = g.hero_id
     g.phase = PHASE_PLAYING
@@ -687,6 +694,7 @@ pub fn Game.start_run(mut g: Game) {
         add_cover(mut g)
         for _ in 0u64..14u64 { spawn_zombie(mut g,0u8) }
     }
+    if g.contract!=0u32 {begin_contract(mut g)}
     g.sfx2 = g.sfx2 | 4u8
 }
 
@@ -1381,7 +1389,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         }
     }
 
-    if !g.arena { sector_tick(mut g, dt) }
+    if g.contract!=0u32 { contract_tick(mut g,dt) } else if !g.arena { sector_tick(mut g, dt) }
     if g.stage == 2u8 { return }
     g.power_t = std.f32.max(0.0,g.power_t-dt)
     charge(mut g,dt * 2.8)
@@ -2006,7 +2014,7 @@ priv fn push_f32_le(mut out: std.bytes.Bytes, v: f32) {
 
 pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.clear()
-    out.push_u32_le(0x445A_3133u32) // DZ13 adds combat and pickup totals.
+    out.push_u32_le(0x445A_3134u32) // DZ14 adds contract rules and daily seed.
     out.push_byte(g.phase)
     out.push_byte(g.hero_id)
     out.push_byte(g.active_gun)
@@ -2173,6 +2181,8 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.push_byte(g.rerolls)
     out.push_byte(if g.blitz { 1u8 } else { 0u8 })
     out.push_u32_le(g.earned)
+    out.push_u32_le(g.contract)
+    out.push_u32_le(g.day)
     for c in g.corpses { out.push_u32_le(c.id) }
     push_f32_le(mut out,g.blade_time)
     push_f32_le(mut out,g.blade_period)
@@ -2217,15 +2227,30 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
 priv fn open_arena(mut g: Game, seed: u32, settings: u32) {
     g = Game.new(seed)
     g.practice = true
+    g.start_district=std.num.min(8u32,(settings >> 18) & 15u32).to_u8()
     g.choose_starter((settings & 31u32).to_u8())
     g.start_run()
     g.arena = true
+    let slot=g.active_gun.to_u64()
+    g.wep_lv[slot]=std.num.clamp((settings >> 22) & 63u32,1u32,36u32).to_u16()
+    g.energy=100.0
     g.zombies.clear()
     let kind = std.num.min(5u32,(settings >> 5) & 7u32).to_u8()
-    let count = std.num.clamp(settings >> 8,1u32,500u32)
+    let count = std.num.clamp((settings >> 8) & 1023u32,1u32,500u32)
     for _ in 0u32..count { spawn_zombie(mut g, 10u8 + kind) }
     if count == 1u32 {
         g.zombies[0].x = g.px + 165.0
         g.zombies[0].y = g.py
+    }
+}
+
+// Add a live wave without clearing bullets, statuses or the player's position.
+priv fn arena_wave(mut g:Game,kind:u32,count:u32) {
+    if !g.arena || g.phase!=PHASE_PLAYING || kind>6u32 {return}
+    if kind==6u32 && g.cage_active {return}
+    let limit=if kind==6u32 {1u32} else {std.num.min(count,500u32)}
+    for _ in 0u32..limit {
+        if g.zombies.len()>=500u64 {break}
+        spawn_zombie(mut g,10u8+kind.to_u8())
     }
 }

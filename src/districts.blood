@@ -197,7 +197,10 @@ priv fn clear_sector(mut g: Game) {
     g.decals.clear()
     g.popups.clear()
     g.sfx2 = g.sfx2 | 8u8
-    if g.practice || g.cleared >= 9u32 { g.phase = PHASE_EXTRACTION }
+    if g.contract!=0u32 {
+        contract_score(mut g)
+        if g.contract%4u32!=1u32 || g.cleared>=3u32 {g.phase=PHASE_EXTRACTION}
+    } else if g.practice || g.cleared >= 9u32 { g.phase = PHASE_EXTRACTION }
 }
 
 // Favor the route to the current objective. Rotate around a blocked approach,

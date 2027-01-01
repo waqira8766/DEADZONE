@@ -61,14 +61,14 @@ export function operations(dispatch){
       $('ability').style.color=color;
     }
     if(st.phase===1&&(last===3||last===5||last===0))previous=0;
-    if(st.earned>previous){
+    if(st.earned>previous&&(!(st.contract&32)||st.phase===5)){
       balance+=st.earned-previous;previous=st.earned;save();
     }
     if(st.phase===0)previous=0;
     if(st.phase!==last||st.phase===2){
       $('reroll').disabled=!st.rerolls;
       $('reroll').textContent='REROLL   /   '+st.rerolls+' LEFT';
-      $('haul').textContent='⬡  '+st.earned+' SALVAGE BANKED';
+      $('haul').textContent=(st.contract&32)&&st.phase===3?'HARDCORE  /  '+st.earned+' SALVAGE LOST':'⬡  '+st.earned+' SALVAGE BANKED';
       $('power-name').textContent=name;
       $('power').style.setProperty('--skill',color);
       $('pause-ability').textContent=name+'  /  '+desc;

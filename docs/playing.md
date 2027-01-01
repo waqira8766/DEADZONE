@@ -58,3 +58,19 @@ Open Districts → Tactical Map to inspect cover, objectives, boss names and cam
 Tap Rank in the hangar to view your local profile. Every finished run awards 2 XP per kill, 120 per district secured and 200 for extraction. These ranks and commendations are cosmetic. Mastery increases every 10,000 damage dealt with that weapon. Effective damage excludes overkill. Skills and environmental damage have their own line. Boss damage is part of the total. Toggle DPS, damage numbers and streaks in Settings → HUD.
 
 The match report includes a grade, loot, weapon breakdown and event timeline. Extraction earns S. Three districts or 300 kills earn A. One district or 100 kills earn B. 25 kills earn C. Shorter attempts earn D. The last 20 reports are kept locally. Replay shows nearby threats and shots during roughly the final eight seconds of your last district. Drag the slider to inspect a moment before redeploying. The replay clears on reload or redeployment.
+
+## Special contracts
+
+Open **Districts → Boss Rush / Last Stand / Daily**. Your survivor and current kit carry over. You can try any handheld by selecting Free Run before starting a contract. Campaign unlocks stay separate.
+
+- **Boss Rush** starts the equipped weapons at level four. Defeat the Breacher at Overpass, the Furnace at Refinery and the Leviathan at Outfall. Faster wins earn extra points.
+- **Last Stand** runs for 90 seconds on your chosen map. Survive six waves with field caches between them. Remaining health contributes to your bonus.
+- **Daily Siege** uses the same survival rules with a district and opening seed based on the UTC date when you open the contracts panel. Retry uses the same seed.
+
+Add elite reinforcements, reduce starting health, remove rerolls or switch on Hardcore. Each selected modifier adds 25% of the base clear score and 10 salvage per cleared district before Blitz doubling. **Hardcore holds the entire run’s salvage until extraction. Death or quitting loses that run’s haul.** You keep equipment and prior savings.
+
+## Sandbox and photo mode
+
+In Districts, open Practice Sandbox. Set district, weapon, level, enemy count, weather, seed and view, then apply. Add Wave and Add Boss work mid-fight. The cap is 500 infected. Large groups can slow the game. Sandbox runs do not bank rewards or affect your service record.
+
+Open Pause → Photo Mode. Drag to look, use the stick or WASD to move and the arrows or E and Q to change height. Reset returns to the paused viewpoint. Hide clears the controls until you tap again. Capture renders the world without the HUD. Save JPEG uses browser download support. Escape returns to Pause.

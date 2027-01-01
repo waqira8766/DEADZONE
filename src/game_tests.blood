@@ -52,14 +52,14 @@ test "boss spawn activates laser cage arena and killing boss drops chest" {
     assert g.pickups.len() >= 1u64
 }
 
-test "encode_frame writes DZ13 header" {
+test "encode_frame writes DZ14 header" {
     let g = Game.new(99u32)
     g.start_run()
     let out = std.bytes.Bytes.new()
     g.encode_frame(mut out)
     let v = out.view_of()
     assert v.len() > 100u64
-    assert v[0] == 0x33u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
+    assert v[0] == 0x34u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
 }
 
 test "nine objectives and boss fights lead to extraction with earned kits" {
@@ -387,4 +387,57 @@ test "combat ledger caps overkill, tracks boss health and clears on redeploy" {
     assert projectile_weapon(5u8)==WEP_KATANA && projectile_weapon(2u8)==WEP_RAIL
     g.start_run()
     assert g.damage[WEP_RAIL]==0.0 && g.boss_damage==0.0
+}
+
+test "boss rush has three distinct bosses with no route unlocks" {
+    let g=Game.new(16u32)
+    choose_contract(mut g,1u32,1u32)
+    g.start_run()
+    for d in [0u8,3u8,8u8] {
+        assert g.district==d && g.stage==1u8 && g.cage_active
+        assert g.zombies[0].kind==Z_BOSS && g.zombies[0].hp==g.boss_hp
+        g.zombies[0].hp=0.0
+        g.step(0.02,0.0,0.0,0.0,false)
+        if d!=8u8 {
+            g.transition_t=0.001
+            g.step(0.02,0.0,0.0,0.0,false)
+            if g.phase==PHASE_LEVELUP {g.pick_upgrade(0u8)}
+        }
+    }
+    assert g.cleared==3u32 && g.phase==PHASE_EXTRACTION
+    assert g.unlocks==0u32 && g.earned>=75u32
+}
+
+test "daily contract repeats openings, advances waves and scales payout" {
+    let g=Game.new(951u32)
+    choose_contract(mut g,63u32,20036u32)
+    g.start_run()
+    assert g.rerolls==0u8 && g.p_max_hp<100.0
+    let x=g.zombies[0].x
+    g.start_run()
+    assert g.zombies[0].x==x && g.district==(20036u32%9u32).to_u8()
+    g.wave_t=14.99
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.wave==2u32
+    g.district_t=89.99
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.phase==PHASE_EXTRACTION && g.earned>=65u32
+    assert g.unlocks==0u32
+    g.hangar()
+    assert g.contract==0u32
+}
+
+test "sandbox spawns live waves only on practice range and limits boss count" {
+    let g=Game.new(707u32)
+    g.start_run()
+    let n=g.zombies.len()
+    arena_wave(mut g,6u32,1u32)
+    assert !g.cage_active && g.zombies.len()==n
+    open_arena(mut g,11u32,8u32*262144u32+6u32*4194304u32+256u32+17u32)
+    assert g.district==8u8 && g.wep_lv[17]==6u16
+    arena_wave(mut g,6u32,5u32)
+    arena_wave(mut g,6u32,1u32)
+    assert g.cage_active && g.zombies.len()==2u64
+    arena_wave(mut g,2u32,1000u32)
+    assert g.zombies.len()==500u64
 }

@@ -1,3 +1,4 @@
+import {missions} from './contracts.js';
 import {blackBox} from './replay.js';
 
 const $=id=>document.getElementById(id);
@@ -61,9 +62,9 @@ export function records(weapons,heroes,sectors,prefs,best){
     const won=st.phase===5;
     const grade=won?4:st.cleared>=3||st.kills>=300?3:st.cleared||st.kills>=100?2:st.kills>=25?1:0;
     const xp=st.kills*2+st.cleared*120+(won?200:0);
-    const m={date:Date.now(),hero:st.heroId,district:st.district,mode:st.endless?'Endless':st.blitz?'Blitz':st.startDistrict===255?'Campaign':'Free Run',
+    const m={date:Date.now(),hero:st.heroId,district:st.district,mode:st.contract?((st.contract&32?'HC / ':'')+missions[st.contract&3]+((st.contract&3)===3?' '+new Date(st.day*86400000).toISOString().slice(0,10):'')):st.endless?'Endless':st.blitz?'Blitz':st.startDistrict===255?'Campaign':'Free Run',
       won,grade,xp,score:st.score,kills:st.kills,combo:run.combo,seconds:st.runTimeS,cleared:st.cleared,
-      loot:st.loot,earned:st.earned,damage:st.damage.map(Math.round),boss:Math.round(st.bossDamage),events:run.events};
+      loot:st.loot,earned:(st.contract&32)&&!won?0:st.earned,damage:st.damage.map(Math.round),boss:Math.round(st.bossDamage),events:run.events};
     const had=medals.map(a=>a[2](p));
     p.xp+=xp;p.runs++;p.kills+=m.kills;p.extracts+=Number(won);
     p.combo=Math.max(p.combo,m.combo);p.duration=Math.max(p.duration,m.seconds);p.sectors=Math.max(p.sectors,m.cleared);
@@ -91,6 +92,10 @@ export function records(weapons,heroes,sectors,prefs,best){
       run.district=st.district;run.stage=-1;run.objective=0;
       event(sectors[st.district]);
       alert('0'+(st.district+1)+'  /  '+sectors[st.district].toUpperCase());
+    }
+    if(st.contract&&run.wave!==st.wave){
+      run.wave=st.wave;
+      if(st.stage===3)event('Wave '+st.wave+' / 6');
     }
     if(st.stage!==run.stage){
       if(st.stage===1){event('Boss contact');alert('BOSS CONTACT')}

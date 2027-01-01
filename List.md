@@ -10,6 +10,8 @@ Arena reset, four camera replays and synthetic frame scheduling were exercised i
 
 **Build 1.8** · 34 native tests passed. In Chromium, a match produced a timeline, source totals, grade, replay and saved mastery. Reopening the same profile after reload preserved the match without duplicating rewards. Previewed nine districts and placed a waypoint before deploying. The replay shows the final eight seconds from above and is available until redeployment or reload.
 
+**Build 1.9** · 37 native tests passed, including all three Boss Rush rounds, daily waves, modifier rewards and sandbox caps. Chromium verified mission selection, Hardcore accounting, sandbox configuration, paused camera movement, JPEG capture and return to combat. Physical Android photo downloads still need a device check.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -180,10 +182,10 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 094 · Add armor, helmets, backpacks and comparison previews.
 - [ ] 095 · Add crafting, repairs and recoverable materials.
 - [ ] 096 · Add a skill tree, mastery rewards, earned skins and survivor outfits.
-- [ ] 097 · Add daily and optional challenges with selectable difficulty modifiers.
+- [x] 097 · Add daily and optional challenges with selectable difficulty modifiers.
 - [ ] 098 · Prototype an infection meter with temporary powers, risk and treatment.
 - [ ] 099 · Add versioned autosaves, recovery checkpoints, export and import.
-- [ ] 100 · Add a separate hardcore ruleset with clearly explained loss conditions.
+- [x] 100 · Add a separate hardcore ruleset with clearly explained loss conditions.
 
 **Phase check** — Loot a building, survive extraction and restore the inventory after relaunch.
 
@@ -196,7 +198,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 105 · Add driveable vehicles, fuel, damage and safe entry and exit points.
 - [ ] 106 · Add seeded helicopter crashes, supply convoys and extraction pickups.
 - [ ] 107 · Build Fortress mode with barricades, mines, electric fences and turrets.
-- [ ] 108 · Build Boss Rush and Last Stand with dedicated objectives and scoring.
+- [x] 108 · Build Boss Rush and Last Stand with dedicated objectives and scoring.
 - [ ] 109 · Build Convoy and Nightmare with escort rules and limited visibility.
 - [ ] 110 · Expand Endless with optional Blood Moon attacks every seventh night.
 
@@ -204,8 +206,8 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 
 ## 12. Creator tools and co-op
 
-- [ ] 111 · Turn the arena into a player sandbox with configurable spawns and weapons.
-- [ ] 112 · Add a photo camera with free movement, filters and HUD hiding.
+- [x] 111 · Turn the arena into a player sandbox with configurable spawns and weapons.
+- [x] 112 · Add a photo camera with free movement, filters and HUD hiding.
 - [ ] 113 · Build a map editor with prop snapping and spawn validation.
 - [ ] 114 · Add a mission editor with objective chains and local playtesting.
 - [ ] 115 · Define shared entity IDs, input messages and version compatibility for co-op.

@@ -1,0 +1,89 @@
+namespace deadzone
+
+// Side missions never advance campaign unlocks. Contract bits select the
+// operation, then extra elites, fragile health, no rerolls and hardcore loot.
+priv fn choose_contract(mut g:Game, rules:u32, day:u32) {
+    if g.phase!=PHASE_MENU || rules>63u32 || rules%4u32==0u32 {return}
+    g.contract=rules
+    g.day=day
+    g.practice=true
+    if rules%4u32==1u32 {g.start_district=0u8}
+    if rules%4u32==3u32 {g.start_district=(day%9u32).to_u8()}
+}
+
+priv fn rush_round(mut g:Game) {
+    g.stage=1u8
+    g.zombies.clear()
+    g.spawn_t=4.0
+    g.energy=100.0
+    spawn_zombie(mut g,2u8)
+    let hp=1800.0+g.cleared.to_f32()*1700.0
+    g.zombies[0].hp=hp
+    g.zombies[0].max_hp=hp
+    g.boss_hp=hp
+    g.boss_max_hp=hp
+    if (g.contract & 4u32)!=0u32 {spawn_zombie(mut g,1u8)}
+    if (g.contract & 16u32)!=0u32 {g.rerolls=0u8}
+}
+
+priv fn begin_contract(mut g:Game) {
+    if (g.contract & 8u32)!=0u32 {
+        g.p_max_hp*=0.65
+        g.p_hp=g.p_max_hp
+    }
+    if (g.contract & 16u32)!=0u32 {g.rerolls=0u8}
+    if g.contract%4u32==1u32 {
+        for i in 0u64..WEAPON_COUNT {
+            if g.wep_lv[i]>0u16 {g.wep_lv[i]=4u16}
+        }
+        rush_round(mut g)
+    } else {
+        g.stage=3u8
+        g.energy=50.0
+        if (g.contract & 4u32)!=0u32 {spawn_zombie(mut g,1u8)}
+    }
+}
+
+priv fn contract_tick(mut g:Game,dt:f32) {
+    if g.stage==2u8 {
+        g.transition_t-=dt
+        if g.transition_t<=0.0 {
+            enter_sector(mut g,if g.cleared==1u32 {3u8} else {8u8})
+            rush_round(mut g)
+        }
+        return
+    }
+    g.district_t+=dt
+    if g.stage==1u8 {return}
+    if g.district_t>=90.0 {
+        clear_sector(mut g)
+        return
+    }
+    g.wave_t+=dt
+    if g.wave_t>=15.0 {
+        g.wave+=1u32
+        g.wave_t-=15.0
+        g.score+=500u32
+        g.swarm_warn_t=2.6
+        g.sfx2=g.sfx2 | 4u8
+        field_cache(mut g)
+        if g.wave%2u32==0u32 || (g.contract & 4u32)!=0u32 { spawn_zombie(mut g,1u8) }
+        for _ in 0u32..g.wave {
+            if g.zombies.len()<80u64 {spawn_zombie(mut g,11u8)}
+        }
+    }
+}
+
+priv fn contract_score(mut g:Game) {
+    let bonus=if g.contract%4u32==1u32 {
+        1500u32+(std.f32.max(0.0,90.0-g.district_t)*40.0).to_u32()
+    } else {
+        2500u32+(1000.0*g.p_hp/g.p_max_hp).to_u32()
+    }
+    let extra=0u32
+    for bit in [4u32,8u32,16u32,32u32] {
+        if (g.contract & bit)!=0u32 {extra+=1u32}
+    }
+    g.score+=bonus+bonus*extra/4u32
+    g.earned+=(25u32+extra*10u32)*(if g.blitz {2u32} else {1u32})
+}

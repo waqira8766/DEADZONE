@@ -52,3 +52,36 @@
  #atlas #chart-goal,#atlas #chart-risk,#atlas #chart-hint{margin:0}
  #atlas button,#atlas select{font-size:15px;min-width:0;padding:4px 8px;min-height:35px}
 }
+#contracts{margin:auto;padding:16px;width:min(94vw,520px);max-height:94dvh;overflow-y:auto;touch-action:pan-y;background:#0e1b1f;color:#fff5e9;border:1px solid #64847f}
+#contracts::backdrop{background:#060c0fe6}
+#contracts h2{font:24px Anton;letter-spacing:.04em;margin:3px 0 16px}
+#contracts label{display:flex;justify-content:space-between;align-items:center;gap:9px;min-height:42px;border-bottom:1px solid #fff2;font:18px Barlow}
+#contracts input{width:24px;height:24px;accent-color:var(--mint)}
+#contracts button,#contracts select,#contracts-open{background:#213639;color:var(--mint);font:17px Barlow;border:1px solid #91e3cc50;padding:6px 11px;min-height:40px}
+#contracts #contract-close{float:right}
+#contracts :disabled{color:#b0c0bd;opacity:1}
+#contracts p{font:17px/1.26 Barlow;margin:12px 0;color:#dae5dc}
+#contracts #contract-pay{color:var(--mint);font:12px Plex}
+#contracts .risk{color:#ffad72}
+#contracts #contract-start,#route-panel #contracts-open{width:100%;color:#102122;background:#fac37c;letter-spacing:.04em}
+#route-panel #contracts-open{margin-bottom:8px}
+#route-panel #sandbox-open{width:100%;background:#263a3b;color:var(--mint);border:1px solid #74cdaa55;font:17px Barlow;min-height:40px;margin-bottom:8px}
+.photograph :is(#hud,#ov2d,#ov-pause,#xp-top,#lab,#lesson,#frame-chart,#notice){visibility:hidden!important}
+#photo,#pan,#photo-preview{position:fixed;inset:0;touch-action:none}
+#photo{z-index:125;color:var(--paper)}
+#photo header,#photo footer,#photo aside,#photo-preview div{position:absolute;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+#photo header{left:2%;right:2%;top:max(10px,env(safe-area-inset-top))}
+#photo button,#photo select,#photo a{background:#0c1c20e6;color:var(--mint);font:16px Barlow;border:1px solid #76e7c360;min-height:40px;padding:8px 13px;text-decoration:none}
+#photo #photo-save,#photo a{background:var(--mint);color:#152727}
+#photo footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font:12px Plex;background:#0c1c20db;padding:6px 10px;max-width:43vw}
+#photo input{accent-color:var(--mint);max-width:32vw}
+#fly{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:14px;width:clamp(78px,18vw,125px);aspect-ratio:1;display:grid;place-items:center;background:#18323780;border:2px solid #ade9d9aa;border-radius:100%}
+#fly i{width:39%;height:39%;border-radius:50%;background:#ade9d9ab}
+#photo aside{bottom:14px;right:max(14px,env(safe-area-inset-right));flex-direction:column}
+#photo aside button{width:52px;font-size:20px;touch-action:none}
+#photo.clean>:not(#pan){visibility:hidden}
+#photo-preview{background:#081013f7;z-index:1}
+#photo-preview img{display:block;width:100%;height:calc(100% - 68px);object-fit:contain;user-select:auto;-webkit-touch-callout:default}
+#photo-preview div{bottom:12px;left:0;right:0}
+@media(max-width:480px){#photo button,#photo select{font-size:14px;padding:6px 9px}}
+#ov-pause .modal-card{max-height:94dvh;overflow:auto;touch-action:pan-y}
