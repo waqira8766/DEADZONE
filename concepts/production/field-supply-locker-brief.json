@@ -1,0 +1,25 @@
+{
+  "identity": "A waist-to-chest height welded steel locker, exactly 1.15 m wide, 0.62 m deep and 1.42 m high. Two closed rigid front doors, outer hinges, recessed handles, central hasp, four short feet, a small blank plate and modest rescue-orange corner panels. Chipped olive-drab powder coat, dark polymer handles and brushed metal hardware.",
+  "line": "the search-and-rescue field supply locker",
+  "figure": "the search-and-rescue field supply locker alone. No other objects, people, signage or readable writing.",
+  "references": {
+    "master": "source/master.png",
+    "master_sha256": "dcd6d384a25e81e3c93e935250590b947bc5c7a8fcda0dfb79c95363a5729b50"
+  },
+  "rigid": true,
+  "long": 0.62,
+  "sheets": {
+    "who": "the search-and-rescue field supply locker",
+    "magenta": false,
+    "prop": {
+      "front": "the two closed front doors and central hasp",
+      "parts": "one rectangular cabinet shell, two closed front doors, four visible outer hinges, two recessed handles, central hasp, four short feet, blank removable plate high on the right door, four small orange corner guards; symmetric feet, hinges and orange guards on both sides. No other objects, people, signage or readable writing.",
+      "materials": [
+        "matte chipped olive-drab powder coat with fine edge wear",
+        "matte charcoal polymer handles and feet",
+        "metallic galvanized steel shell fittings",
+        "metallic brushed aluminum latch and hinges"
+      ]
+    }
+  }
+}

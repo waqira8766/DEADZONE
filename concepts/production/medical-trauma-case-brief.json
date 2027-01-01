@@ -1,0 +1,25 @@
+{
+  "identity": "A compact closed hard-shell field medical trauma case, exactly 0.48 m wide, 0.34 m deep and 0.35 m high. Rounded reinforced corners, molded ribs, integrated top handle, two front latches, red-orange accent blocks and a blank white cross panel with no letters. Scuffed graphite polymer shell and brushed metal latch hardware.",
+  "line": "the search-and-rescue medical trauma case",
+  "figure": "the search-and-rescue medical trauma case alone. No other objects, people, labels or readable writing.",
+  "references": {
+    "master": "source/master.png",
+    "master_sha256": "62aac717721835f9e6cae1f64f0dc6fc58cd500dab6387931ce2051ac540174c"
+  },
+  "rigid": true,
+  "long": 0.34,
+  "sheets": {
+    "who": "the search-and-rescue medical trauma case",
+    "magenta": false,
+    "prop": {
+      "front": "the broad side with the blank white cross panel and two front latches",
+      "parts": "one closed rigid rounded rectangular shell, molded ribs on top and sides, two front latches, integrated centered top handle, white cross on a red-orange front panel, orange side accent blocks; symmetric left and right sides. No other objects, people, labels or readable writing.",
+      "materials": [
+        "matte scuffed graphite molded polymer",
+        "matte rescue-orange rubberized panels",
+        "metallic brushed aluminum latch hardware",
+        "metallic satin stainless steel reinforcement"
+      ]
+    }
+  }
+}
