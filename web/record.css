@@ -49,6 +49,7 @@
 @media(orientation:landscape) and (max-height:550px){
  #atlas[open]{display:grid;grid-template-columns:1.4fr 1fr;gap:5px 14px;width:min(96vw,800px)}
  #chart{grid-row:1/7;align-self:center;width:min(100%,115dvh)}
+ #chart.city{width:min(100%,80dvh)}
  #atlas #chart-goal,#atlas #chart-risk,#atlas #chart-hint{margin:0}
  #atlas button,#atlas select{font-size:15px;min-width:0;padding:4px 8px;min-height:35px}
 }

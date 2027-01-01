@@ -80,7 +80,7 @@ export function records(weapons,heroes,sectors,prefs,best){
     last=st;
     if(!st.phase){run=null;dismiss();return}
     if(!run&&st.phase===1){
-      checkpoint();
+      if(!st.city)checkpoint();
       run={events:[],combo:0,district:-1,level:1,stage:-1,kills:0,objective:0,samples:[],next:0};
       box.reset();session=false;
     }
@@ -126,7 +126,8 @@ export function records(weapons,heroes,sectors,prefs,best){
     if(st.phase!==1)dismiss();
     if(st.phase===3||st.phase===5){
       event(st.phase===3?'Signal lost':'Extraction');
-      save(st);run=null;
+      if(!st.city)save(st);
+      run=null;
     }
   }
   function profile(){

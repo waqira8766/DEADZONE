@@ -354,7 +354,7 @@ export function perspective(scene,camera){
       ctx.fillStyle='#06141ced';ctx.fillRect(mx-32,my-11,64,22);
       ctx.font='bold 11px monospace';ctx.fillStyle='#7bffda';
       const dist=Math.hypot(st.targetX-st.px,st.targetY-st.py);
-      ctx.fillText(dist<st.targetRadius?Math.floor(100*(st.objectiveDone===st.objectiveGoal?st.relay:st.targetProgress))+'%':Math.round(dist*.05)+' m',mx+7,my+4);
+      ctx.fillText(st.city&&!st.objectiveDone&&dist<st.targetRadius?'LOOT':dist<st.targetRadius?Math.floor(100*(st.objectiveDone===st.objectiveGoal?st.relay:st.targetProgress))+'%':Math.round(dist*.05)+' m',mx+7,my+4);
       ctx.save();ctx.translate(mx-21,my);ctx.rotate(a);
       ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.fill();ctx.restore();
     }

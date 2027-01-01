@@ -258,6 +258,9 @@ pub struct Game {
     pub contract: u32
     pub day: u32
     pub practice: bool
+    pub city: bool
+    pub saved_blitz: bool
+    pub exit_ticks: u32
     pub start_district: u8
     pub slope: f32
     pub spool: f32
@@ -524,6 +527,7 @@ pub fn Game.new(seed: u32) -> Game {
         blitz: false, earned: 0u32, cargo:0u32, relay: 0.0
         fixed_debt: 0.0, next_id: 1u32
         arena: false, contract: 0u32, day: 0u32, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
+        city:false, saved_blitz:false, exit_ticks:0u32
         district: 0u8, stage: 0u8, objective_done: 0u8, objective_goal: 2u8
         district_t: 0.0, transition_t: 0.0, target_x: 760.0, target_y: 770.0
         target_r: 104.0, target_progress: 0.0, cleared: 0u32, unlocks: 0u32
@@ -664,14 +668,16 @@ pub fn Game.hangar(mut g: Game) {
     let seed = g.rng
     let mods = g.mods
     let practice = g.practice
+    let city=g.city
     let start_district = g.start_district
-    let blitz = g.blitz
+    let blitz = if city && g.phase!=PHASE_MENU {g.saved_blitz} else {g.blitz}
     let kit_options=g.kit.options
     g = Game.new(seed)
     g.kit.options=kit_options
     g.auto_attack = automatic
     g.mods = mods
     g.practice = practice
+    g.city=city
     g.start_district = start_district
     g.blitz = blitz
     g.unlocks = unlocks
@@ -745,6 +751,7 @@ pub fn Game.start_run(mut g: Game) {
         add_cover(mut g)
         place_depot(mut g)
         add_crossings(mut g)
+        if g.city {begin_city(mut g)}
         for _ in 0u64..14u64 { spawn_zombie(mut g,0u8) }
     }
     if g.contract!=0u32 {begin_contract(mut g)}
@@ -1466,7 +1473,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
 
     if g.cargo>0u32 {cargo_tick(mut g,dt)}
     else if g.contract!=0u32 {contract_tick(mut g,dt)}
-    else if !g.arena {sector_tick(mut g,dt)}
+    else if !g.arena && !g.city {sector_tick(mut g,dt)}
     if g.stage==2u8 || g.phase!=PHASE_PLAYING {return}
     g.power_t = std.f32.max(0.0,g.power_t-dt)
     charge(mut g,dt * 2.8)
@@ -1853,7 +1860,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             g.kills = g.kills + 1u32
             charge(mut g,if z.kind >= Z_ELITE { 22.0 } else { 3.5 })
             let reward = if z.kind == Z_BOSS { 45u32 } else if z.kind == Z_ELITE { 10u32 } else { 1u32 }
-            if !g.arena && g.phase==PHASE_PLAYING {
+            if !g.arena && !g.city && g.phase==PHASE_PLAYING {
                 let salvage=if g.blitz {reward*2u32} else {reward}
                 if g.cargo>0u32 {g.cargo+=salvage} else {g.earned+=salvage}
             }
@@ -2113,6 +2120,10 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         } else { g.pickups[pi] = p; pi += 1u64 }
     }
 
+    if g.city {
+        city_tick(mut g,dt)
+        if g.phase!=PHASE_PLAYING {return}
+    }
     if g.xp >= g.xp_next && g.upgrade_cd <= 0.0 {
         g.xp -= g.xp_next
         g.level += 1u32
@@ -2357,7 +2368,7 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     push_f32_le(mut out,g.to_x)
     push_f32_le(mut out,g.to_y)
     push_f32_le(mut out,g.to_z)
-    out.push_byte(if g.practice { g.start_district } else { 255u8 })
+    out.push_byte(if g.city { CITY_ROUTE } else if g.practice { g.start_district } else { CAMPAIGN_ROUTE })
     push_f32_le(mut out,g.spool)
     push_f32_le(mut out,g.stance)
     push_f32_le(mut out,g.slide)
@@ -2376,6 +2387,11 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.push_u32_le(fusion_mask(g))
     for i in 0u64..8u64 {push_f32_le(mut out,g.fusions.damage[i])}
     write_infection(g,mut out)
+    if g.city {
+        push_f32_le(mut out,WEST_X);push_f32_le(mut out,WEST_Y)
+        push_f32_le(mut out,EAST_X);push_f32_le(mut out,EAST_Y)
+        push_f32_le(mut out,EXIT_RADIUS)
+    }
 }
 
 // The developer arena owns its own Game instance. Keep sector progression

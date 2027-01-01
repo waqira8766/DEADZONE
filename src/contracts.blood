@@ -5,6 +5,7 @@ namespace deadzone
 priv fn choose_contract(mut g:Game, rules:u32, day:u32) {
     if g.phase!=PHASE_MENU || rules>63u32 || rules%4u32==0u32 {return}
     g.contract=rules
+    g.city=false
     g.day=day
     g.practice=true
     if rules%4u32==1u32 {g.start_district=0u8}

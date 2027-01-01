@@ -40,7 +40,7 @@ priv fn parts(g:Game,i:u64) -> u64 {
     let slot=if i<2u64 {i} else {i-7u64}
     (g.kit.options >> (slot*4u64+1u64)) & 15u64
 }
-priv fn limited(g:Game) -> bool { (g.kit.options & 1u64)!=0u64 }
+priv fn limited(g:Game) -> bool { g.city || (g.kit.options & 1u64)!=0u64 }
 priv fn capacity(g:Game,i:u64) -> u32 {
     let base=[24u32,6u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,5u32,36u32,6u32,5u32,4u32,12u32,48u32,4u32,12u32,80u32,18u32]
     let n=base[i]
@@ -209,6 +209,7 @@ priv fn search_box(mut g:Game,index:u64) {
     let _=stow(mut g,4u64)
     let _=stow(mut g,5u64)
     g.kit.opened=g.kit.opened | mask
+    if g.city && o.kind==SHELVES {g.objective_done=1u8}
     g.sfx1=g.sfx1 | 128u8
 }
 

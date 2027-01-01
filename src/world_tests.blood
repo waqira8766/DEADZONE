@@ -1,0 +1,73 @@
+namespace deadzone
+
+test "City is opt-in and never carries a borrowed kit or a contract to the street" {
+    let g=Game.new(1729u32)
+    assert !g.city
+    g.blitz=true
+    choose_contract(mut g,2u32,5u32)
+    g.choose_starter(1u8)
+    assert g.starter==1u8
+    select_route(mut g,254u8)
+    assert g.city && !g.practice && g.contract==0u32 && g.starter==255u8
+    g.start_run()
+    assert g.city && !g.blitz && limited(g) && g.stage==0u8 && g.district==0u8
+    select_route(mut g,255u8)
+    assert g.city
+    g.hangar()
+    select_route(mut g,3u8)
+    assert !g.city && g.practice && g.start_district==3u8 && !limited(g)
+    select_route(mut g,254u8)
+    choose_contract(mut g,1u32,5u32)
+    assert !g.city && g.contract==1u32
+}
+
+test "a City street crossing keeps health, ammo, the active chase and the mission" {
+    let g=Game.new(720u32)
+    select_route(mut g,254u8)
+    g.start_run()
+    refill_kit(mut g)
+    g.auto_attack=false
+    g.spawn_t=20.0
+    g.p_hp=62.0
+    g.kit.rounds[0]=7u32
+    g.px=1001.0;g.py=1138.0
+    let id=g.zombies[0].id
+    g.zombies[0].x=1110.0;g.zombies[0].y=g.py
+    let goal=g.target_x
+    for _ in 0u64..8u64 {g.step(1.0/60.0,-1.0,0.0,0.0,false)}
+    assert g.px<1000.0 && g.p_hp==62.0 && g.kit.rounds[0]==7u32
+    assert g.zombies[0].id==id && g.zombies[0].mind.memory>0.0
+    assert g.target_x==goal && g.objective_done==0u8 && g.district_t>0.0
+}
+
+test "City requires shelf supplies and twelve continuous seconds at either exit" {
+    for east in [true,false] {
+        let g=Game.new(408u32)
+        select_route(mut g,254u8)
+        g.start_run()
+        refill_kit(mut g)
+        g.auto_attack=false;g.spawn_t=100.0
+        g.zombies.clear()
+        g.px=990.0;g.py=890.0
+        g.step(0.1,0.0,0.0,0.0,false)
+        assert g.target_progress==0.0 && g.objective_done==0u8
+        g.px=1380.0;g.py=1274.0
+        for i in 0u64..29u64 {
+            if g.obstacles[i].kind==SHELVES {kit_action(mut g,23u32,i)}
+        }
+        g.step(1.0/60.0,0.0,0.0,0.0,false)
+        assert g.objective_done==1u8 && g.kit.count[0]>=1u8
+        g.px=990.0;g.py=890.0
+        g.step(0.1,0.0,0.0,0.0,false)
+        assert g.target_progress>0.0
+        g.px=1500.0;g.py=1100.0
+        g.step(1.0/60.0,0.0,0.0,0.0,false)
+        assert g.target_progress==0.0 && g.objective_done==1u8
+        g.px=if east {2220.0} else {990.0}
+        g.py=if east {1470.0} else {890.0}
+        for _ in 0u64..719u64 {g.step(1.0/60.0,0.0,0.0,0.0,false)}
+        assert g.phase==PHASE_PLAYING && g.target_progress>0.99
+        g.step(1.0/60.0,0.0,0.0,0.0,false)
+        assert g.phase==PHASE_EXTRACTED && g.earned==0u32 && g.unlocks==0u32 && g.cleared==0u32
+    }
+}

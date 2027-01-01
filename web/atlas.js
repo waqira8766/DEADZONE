@@ -5,6 +5,8 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
   let st,pin=null,zoom=1,cx=0,cy=0,live=false,drag=false;
   const cap=(v,min,max)=>Math.max(min,Math.min(max,v));
   for(const [i,n] of names.entries())list.add(new Option('0'+(i+1)+' / '+n,i));
+  list.add(new Option('City / Overpass',254));
+  const route=s=>s.city?254:s.district;
   function draw(){
     const w=st.worldW,h=st.worldH;
     cx=cap(cx,w/(zoom*2),w-w/(zoom*2));cy=cap(cy,h/(zoom*2),h-h/(zoom*2));
@@ -25,18 +27,27 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
     }
     for(const b of st.barrels)if(b.alive)dot(b.x,b.y,'#e17e48',14);
     if(live)for(const z of st.zombies)dot(z.x,z.y,'#ff625a',z.kind>=5?32:14);
+    if(st.city){
+      ctx.lineWidth=7*r;ctx.strokeStyle='#ffbe68';
+      for(const [i,[x,y]] of st.exits.points.entries()){
+        ctx.beginPath();ctx.arc(x,y,st.exits.radius,0,Math.PI*2);ctx.stroke();
+        ctx.font=`bold ${w*16/map.width*r}px monospace`;
+        ctx.textAlign='center';ctx.fillStyle='#ffbe68';
+        ctx.fillText(i?'E':'C',x,y-st.exits.radius-w*7/map.width*r);
+      }
+    }
     if(st.stage===0){
       ctx.strokeStyle='#6bffd1';ctx.lineWidth=9*r;ctx.beginPath();
       ctx.arc(st.targetX,st.targetY,st.targetRadius,0,Math.PI*2);ctx.stroke();
       dot(st.targetX,st.targetY,'#6bffd1',20);
     }
     dot(st.px,st.py,'#6acbff',47);dot(st.px,st.py,'#e8faff',23);
-    if(pin&&pin.d===st.district){
+    if(pin&&pin.d===route(st)){
       ctx.strokeStyle='#ffdc70';ctx.lineWidth=8*r;ctx.setLineDash([30*r,20*r]);
       ctx.beginPath();ctx.moveTo(st.px,st.py);ctx.lineTo(pin.x,pin.y);ctx.stroke();ctx.setLineDash([]);
       dot(pin.x,pin.y,'#ffdc70',43);dot(pin.x,pin.y,'#242521',21);
     }
-    $('chart-clear').disabled=!pin||pin.d!==st.district;
+    $('chart-clear').disabled=!pin||pin.d!==route(st);
     $('chart-scale').textContent=Math.round(100*zoom)+'%';
     $('chart-less').disabled=zoom<=1;$('chart-more').disabled=zoom>=4;
   }
@@ -45,6 +56,15 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
   }
   function refresh(){
     st=live?state():preview(+list.value);
+    map.height=Math.round(map.width*st.worldH/st.worldW);
+    map.classList.toggle('city',st.city);
+    $('chart-use').textContent=live?'BACK TO PAUSE':st.city?'SELECT CITY ›':'SELECT FREE RUN ›';
+    if(st.city){
+      $('chart-goal').textContent=st.objectiveDone?'Hold either exit for 12s':'Search the shelves inside Night Mart';
+      $('chart-risk').textContent='C · Checkpoint   /   E · East exit   /   Limited ammo';
+      $('chart-hint').textContent='Blue is you. Mint marks your target. Tap to pin a waypoint.';
+      center();return;
+    }
     const i=st.district;
     const danger=['Standard','Holdout','Standard','Exposed','Escort','High','High','Escort','High'][i];
     $('chart-goal').textContent=goals[i]+'  /  '+bosses[i];
@@ -54,8 +74,7 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
   }
   function open(active){
     live=active;list.disabled=active;
-    list.value=live?state().district:state().startDistrict===255?0:state().startDistrict;
-    $('chart-use').textContent=active?'BACK TO PAUSE':'SELECT FREE RUN ›';
+    list.value=live?route(state()):state().startDistrict===255?0:state().startDistrict;
     refresh();panel.showModal();
   }
   $('chart-open').onclick=()=>open(false);$('pause-map').onclick=()=>open(true);
@@ -95,12 +114,12 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
     if(x<18||x>st.worldW-18||y<18||y>st.worldH-18||st.obstacles.some(o=>x>o.x-18&&x<o.x+o.w+18&&y>o.y-18&&y<o.y+o.h+18)){
       $('chart-hint').textContent='Blocked by cover. Tap open ground.';return;
     }
-    pin={x,y,d:st.district};
+    pin={x,y,d:route(st)};
     $('chart-hint').textContent='Waypoint pinned  /  '+Math.round(Math.hypot(x-st.px,y-st.py)*.05)+' m away';
     draw();
   };
   function compass(st,ctx,w,h,rotation){
-    if(!pin||pin.d!==st.district)return;
+    if(!pin||pin.d!==route(st))return;
     const dx=pin.x-st.px,dy=pin.y-st.py,d=Math.hypot(dx,dy);
     if(d<48){pin=null;return}
     const a=Math.atan2(dy,dx)+rotation,rad=Math.min(w,h)*.19;

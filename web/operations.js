@@ -27,10 +27,6 @@ export function operations(dispatch){
   }
   function configure(){
     dispatch(12,ranks.reduce((n,r,i)=>n|(r<<(i*2)),0),+blitz);
-    $('mode').textContent=blitz?'BLITZ / 2×':$('route').classList.contains('selected')?'FREE RUN':'CAMPAIGN';
-    $('mode').classList.toggle('hot',blitz);
-    $('mode').setAttribute('aria-pressed',String(blitz));
-    
     $('mode-desc').textContent=blitz?'Blitz  /  42s boss timer, faster infected and double salvage.':'Campaign  /  100s boss timer and standard salvage.';
   }
   function workshop(){
@@ -61,7 +57,7 @@ export function operations(dispatch){
       $('ability').style.color=color;
     }
     if(st.phase===1&&(last===3||last===5||last===0))previous=0;
-    if(st.earned>previous&&(!(st.contract&32)||st.phase===5)){
+    if(!st.city&&st.earned>previous&&(!(st.contract&32)||st.phase===5)){
       balance+=st.earned-previous;previous=st.earned;save();
     }
     if(st.phase===0)previous=0;

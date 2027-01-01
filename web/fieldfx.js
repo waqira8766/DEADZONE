@@ -132,7 +132,7 @@ export function fieldEffects(T,camera,ctx){
         dest={x:cx+89*Math.cos(a),y:cy+89*Math.sin(a)};
       }
       ctx.textAlign='center';ctx.font='bold 11px Plex, monospace';
-      const label=d<st.targetRadius?Math.floor(value*100)+'%':Math.round(d*.05)+' m';
+      const label=st.city&&!st.objectiveDone&&d<st.targetRadius?'LOOT':d<st.targetRadius?Math.floor(value*100)+'%':Math.round(d*.05)+' m';
       const x=dest.x,y=d<st.targetRadius?cy-76:dest.y-11;
       ctx.fillStyle='#06141ce0';ctx.fillRect(x-23,y-10,46,20);
       ctx.fillStyle=color;ctx.fillText(label,x,y+4);

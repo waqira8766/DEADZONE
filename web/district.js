@@ -118,7 +118,7 @@ export function detailWorld(T,city,district,obstacles){
    if(!dressed){dressVehicles(T,city,obstacles);dressed=true}
    roadSurface(st,low);weather(st,low);animateStreet(st,low);animateFreight(st,low);
    marker.visible=st.phase!==0&&st.stage===0;
-   mast.visible=marker.visible;
+    mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
    if(marker.visible){
      mast.position.set(st.targetX*.05,0,(st.targetY-st.targetRadius*.88)*.05);
      stripe.color.setHex(st.objectiveDone===st.objectiveGoal?0xffba53:0x79ffd2);

@@ -23,7 +23,7 @@ export function contracts(state,sectors,action){
   }
   $('contracts-open').onclick=()=>{
     day=Math.floor(Date.now()/86400000);
-    district.value=state().startDistrict===255?0:state().startDistrict;
+    district.value=state().startDistrict>=9?0:state().startDistrict;
     update();panel.showModal();
   };
   panel.onchange=update;

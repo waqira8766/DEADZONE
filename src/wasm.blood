@@ -113,16 +113,8 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
         s.game.unlocks = std.num.max(s.game.unlocks, std.num.min(arg1.to_u32(), 9u32))
     } else if kind == 9u32 && arg1 >= 0i32 && arg1 <= 255i32 {
         s.game.choose_starter(arg1.to_u8())
-    } else if kind == 14u32 && s.game.phase==PHASE_MENU && arg1>=0i32 && (arg1<9i32 || arg1==255i32) {
-        // Free Run accepts any handheld. Never carry a borrowed kit into campaign.
-        s.game.contract=0u32
-        s.game.practice = arg1 != 255i32
-        s.game.start_district = if s.game.practice { arg1.to_u8() } else { 0u8 }
-        if !s.game.practice && s.game.starter<254u8 {
-            let current=s.game.starter
-            s.game.choose_starter(255u8)
-            s.game.choose_starter(current)
-        }
+    } else if kind == 14u32 && arg1>=0i32 && arg1<=255i32 {
+        select_route(mut s.game,arg1.to_u8())
     } else if kind == 15u32 && s.game.phase==PHASE_PLAYING {
         for n in 1u64..WEAPON_COUNT {
             let i=(s.game.active_gun.to_u64()+n)%WEAPON_COUNT

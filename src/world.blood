@@ -1,0 +1,57 @@
+namespace deadzone
+
+// Action 14 and the frame's start-district byte share this route namespace.
+priv const CITY_ROUTE:u8=254u8
+priv const CAMPAIGN_ROUTE:u8=255u8
+priv const WEST_X:f32=990.0
+priv const WEST_Y:f32=890.0
+priv const EAST_X:f32=2220.0
+priv const EAST_Y:f32=1470.0
+priv const EXIT_RADIUS:f32=78.0
+
+priv fn select_route(mut g:Game,route:u8) {
+    if g.phase!=PHASE_MENU || (route>=9u8 && route<CITY_ROUTE) {return}
+    g.contract=0u32
+    g.city=route==CITY_ROUTE
+    g.practice=route<9u8
+    g.start_district=if g.practice {route} else {0u8}
+    if !g.practice && g.starter<254u8 {
+        // Revalidate borrowed Free Run weapons against the permanent unlocks.
+        let current=g.starter
+        g.choose_starter(255u8)
+        g.choose_starter(current)
+    }
+}
+
+priv fn begin_city(mut g:Game) {
+    g.saved_blitz=g.blitz
+    g.blitz=false
+    g.target_x=1380.0
+    g.target_y=1278.0
+    g.target_r=48.0
+    g.objective_goal=2u8
+}
+
+// Only the first successful shelf interaction secures the mission parcel.
+// The dressing in the pack can still be used independently during the chase.
+priv fn city_tick(mut g:Game,dt:f32) {
+    g.district_t+=dt
+    if g.objective_done==0u8 {return}
+    let west=(g.px-WEST_X)*(g.px-WEST_X)+(g.py-WEST_Y)*(g.py-WEST_Y)
+    let east=(g.px-EAST_X)*(g.px-EAST_X)+(g.py-EAST_Y)*(g.py-EAST_Y)
+    let x=if west<east {WEST_X} else {EAST_X}
+    if x!=g.target_x {g.exit_ticks=0u32}
+    g.target_x=x
+    g.target_y=if west<east {WEST_Y} else {EAST_Y}
+    g.target_r=EXIT_RADIUS
+    if std.f32.min(west,east)<=g.target_r*g.target_r {
+        g.exit_ticks+=1u32
+    } else {
+        g.exit_ticks=0u32
+    }
+    g.target_progress=g.exit_ticks.to_f32()/720.0
+    if g.exit_ticks==720u32 {
+        g.objective_done=2u8
+        g.phase=PHASE_EXTRACTED
+    }
+}

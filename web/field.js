@@ -172,7 +172,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
   }
   let lastMask=0;
   function sync(st,lab){
-    if(!lab&&st.fusionMask!==lastMask){
+    if(!lab&&!st.city&&st.fusionMask!==lastMask){
       const earned=unlock(st.fusionMask&~lastMask);lastMask=st.fusionMask;
       if(earned)say('Fusion   /   '+earned);
     }

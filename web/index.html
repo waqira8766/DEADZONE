@@ -365,6 +365,11 @@
 <div class="modal" id="workshop"><div class="modal-card"><div class="kicker">PERMANENT UPGRADES</div><h2>Workshop &nbsp; <span>⬡ <b id="balance"></b></span></h2><p id="shop-message">Earn salvage from kills, objectives and early boss calls. Upgrades apply to every survivor.</p><div id="tracks"></div><button class="deploy-btn" id="shop-back">BACK</button></div></div>
 <div class="modal" id="route-panel"><div class="modal-card">
   <header class="map-heading"><div><div class="kicker">OPERATIONS &nbsp; / &nbsp; 09 SECTORS</div><h2>Choose a district</h2></div><button id="back" aria-label="Close map selection">×</button></header>
+  <button id="city-route" aria-pressed="false">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V12l8-3v18m0-18V5l11-2v14m0-8 7 3v6M2 27h11M6 16h1m-1 4h1m8-11h3m-3 5h3m-3 5h2"/><path d="M17 25h12m-5-5 5 5-5 5"/></svg>
+    <span><b>City / Overpass</b><small>Search Night Mart. Hold either exit for 12s.</small></span>
+    <em>Trial run<br>No saves</em>
+  </button>
   <button id="sandbox-open">PRACTICE SANDBOX  /  NO REWARDS ›</button>
   <button id="contracts-open">BOSS RUSH   /   LAST STAND   /   DAILY ›</button>
   <button id="chart-open">TACTICAL MAP   /   PLAN ROUTE ›</button>
@@ -772,7 +777,7 @@ function decodeFrame(memBuf, spanBig) {
     o += 17;
   }
 
-  let exposure=0,drive=0,cooldown=0,canDrive=false,fusionMask=0,fusionDamage=[],cargo=0,prone=0,probe=0,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
+  let exits,exposure=0,drive=0,cooldown=0,canDrive=false,fusionMask=0,fusionDamage=[],cargo=0,prone=0,probe=0,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
   let energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
   let district=0,stage=0,objectiveDone=0,objectiveGoal=0,districtTime=0,targetX=0,targetY=0,targetRadius=0,targetProgress=0,cleared=0,banked=0,starter=255,endless=0;
   {
@@ -795,11 +800,12 @@ function decodeFrame(memBuf, spanBig) {
     cargo=u32();probe=byte();prone=num();
     fusionMask=u32();fusionDamage=Array.from({length:8},num);
     exposure=num();drive=num();cooldown=num();canDrive=!!byte();
+    if(startDistrict===254)exits={points:[[num(),num()],[num(),num()]],radius:num()};
     if(o!==len)throw Error("Invalid game frame");
   }
-  return {exposure,drive,cooldown,canDrive,fusionMask,fusionDamage,prone,probe,cargo,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
+  return {city:startDistrict===254,exposure,drive,cooldown,canDrive,fusionMask,fusionDamage,prone,probe,cargo,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
     phase, heroId, activeGun, cageActive, sfx1, sfx2, upgOpts, wepLv, pasLv,
-    worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
+    exits, worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
     hurtT, muzzleT, slashT, shakeT, comboT, orbitAng, droneAng, cageX, cageY, cageR,
     bossHp, bossMaxHp, bossWarnT, swarmWarnT, runTimeS, timeS,
     level, xp, xpNext, wave, score, kills, combo,
@@ -1403,7 +1409,7 @@ function showKit(st){
     button.innerHTML='<svg viewBox="0 0 24 24"><path d="'+signs[id]+'"/></svg><span>'+hero.name.split(' ')[0]+'</span><small>'+(button.disabled?'CLEAR 0'+gate[id]:roles[id])+'</small>';
   });
   $('kit').replaceChildren(new Option('Standard kit','255'),new Option('Random duo','254'));
-  const free=st.startDistrict!==255;
+  const free=st.startDistrict<9;
   WEAPONS.forEach((gun,i)=>{
     if(i===5||i===6||!free&&i<10)return;
     const needed=Math.min(9,i-9),locked=!free&&needed>unlocks;
@@ -1417,13 +1423,17 @@ function showKit(st){
   const guns=st.starter===254?"Random weapon + drone or blades":WEAPONS.filter((w,i)=>st.wepLv[i]).map(w=>w.name).join(' + ');
   $('hero-trait-box').innerHTML='<b>'+guns+'</b> &nbsp; / &nbsp; '+perks[st.heroId];
   $('campaign-count').textContent=unlocks+' / 9 CLEARED';
-  $('campaign').classList.toggle('chosen',!free);
-  $('btn-deploy').firstChild.nodeValue=free?'PLAY  0'+(st.startDistrict+1)+' ':'DEPLOY ';
-  $('route').lastChild.nodeValue=free?'MAP 0'+(st.startDistrict+1):'DISTRICTS';
-  $('route').classList.toggle('selected',free);
-  $('mode').textContent=st.blitz?'BLITZ / 2×':free?'FREE RUN':'CAMPAIGN';
-  $('mode').title=st.blitz?'Return to standard timing':'Switch to Blitz timing';
-  $('route').title=free?sectors[st.startDistrict]:'Choose a district';
+  $('campaign').classList.toggle('chosen',!free&&!st.city);
+  $('city-route').setAttribute('aria-pressed',String(st.city));
+  $('btn-deploy').firstChild.nodeValue=st.city?'ENTER CITY ':free?'PLAY  0'+(st.startDistrict+1)+' ':'DEPLOY ';
+  $('route').lastChild.nodeValue=st.city?'OVERPASS':free?'MAP 0'+(st.startDistrict+1):'DISTRICTS';
+  $('route').classList.toggle('selected',free||st.city);
+  $('mode').disabled=st.city;
+  $('mode').classList.toggle('hot',st.blitz&&!st.city);
+  $('mode').setAttribute('aria-pressed',String(st.blitz&&!st.city));
+  $('mode').textContent=st.city?'CITY':st.blitz?'BLITZ / 2×':free?'FREE RUN':'CAMPAIGN';
+  $('mode').title=st.city?'Limited ammo · no campaign rewards':st.blitz?'Return to standard timing':'Switch to Blitz timing';
+  $('route').title=st.city?'Change route':free?sectors[st.startDistrict]:'Choose a district';
   $('districts').replaceChildren(...sectors.map((name,i)=>{
     const tile=document.createElement('button');
     tile.className='district-tile';
@@ -1442,6 +1452,7 @@ function selectDistrict(i){
   $('back').click();
 }
 $('campaign').onclick=()=>selectDistrict(255);
+$('city-route').onclick=()=>selectDistrict(254);
 $('random-map').onclick=()=>selectDistrict(Math.floor(Math.random()*sectors.length));
 $('kit').onchange=()=>{doAction(9,Number($('kit').value));if(lastState.startDistrict===255)try{localStorage.dzStarter=lastState.starter}catch{}};
 $('route').onclick=()=>{$('route-panel').classList.add('show');$('back').focus({preventScroll:true})};
@@ -1606,7 +1617,7 @@ function syncUI(st) {
     const noRoll=!!(st.prone||st.dashCd||st.mantle||st.lift||st.slide||st.stamina<19);
     if($('btn-dash').disabled!==noRoll)$('btn-dash').disabled=noRoll;
   }
-  if(st.banked>unlocks){
+  if(!st.city&&st.banked>unlocks){
     unlocks=st.banked;
     try{localStorage.dz05Unlocks=unlocks}catch{}
   }
@@ -1615,11 +1626,12 @@ function syncUI(st) {
   const action=sector===8&&st.objectiveDone===2?'Vent the core':goals[sector];
   const complete=st.objectiveDone>=st.objectiveGoal;
   const recover=st.cargo>0&&st.stage===0;
-  const order=recover?(st.objectiveDone?'Hold landing zone':'Secure black box')+'  ·  '+Math.max(0,Math.ceil(30-st.districtTime))+'s  /  +'+st.cargo:lab?'Training  /  No rewards':st.contract&&st.stage===3?'Survive  '+fmtClock(Math.ceil(Math.max(0,90-st.districtTime)))+'  /  Wave '+st.wave+' of 6':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
+  const order=st.city?(!st.objectiveDone?'Search Night Mart shelves':st.targetProgress>0?'Hold exit · '+Math.ceil(12*(1-st.targetProgress))+'s':'Reach either exit · 12s'):
+    recover?(st.objectiveDone?'Hold landing zone':'Secure black box')+'  ·  '+Math.max(0,Math.ceil(30-st.districtTime))+'s  /  +'+st.cargo:lab?'Training  /  No rewards':st.contract&&st.stage===3?'Survive  '+fmtClock(Math.ceil(Math.max(0,90-st.districtTime)))+'  /  Wave '+st.wave+' of 6':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
     st.stage===1?(st.bossHp<st.bossMaxHp*.5?'Enraged  /  ':'Defeat the ')+bosses[sector]:
     complete?'Hold relay '+(st.relay>0?Math.floor(100*st.relay)+'%':'to call boss')+' or wait '+fmtClock(Math.ceil(Math.max(0,(st.blitz?42:100)-st.districtTime))):
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
-  const title=recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
+  const title=st.city?'CITY   /   OVERPASS':recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
   if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
@@ -1759,8 +1771,10 @@ function syncUI(st) {
     } else if (st.phase === 3 || st.phase === 5) {
       $('fusion-report').textContent=tally(st);
       $('ending').textContent=st.phase===5?'EXTRACTED':'SURVIVOR FALLEN';
-      elOver.querySelector('.kicker').textContent=st.cleared+' DISTRICTS CLEARED'+(st.cargo&&st.phase===5?'   /   RECORDER +'+st.cargo+' SALVAGE':'');
-      saveBest(st.score, st.wave, st.kills);
+      elOver.querySelector('.kicker').textContent=st.city?'CITY  /  OVERPASS':st.cleared+' DISTRICTS CLEARED'+(st.cargo&&st.phase===5?'   /   RECORDER +'+st.cargo+' SALVAGE':'');
+      $('report-open').hidden=st.city;
+      if(st.city)$('haul').textContent=st.phase===5?'MEDICAL SUPPLIES DELIVERED':'SUPPLY RUN FAILED';
+      else saveBest(st.score, st.wave, st.kills);
       document.getElementById("go-score").textContent = st.score.toLocaleString();
       document.getElementById("go-wave").textContent = st.wave;
       document.getElementById("go-kills").textContent = st.kills;
