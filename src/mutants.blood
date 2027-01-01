@@ -1,0 +1,93 @@
+namespace deadzone
+
+// Learn from three consecutive bursts. Pellets and multiple streams in a
+// single volley cannot create a shell on the first shot.
+@derive(Copy)
+pub struct Mutation {
+    pub source:u64
+    pub hits:u8
+    pub last:f32
+    pub shell:f32
+    pub windup:f32
+}
+
+priv fn dormant() -> Mutation {
+    Mutation{source:WEAPON_COUNT,hits:0u8,last:0.0,shell:0.0,windup:0.0}
+}
+
+priv fn break_shell(mut z:Zombie) {
+    if z.kind!=Z_ELITE || z.mind.mutation.shell<=0.0 {return}
+    z.mind.mutation=dormant()
+    z.mind.rush=0.0
+    z.mind.exposed=1.55
+    z.atk_cd=1.55
+    z.atk_anim=0.0
+    z.shock_t=std.f32.max(z.shock_t,0.55)
+    z.vx=0.0
+    z.vy=0.0
+}
+
+priv fn adapt_to(mut z:Zombie,source:u64,time:f32) -> f32 {
+    if z.kind!=Z_ELITE || z.hp<=0.0 || z.mind.exposed>0.0 {return 1.0}
+    let m=z.mind.mutation
+    if m.shell>0.0 {
+        if source==m.source {return 0.35}
+        break_shell(mut z)
+        return 1.0
+    }
+    if source>=WEAPON_COUNT || source==WEP_KATANA {return 1.0}
+    if m.source!=source || time-m.last>1.65 {
+        m.hits=0u8
+        m.source=source
+    } else if m.hits>0u8 && time-m.last<0.085 {return 1.0}
+    m.hits+=1u8
+    m.last=time
+    if m.hits>=3u8 {m.shell=3.8}
+    z.mind.mutation=m
+    1.0
+}
+
+// A shell opens on its own after a short lifetime. An elite with a clear
+// lane instead risks a charge. A counter breaks the shell and cancels the
+// attack immediately, even during the warning. Only one can line up at once.
+priv fn mutant_motion(mut g:Game,mut z:Zombie,dt:f32,dist:f32,motion:(f32,f32)) -> (f32,f32) {
+    z.mind.exposed=std.f32.max(0.0,z.mind.exposed-dt)
+    if z.mind.mutation.shell<=0.0 {return motion}
+    if z.mind.mutation.shell<=dt || (g.dash_t>0.0 && dist<88.0 && clear_sight(g,z.x,z.y,g.px,g.py,0.0)) {
+        break_shell(mut z)
+        return (0.0,0.0)
+    }
+    z.mind.mutation.shell-=dt
+    if z.mind.mutation.windup>0.0 {
+        if z.shock_t>0.0 {
+            break_shell(mut z)
+            return (0.0,0.0)
+        }
+        z.mind.mutation.windup-=dt
+        if z.mind.mutation.windup<=0.0 {
+            z.mind.rush=0.54
+            z.mind.rush_hit=false
+            z.atk_anim=0.0
+            z.mind.mutation.shell=0.54
+            return (z.charge_vx,z.charge_vy)
+        }
+        z.atk_anim=0.56+z.mind.mutation.windup*0.5
+        z.vx=0.0
+        z.vy=0.0
+        let end_x=z.x+z.charge_vx*0.54
+        let end_y=z.y+z.charge_vy*0.54
+        g.beams.push(BeamFx{x1:z.x,y1:z.y,x2:end_x,y2:end_y,life:0.035,kind:3u8,evo:0u8})
+        return (0.0,0.0)
+    }
+    if z.mind.mutation.shell<1.5 || z.mind.mutation.shell>3.45 || g.director.recovery>0.0 || g.director.charge_cd>0.0 {return motion}
+    if dist<122.0 || dist>285.0 || !z.mind.seen || z.shock_t>0.0 || z.atk_anim>0.0 || g.cage_active {return motion}
+    if !clear_sight(g,z.x,z.y,g.px,g.py,0.0) {return motion}
+    g.director.charge_cd=2.25
+    z.mind.mutation.windup=0.84
+    z.charge_vx=(g.px-z.x)/dist*530.0
+    z.charge_vy=(g.py-z.y)/dist*530.0
+    z.atk_cd=1.6
+    z.vx=0.0
+    z.vy=0.0
+    (0.0,0.0)
+}

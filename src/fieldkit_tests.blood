@@ -1,0 +1,134 @@
+namespace deadzone
+
+test "magazines spend one shell per volley and recover after an interrupted reload" {
+    let g=Game.new(971u32)
+    g.kit.options=129u64
+    g.select_hero(3u8)
+    g.start_run()
+    refill_kit(mut g)
+    g.zombies.clear()
+    g.auto_attack=false
+    g.wep_cd[1]=0.0
+    step_weapons(mut g,0.02,0.0,true)
+    assert g.bullets.len()==5u64 && g.kit.rounds[1]==8u32 && g.kit.reserve[1]==27u32
+    start_reload(mut g,1u64)
+    assert g.kit.reload[1]>2.2
+    g.roll=0.2
+    kit_tick(mut g,0.04)
+    assert g.kit.reload[1]==0.0 && g.kit.reserve[1]==27u32
+    g.roll=0.0
+    start_reload(mut g,1u64)
+    kit_tick(mut g,3.0)
+    assert g.kit.rounds[1]==9u32 && g.kit.reserve[1]==26u32
+    g.kit.rounds[1]=0u32
+    g.kit.reserve[1]=0u32
+    assert !spend_round(mut g,1u64)
+    g.run_time_s=8.2
+    kit_tick(mut g,0.04)
+    assert g.kit.reserve[1]==3u32
+    supply(mut g)
+    assert g.kit.reserve[1]==12u32
+}
+
+test "every equipment family reloads separately and arcade remains unlimited" {
+    let g=Game.new(512u32)
+    g.start_run()
+    assert spend_round(mut g,WEP_RIFLE)
+    g.kit.options=1u64
+    refill_kit(mut g)
+    for i in 10u64..20u64 {
+        g.wep_lv[i]=1u16
+        assert spend_round(mut g,i)
+        start_reload(mut g,i)
+        assert g.kit.reload[i]>0.0 && !spend_round(mut g,i)
+    }
+    kit_tick(mut g,4.0)
+    for i in 10u64..20u64 {assert g.kit.rounds[i]==capacity(g,i)}
+    assert capacity(g,WEP_KATANA)==0u32
+}
+
+test "searchable cover is single use and field treatment has an interrupt window" {
+    let g=Game.new(51u32)
+    g.start_run()
+    refill_kit(mut g)
+    g.obstacles[0].kind=0u8
+    g.px=g.obstacles[0].x
+    g.py=g.obstacles[0].y
+    search_box(mut g,0u64)
+    let mass=load_mass(g)
+    search_box(mut g,0u64)
+    assert mass>4u32 && mass==load_mass(g)
+    g.kit.count[4]=3u8
+    assemble(mut g,1u64)
+    assert g.kit.count[4]==0u8
+    treat(mut g,1u64)
+    g.hurt_t=0.2
+    kit_tick(mut g,0.5)
+    assert g.kit.heal==0.0 && g.kit.plates==0.0
+    g.hurt_t=0.0
+    treat(mut g,1u64)
+    kit_tick(mut g,1.0)
+    assert g.kit.plates==35.0
+    g.invuln_t=0.0
+    damage_player(mut g,41.0)
+    assert g.p_hp==g.p_max_hp-6.0
+}
+
+test "throw preview can be canceled and a released firebomb keeps its trajectory" {
+    let g=Game.new(17u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.kit.count[7]=2u8
+    g.p_aim=0.0
+    treat(mut g,7u64)
+    assert g.kit.toss.state==1u8 && g.kit.count[7]==2u8
+    throw_action(mut g,false)
+    assert g.kit.toss.state==0u8 && g.kit.count[7]==2u8
+    treat(mut g,7u64)
+    throw_action(mut g,true)
+    let x=g.px
+    g.px+=80.0
+    throw_tick(mut g,0.4)
+    assert g.zones.len()==0u64 && g.kit.count[7]==1u8
+    throw_tick(mut g,0.5)
+    assert g.zones[0].x==x+112.0 && g.kit.toss.state==0u8
+}
+
+test "high cover blocks a grenade and dry reserves limit ammo use" {
+    let g=Game.new(55u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.obstacles.push(Obstacle{x:g.px+66.0,y:g.py-10.0,w:24.0,h:20.0,kind:1u8})
+    g.kit.count[6]=1u8
+    g.p_aim=0.0
+    treat(mut g,6u64)
+    assert g.kit.toss.end<0.5
+    throw_action(mut g,true)
+    throw_tick(mut g,0.6)
+    assert g.kit.count[6]==0u8 && g.zones[0].x<g.px+66.0
+    g.kit.options=1u64
+    refill_kit(mut g)
+    g.kit.count[2]=1u8
+    treat(mut g,2u64)
+    assert g.kit.count[2]==1u8
+}
+
+test "all districts deploy a searchable armor locker and trauma case on real cover" {
+    let g=Game.new(255u32)
+    g.start_run()
+    for d in 0u8..9u8 {
+        enter_sector(mut g,d)
+        assert g.obstacles[29].kind==0u8 && g.obstacles[30].kind==9u8
+        let o=g.obstacles[30]
+        assert roof(o.kind)==28.0 && !point_in_rect(1500.0,1100.0,126.0,o)
+        g.px=o.x-20.0
+        g.py=o.y+11.5
+        g.kit=new_kit()
+        search_box(mut g,30u64)
+        assert g.kit.count[1]==1u8
+        g.px=g.obstacles[29].x-20.0
+        g.py=g.obstacles[29].y
+        search_box(mut g,29u64)
+        assert g.kit.count[0]==2u8
+    }
+}

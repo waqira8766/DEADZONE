@@ -1,0 +1,97 @@
+namespace deadzone
+
+// Select a move once at the start of the warning. Crossing a health threshold
+// mid-charge cannot shorten a fuse or change the direction already displayed.
+priv fn apex_stage(z:Zombie) -> u8 {
+    if z.hp<=z.max_hp*0.33 {2u8} else if z.hp<=z.max_hp*0.66 {1u8} else {0u8}
+}
+
+priv fn apex_orbs(mut g:Game,z:Zombie,stage:u8) {
+    let d=g.district
+    let count=if d==2u8 {15u64} else if d==5u8 {18u64} else {10u64+stage.to_u64()*2u64}
+    let bearing=std.f32.atan2(g.py-z.y,g.px-z.x)
+    let side:f32=if g.salvo%2u32==0u32 {1.0} else {-1.0}
+    // Leave a full escape wedge on alternating shoulders. A player almost
+    // touching the boss gets the opening straight ahead to avoid point-blank hits.
+    let dx=g.px-z.x
+    let dy=g.py-z.y
+    let gap=if dx*dx+dy*dy<105.0*105.0 {bearing} else {bearing+side*0.86}
+    for k in 2u64..count-1u64 {
+        let angle=gap+6.283185*k.to_f32()/count.to_f32()
+        let fast=(d==4u8 || d==5u8 || stage==2u8) && k%2u64==0u64
+        let speed:f32=if fast {370.0} else if d==2u8 {220.0} else {265.0}
+        g.bullets.push(Bullet {
+            energy:1.0,through:0u64,flight:false,vz:0.0,altitude:0.0,hit_id:0u32,x:z.x,y:z.y
+            vx:std.f32.cos(angle)*speed,vy:std.f32.sin(angle)*speed
+            dmg:z.dmg*0.72,life:2.4,radius:8.5,pierce:0u8,bounces:0u8,kind:9u8,evo:1u8
+        })
+    }
+}
+
+priv fn apex_tick(mut g:Game,mut z:Zombie,dt:f32,fx:f32,fy:f32) -> (f32,f32) {
+    let old=z.phase_t
+    z.phase_t-=dt
+    z.mind.exposed=std.f32.max(0.0,z.mind.exposed-dt)
+    if z.phase_t>1.52 {
+        if z.mind.exposed>0.0 || g.boss_warn_t>0.0 {return (0.0,0.0)}
+        return (fx*z.speed,fy*z.speed)
+    }
+    if old>1.52 {
+        z.mind.rush_hit=false
+        z.mind.stage=apex_stage(z)
+        z.mind.ranged=z.mind.stage>=1u8 && g.salvo%2u32==1u32
+        let speed:f32=if g.district==0u8 || g.district==5u8 {575.0} else {460.0}
+        z.charge_vx=fx*speed
+        z.charge_vy=fy*speed
+        z.vx=0.0
+        z.vy=0.0
+        z.atk_cd=2.15
+        if z.mind.ranged {
+            // In the second stage a planted bombardment alternates with the
+            // rush. The final stage adds the district's enraged pattern.
+            bombard(mut g,z.mind.stage==2u8)
+        }
+    }
+    if z.phase_t>0.65 {
+        z.atk_anim=0.56+0.44*(z.phase_t-0.65)/0.87
+        if !z.mind.ranged && old>1.52 {
+            g.beams.push(BeamFx{x1:z.x,y1:z.y,x2:z.x+z.charge_vx*0.65,y2:z.y+z.charge_vy*0.65,life:0.87,kind:3u8,evo:1u8})
+        }
+        return (0.0,0.0)
+    }
+    if z.phase_t>0.0 {
+        if z.mind.ranged {return (0.0,0.0)}
+        z.mind.rush=z.phase_t
+        z.atk_anim=1.0
+        return (z.charge_vx,z.charge_vy)
+    }
+    g.salvo+=1u32
+    let stage=z.mind.stage
+    let d=g.district
+    z.phase_t=(if d==3u8 {3.65f32} else if d==5u8 {3.85} else {4.45})-stage.to_f32()*0.32
+    z.mind.rush=0.0
+    z.mind.exposed=if stage==2u8 {0.74} else {1.05}
+    z.atk_cd=z.mind.exposed
+    z.atk_anim=0.0
+    z.vx=0.0
+    z.vy=0.0
+    if d==1u8 && g.zombies.len()<84u64 && g.director.recovery<=0.0 {
+        for _ in 0u64..3u64 {spawn_zombie(mut g,0u8)}
+    }
+    if !z.mind.ranged {
+        if d>=6u8 || g.salvo%2u32==0u32 {bombard(mut g,stage==2u8)}
+        apex_orbs(mut g,z,stage)
+    } else if stage==2u8 {
+        apex_orbs(mut g,z,stage)
+    }
+    if stage==2u8 && d<6u8 && !z.mind.ranged {
+        // Two flanking shocks leave the lane directly away from the charge open.
+        let x=z.charge_vx*0.28
+        let y=z.charge_vy*0.28
+        strike(mut g,z.x-y,z.y+x,88.0,26.0,1.12)
+        strike(mut g,z.x+y,z.y-x,88.0,26.0,1.12)
+    }
+    g.shake_t=clamp_f32(g.shake_t+0.22,0.0,0.4)
+    g.sfx2=g.sfx2 | 16u8
+    (0.0,0.0)
+}

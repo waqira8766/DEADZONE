@@ -139,7 +139,13 @@ export function plant(unit,dt){
 }
 // Position keys are in metres around the upper chest. Alternate diagonal cuts
 // and a rising draw. Contact is 36% of the move, also used by the simulation.
-export function swordPose(phase,cut){
+export function swordPose(phase,cut,guard=0){
+  if(guard>0){
+    // Catch the blade across the collar, then ease it down as the block expires.
+    const w=ease(guard/.14)*ease((.55-guard)/.072);
+    return {grip:new V(-.112-.078*w,-.26+.34*w,.31+.055*w),yaw:.53+.78*w,
+      pitch:-.96+.48*w,roll:-.67*w,twist:-.32*w,attack:0};
+  }
   const side=cut%2?1:-1,rising=cut%3===0;
   const prep=ease(phase/.22),swing=ease((phase-.21)/.32),recover=ease((phase-.55)/.45);
   const attack=prep*(1-recover),sweep=side*(swing*2-1);
@@ -153,7 +159,7 @@ export function driveArms(unit,st,held,dt,moving,menu){
   const z=unit.bones,node=unit.node,blade=held.blade;
   const cutting=blade&&st.bladeTime>0;
   const phase=cutting?1-st.bladeTime/st.bladePeriod:0;
-  const sword=swordPose(phase,st.cut);
+  const sword=swordPose(phase,st.cut,st.field.guard);
   const shot=st.cues.find(e=>e.kind===2&&e.source===held.id);
   const impulse=held.id===17?1.16:held.id===18?.37:held.id===19?.28:.85;
   if(shot&&unit.lastShot!==shot){
@@ -161,6 +167,8 @@ export function driveArms(unit,st,held,dt,moving,menu){
     unit.lastShot=shot;
   }else unit.recoil=(unit.recoil||0)*Math.exp(-18*dt);
   const recoil=unit.recoil*(st.kitMask&2?.72:1);
+  const service=st.field.reload?Math.sin(pi*st.field.reload/st.field.duration):0;
+  const dressing=st.field.heal?Math.sin(pi*st.field.heal/(st.field.using===0?1.25:.9)):0;
   const goal=menu?unit.heading:cutting?pi/2-st.bladeAngle:pi/2-st.aim;
   unit.aimYaw=turn(unit.aimYaw,goal,cutting?34:23,dt);
   let offset=wrap(unit.aimYaw-unit.heading);
@@ -194,8 +202,8 @@ export function driveArms(unit,st,held,dt,moving,menu){
   }else gunOffset.y+=.005*breath;
   const grip=(blade?sword.grip:gunOffset).applyQuaternion(aim).multiplyScalar(scale).add(chest);
   const pitch=blade?sword.pitch:rest*.32-(st.immersive?Math.atan(st.gunSlope||0):.025)-recoil*(held.id===17?.219:heavy?.052:.113)+.009*breath;
-  const yaw=blade?sword.yaw:rest*.58;
-  const rotation=aim.clone().multiply(new Q().setFromEuler(new T.Euler(pitch,yaw,blade?sword.roll:rest*-.14,'YXZ')));
+  const yaw=blade?sword.yaw:rest*.58+service*.38+dressing*.44;
+  const rotation=aim.clone().multiply(new Q().setFromEuler(new T.Euler(pitch,yaw,blade?sword.roll:rest*-.14-service*.62,'YXZ')));
   const rightOffset=blade?.012:0;
   const reach=new V(0,0,1).applyQuaternion(rotation);
   const chestSide=new V(1,0,0).applyAxisAngle(up,unit.heading+twistAngle);
@@ -203,6 +211,8 @@ export function driveArms(unit,st,held,dt,moving,menu){
     const left=s==='l',hand=z['hand_'+s];
     const handle=grip.clone().addScaledVector(reach,scale*(left?(blade?-.112:(held.supportZ??.198)):rightOffset));
     if(!blade&&left){
+      handle.y-=(service*.15+dressing*.23)*scale;
+      handle.addScaledVector(reach,-(service*.09+dressing*.15)*scale);
       handle.y+=(held.id===17?-.041:held.id>=16?-.034:.015)*scale;
       if(held.id===17)handle.addScaledVector(chestSide,.047*scale);
       // Free the support arm when firing over the shoulder.
@@ -265,6 +275,30 @@ export function traversalPose(unit,st,held){
   const {node,bones:z}=unit;
   const floor=st.elevation*.05;
   node.position.y=floor;
+  if(st.prone>0){
+    const w=ease(st.prone),c=st.stance*(1-w);
+    const side=new V(1,0,0).applyQuaternion(node.quaternion);
+    const crawl=Math.min(1,Math.hypot(st.pvx,st.pvy)/34);
+    const cycle=Math.sin(st.walkT*1.68)*crawl;
+    // Pivot the pelvis over the player's footprint. Bias the chest upward
+    // independently so the neck and muzzle continue tracking the target.
+    const hip=z.thigh_l.getWorldPosition(new V()).lerp(z.thigh_r.getWorldPosition(new V()),.5);
+    node.rotateX(1.49*w);
+    const pivot=z.thigh_l.getWorldPosition(new V()).lerp(z.thigh_r.getWorldPosition(new V()),.5);
+    node.position.add(hip.sub(pivot));
+    node.position.y-=.45*c+(pivot.y+hip.y-floor-.235)*w;
+    for(const leg of ['l','r']){
+      const sign=leg==='l'?-1:1,stroke=(1+sign*cycle)*.5;
+      twist(unit,z['thigh_'+leg],side,-1.08*c+(.1-.44*stroke)*w);
+      twist(unit,z['thigh_'+leg],up,sign*(.17+.27*stroke)*w);
+      twist(unit,z['calf_'+leg],side,1.84*c+(.16+.6*stroke)*w);
+      twist(unit,z['foot_'+leg],side,-.5*c-.78*w);
+    }
+    twist(unit,z.spine_01,side,.31*c-.26*w);
+    twist(unit,z.spine_03,side,-.22*w);
+    twist(unit,z.neck_01,side,-.72*w);
+    return;
+  }
   if(st.stance&&!st.roll&&!st.mantle&&!st.lift){
     const a=st.stance,slide=Math.sin(pi*st.slide/.55);
     const axis=new V(1,0,0).applyQuaternion(node.quaternion);

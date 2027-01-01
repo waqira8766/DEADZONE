@@ -7,6 +7,8 @@ priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
     let speed2=vx*vx+vy*vy
     if speed2<1.0 { return (vx,vy) }
     let speed=std.f32.sqrt(speed2)
+    let tx=if z.kind==Z_BOSS {g.px} else {z.mind.target_x}
+    let ty=if z.kind==Z_BOSS {g.py} else {z.mind.target_y}
     let r=z.radius+3.0
     let lead=std.f32.min(56.0,15.0+speed*0.24)
     let pick=lead+1.0
@@ -21,8 +23,8 @@ priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
         let bottom=o.y+o.h+r
         if z.y>=top && z.y<=bottom {
             let gap=if vx>0.0 { left-z.x } else { z.x-right }
-            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vx)*lead && (g.px-z.x)*vx>0.0 {
-                let target=clamp_f32(g.py,top,bottom)
+            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vx)*lead && (tx-z.x)*vx>0.0 {
+                let target=clamp_f32(ty,top,bottom)
                 let sign: f32=if z.y+target+bias<top+bottom { -1.0 } else { 1.0 }
                 let advance=clamp_f32(gap/lead,0.0,0.77)
                 sx=vx*advance
@@ -32,8 +34,8 @@ priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
         }
         if z.x>=left && z.x<=right {
             let gap=if vy>0.0 { top-z.y } else { z.y-bottom }
-            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vy)*lead && (g.py-z.y)*vy>0.0 {
-                let target=clamp_f32(g.px,left,right)
+            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vy)*lead && (ty-z.y)*vy>0.0 {
+                let target=clamp_f32(tx,left,right)
                 let sign: f32=if z.x+target+bias<left+right { -1.0 } else { 1.0 }
                 let advance=clamp_f32(gap/lead,0.0,0.77)
                 sy=vy*advance
@@ -52,4 +54,283 @@ priv fn lob_at_perch(mut g: Game, dmg: f32) {
         if zone.kind==3u8 { return }
     }
     g.zones.push(HazardZone {source:20u64,x:g.px,y:g.py,radius:55.0,dmg,life:1.18,max_life:1.18,tick_t:1.18,kind:3u8})
+}
+
+// Memory belongs to the individual, so swap-removal cannot transfer a sighting.
+// A committed attack has separate coordinates and never homes on the survivor.
+@derive(Copy)
+pub struct Mind {
+    pub mutation:Mutation
+    pub target_x: f32
+    pub target_y: f32
+    pub memory: f32
+    pub scan: f32
+    pub seen: bool
+    pub rush: f32
+    pub rush_hit: bool
+    pub exposed: f32
+    pub ranged: bool
+    pub stage: u8
+}
+
+priv fn fresh_mind() -> Mind {
+    Mind {mutation:dormant(),target_x:0.0,target_y:0.0,memory:0.0,scan:0.0,seen:false,rush:0.0,rush_hit:false,exposed:0.0,ranged:false,stage:0u8}
+}
+
+@derive(Copy)
+pub struct Trace {
+    pub x:f32
+    pub y:f32
+    pub radius:f32
+    pub expires:f32
+}
+
+pub struct Director {
+    pub traces: Vec<Trace>
+    pub cells: Vec<u64>
+    pub neighbors: Vec<PackEntry>
+    pub charge_cd:f32
+    pub shot_t:f32
+    pub shot_radius:f32
+    pub noise_t:f32
+    pub blood_t:f32
+    pub recovery:f32
+    pub respite_cd:f32
+    pub pressure:f32
+    pub exit_x:f32
+    pub exit_y:f32
+    pub surge:bool
+}
+
+priv fn new_director() -> Director {
+    Director {traces:[],cells:Vec.filled(884u64,0u64),neighbors:[],charge_cd:0.0,shot_t:0.0,shot_radius:0.0,noise_t:0.0,blood_t:0.0,recovery:0.0,respite_cd:0.0,
+        pressure:1.0,exit_x:1.0,exit_y:0.0,surge:false}
+}
+
+priv fn leave_trace(mut g:Game,x:f32,y:f32,radius:f32,life:f32) {
+    let t=Trace{x,y,radius,expires:g.run_time_s+life}
+    if g.director.traces.len()>=16u64 {
+        for i in 1u64..16u64 {g.director.traces[i-1u64]=g.director.traces[i]}
+        g.director.traces[15]=t
+    } else {g.director.traces.push(t)}
+}
+
+// The line normal and the two axes of the rectangle are the only possible
+// separating axes. No divisions, including for vertical or horizontal rays.
+priv fn clear_sight(g:Game,x:f32,y:f32,tx:f32,ty:f32,height:f32) -> bool {
+    let dx=tx-x
+    let dy=ty-y
+    let w=std.f32.abs(dx)
+    let h=std.f32.abs(dy)
+    for o in g.obstacles {
+        let ox=o.x*2.0+o.w-x-tx
+        if std.f32.abs(ox)>w+o.w {continue}
+        let oy=o.y*2.0+o.h-y-ty
+        if std.f32.abs(oy)>h+o.h || o.kind==2u8 || roof(o.kind)<=height {continue}
+        if std.f32.abs(ox*dy-oy*dx)<=o.w*h+o.h*w {return false}
+    }
+    true
+}
+
+priv fn investigate(g:Game,mut z:Zombie,dist:f32,dt:f32) {
+    z.mind.scan-=dt
+    z.mind.memory=std.f32.max(0.0,z.mind.memory-dt)
+    if z.mind.scan>0.0 && dist>78.0 {return}
+    z.mind.scan=0.11+(z.id%7u32).to_f32()*0.012
+    let light=g.kit.streetlight || g.kit.light || g.power_t>0.0 || g.muzzle_t>0.0
+    let vision:f32=if light {590.0} else if g.prone>0.85 {82.0} else if g.crouched {132.0} else {370.0}
+    if !light && g.kit.night {vision*=0.67}
+    if g.kit.weather==2u32 {vision*=0.68}
+    if g.kit.weather==0u32 {vision*=0.91}
+    z.mind.seen=g.arena || (dist<=vision && clear_sight(g,z.x,z.y,g.px,g.py,20.0+g.elevation-10.0*g.prone))
+    if z.mind.seen {
+        z.mind.memory=2.65
+        z.mind.target_x=g.px
+        z.mind.target_y=g.py
+        return
+    }
+    let n=g.director.traces.len()
+    while n>0u64 {
+        n-=1u64
+        let t=g.director.traces[n]
+        if t.expires<=g.run_time_s {continue}
+        let dx=t.x-z.x
+        let dy=t.y-z.y
+        if dx*dx+dy*dy>t.radius*t.radius {continue}
+        z.mind.target_x=t.x
+        z.mind.target_y=t.y
+        z.mind.memory=2.1
+        return
+    }
+}
+
+// Pick an open lane in the survivor's direction of travel, falling back to
+// adjacent headings or a turn back towards the centre when near an edge.
+priv fn escape_lane(mut g:Game) {
+    let moving=g.pvx*g.pvx+g.pvy*g.pvy>36.0
+    let a=if moving {std.f32.atan2(g.pvy,g.pvx)} else {std.f32.atan2(1100.0-g.py,1500.0-g.px)}
+    for offset in [0.0f32,0.7854,-0.7854,1.5708,-1.5708,2.3562,-2.3562,3.1416] {
+        let x=std.f32.cos(a+offset)
+        let y=std.f32.sin(a+offset)
+        let tx=g.px+x*186.0
+        let ty=g.py+y*186.0
+        if tx<45.0 || ty<45.0 || tx>WORLD_W-45.0 || ty>WORLD_H-45.0 {continue}
+        if !clear_sight(g,g.px,g.py,tx,ty,0.0) {continue}
+        g.director.exit_x=x
+        g.director.exit_y=y
+        break
+    }
+}
+
+priv fn direct_horde(mut g:Game,dt:f32) {
+    g.director.surge=false
+    g.director.charge_cd=std.f32.max(0.0,g.director.charge_cd-dt)
+    if g.arena {return}
+    g.director.shot_t-=dt
+    g.director.noise_t-=dt
+    g.director.blood_t-=dt
+    if g.director.noise_t<=0.0 {
+        let loud=g.dash_t>0.0 || g.slide>0.0
+        if loud || (!g.crouched && g.pvx*g.pvx+g.pvy*g.pvy>150.0*150.0) {
+            leave_trace(mut g,g.px,g.py,if loud {565.0} else {295.0},0.65)
+            g.director.noise_t=0.22
+        }
+    }
+    if g.p_hp<g.p_max_hp*0.55 && g.director.blood_t<=0.0 {
+        g.director.blood_t=0.82
+        leave_trace(mut g,g.px,g.py,178.0,4.0)
+        add_decal(mut g,g.px,g.py,7.0,0u8)
+    }
+    g.director.respite_cd=std.f32.max(0.0,g.director.respite_cd-dt)
+    g.director.recovery=std.f32.max(0.0,g.director.recovery-dt)
+    let nearby=0u32
+    for z in g.zombies {
+        let dx=z.x-g.px
+        let dy=z.y-g.py
+        if dx*dx+dy*dy<165.0*165.0 {nearby+=1u32}
+    }
+    let fragile=g.p_hp<g.p_max_hp*0.38
+    let threatened=nearby>=7u32 || (fragile && g.hurt_t>0.0)
+    if threatened && g.director.respite_cd<=0.0 {
+        g.director.recovery=if g.blitz {2.75} else {4.5}
+        g.director.respite_cd=if g.blitz {17.0} else {14.0}
+        g.dash_cd=std.f32.min(g.dash_cd,0.35)
+        if fragile && g.contract==0u32 {field_cache(mut g)}
+    }
+    let target:f32=if g.director.recovery>0.0 {0.52} else if fragile || nearby>=4u32 {0.8}
+        else if g.combo>=7u32 && nearby<2u32 {1.24} else {1.0}
+    g.director.pressure+=clamp_f32(target-g.director.pressure,-dt*0.9,dt*0.35)
+    if g.swarm_warn_t<=0.0 {return}
+    if g.swarm_warn_t>2.6-dt && g.swarm_warn_t<=2.6 {escape_lane(mut g)}
+    if g.swarm_warn_t>1.3-dt && g.swarm_warn_t<=1.3 && g.director.recovery<=0.0 {
+        g.director.surge=true
+    }
+}
+
+priv fn pack_motion(g:Game,mut z:Zombie,dt:f32,dist:f32) -> (f32,f32) {
+    investigate(g,mut z,dist,dt)
+    if z.shock_t>0.0 {z.mind.rush=0.0}
+    if z.mind.rush>0.0 {
+        z.mind.rush=std.f32.max(0.0,z.mind.rush-dt)
+        return (z.charge_vx,z.charge_vy)
+    }
+    if z.mind.memory<=0.0 {return (0.0,0.0)}
+    let dx=z.mind.target_x-z.x
+    let dy=z.mind.target_y-z.y
+    let d=std.f32.sqrt(dx*dx+dy*dy)
+    if d<1.0 || (!z.mind.seen && d<14.0) {return (0.0,0.0)}
+    let fx=dx/d
+    let fy=dy/d
+    let speed=z.speed
+    if !z.mind.seen {speed*=0.84}
+    if g.director.recovery>0.0 {speed*=0.78}
+    if z.mind.seen && d>90.0 && d<450.0 && (z.kind==Z_RUNNER || z.kind==Z_WALKER) {
+        let lane=fx*g.director.exit_x+fy*g.director.exit_y < -0.78
+        if g.director.surge && !lane && z.shock_t<=0.0 && z.atk_anim<=0.0 {
+            z.mind.rush_hit=false
+            z.mind.rush=1.05
+            z.charge_vx=fx*speed*1.65
+            z.charge_vy=fy*speed*1.65
+            return (z.charge_vx,z.charge_vy)
+        }
+        let side:f32=if z.id%2u32==0u32 {1.0} else {-1.0}
+        if g.swarm_warn_t>0.0 && lane {
+            return (-fy*speed*side,fx*speed*side)
+        }
+        if z.kind==Z_RUNNER || (g.zombies.len()>=8u64 && z.id%3u32!=0u32) {
+            let lead:f32=if z.kind==Z_RUNNER {0.26} else {0.10}
+            let arc:f32=if d>160.0 {0.49} else {0.23}
+            return ((fx-fy*side*arc)*speed+g.pvx*lead,(fy+fx*side*arc)*speed+g.pvy*lead)
+        }
+    }
+    (fx*speed,fy*speed)
+}
+
+// 32 x 24 cells with a one-cell sentinel border. A 96-unit cell is
+// wider than the largest pair of radii. Build the lists in index order,
+// then examine each neighboring pair once against the same snapshot.
+@derive(Copy)
+pub struct PackEntry {
+    pub cell:u64
+    pub next:u64
+    pub dx:f32
+    pub dy:f32
+}
+
+priv fn separate_pack(mut g:Game) {
+    let n=g.zombies.len()
+    if n<2u64 {return}
+    g.director.neighbors.clear()
+    for a in 0u64..n {
+        let x=clamp_f32(g.zombies[a].x/96.0,0.0,31.0).to_u64()
+        let y=clamp_f32(g.zombies[a].y/96.0,0.0,23.0).to_u64()
+        let cell=35u64+y*34u64+x
+        let next=g.director.cells[cell]
+        g.director.neighbors.push(PackEntry{cell,next,dx:0.0,dy:0.0})
+        g.director.cells[cell]=a+1u64
+    }
+    for a in 0u64..n {
+        let base=g.director.neighbors[a].cell-35u64
+        let x=g.zombies[a].x
+        let y=g.zombies[a].y
+        let radius=g.zombies[a].radius
+        for offset in [0u64,1u64,2u64,34u64,35u64,36u64,68u64,69u64,70u64] {
+            let link=g.director.cells[base+offset]
+            while link>a+1u64 {
+                let b=link-1u64
+                link=g.director.neighbors[b].next
+                let dx=g.zombies[b].x-x
+                let limit=radius+g.zombies[b].radius
+                if std.f32.abs(dx)>=limit {continue}
+                let dy=g.zombies[b].y-y
+                let d2=dx*dx+dy*dy
+                if d2>=limit*limit {continue}
+                let d=std.f32.sqrt(d2)
+                let push=(limit-d)*0.34
+                let px=if d>0.001 {dx/d*push} else {push}
+                let py=if d>0.001 {dy/d*push} else {0.0}
+                g.director.neighbors[a].dx-=px
+                g.director.neighbors[a].dy-=py
+                g.director.neighbors[b].dx+=px
+                g.director.neighbors[b].dy+=py
+            }
+        }
+    }
+    for i in 0u64..n {
+        let p=g.director.neighbors[i]
+        g.director.cells[p.cell]=0u64
+        if p.dx==0.0 && p.dy==0.0 {continue}
+        let z=g.zombies[i]
+        if z.mind.rush>0.0 || z.mind.mutation.windup>0.0 || (z.kind==Z_BOSS && z.phase_t<=1.52) {continue}
+        z.x+=clamp_f32(p.dx,-9.0,9.0)
+        z.y+=clamp_f32(p.dy,-9.0,9.0)
+        for o in g.obstacles {
+            if !point_in_rect(z.x,z.y,z.radius,o) {continue}
+            let resolved=push_circle_out_of_rect(z.x,z.y,z.radius,o)
+            z.x=resolved.0
+            z.y=resolved.1
+        }
+        g.zombies[i].x=z.x
+        g.zombies[i].y=z.y
+    }
 }

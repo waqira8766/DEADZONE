@@ -120,6 +120,7 @@ priv fn set_target(mut g: Game) {
 
 priv fn enter_sector(mut g: Game, d: u8) {
     g.phase = PHASE_PLAYING
+    g.cargo=0u32
     g.stage = 0u8
     g.relay = 0.0
     g.rerolls = 2u8
@@ -130,6 +131,11 @@ priv fn enter_sector(mut g: Game, d: u8) {
     g.wave_t = 0.0
     g.wave = if d == 0u8 && g.cleared == 0u32 { 1u32 } else { g.wave+1u32 }
     g.salvo = 0u32
+    g.director=new_director()
+    g.sword=new_sword()
+    g.blade_time=0.0
+    g.swarm_warn_t=0.0
+    g.boss_warn_t=0.0
     g.px = 1500.0
     g.py = 1100.0
     g.pvx = 0.0
@@ -147,6 +153,7 @@ priv fn enter_sector(mut g: Game, d: u8) {
     } else {
         original_district(mut g,d)
     }
+    place_depot(mut g)
     set_target(mut g)
     let count = if d == 0u8 { 14u64 } else { 12u64 }
     for _ in 0u64..count { spawn_zombie(mut g, 0u8) }
@@ -184,6 +191,12 @@ priv fn clear_sector(mut g: Game) {
     if !g.practice { g.unlocks = std.num.max(g.unlocks, std.num.min(9u32, g.cleared)) }
     g.stage = 2u8
     g.transition_t = 4.0
+    g.sword=new_sword()
+    g.blade_time=0.0
+    g.kit.toss=new_toss()
+    g.kit.heal=0.0
+    g.kit.using_item=255u8
+    for i in 0u64..WEAPON_COUNT {g.kit.reload[i]=0.0}
     g.cage_active = false
     g.boss_hp = 0.0
     g.boss_max_hp = 0.0
@@ -201,6 +214,7 @@ priv fn clear_sector(mut g: Game) {
         contract_score(mut g)
         if g.contract%4u32!=1u32 || g.cleared>=3u32 {g.phase=PHASE_EXTRACTION}
     } else if g.practice || g.cleared >= 9u32 { g.phase = PHASE_EXTRACTION }
+    if g.phase==PHASE_EXTRACTION && !g.arena {g.cargo=cargo_offer(g)}
 }
 
 // Favor the route to the current objective. Rotate around a blocked approach,
@@ -372,13 +386,14 @@ priv fn sector_tick(mut g: Game, dt: f32) {
     g.wave_t += dt
     let interval: f32 = if g.blitz { 13.0 } else { 20.0 }
     if g.district >= 6u8 { interval += 3.0 }
-    if g.wave_t >= interval {
+    if g.wave_t >= interval && g.director.recovery<=0.0 {
         g.wave_t = 0.0
         g.wave += 1u32
         g.swarm_warn_t = 2.6
         g.sfx2 = g.sfx2 | 4u8
         if g.zombies.len() < 80u64 { spawn_zombie(mut g, 1u8) }
-        for _ in 0u64..7u64 + g.district.to_u64() {
+        let wave_size=((7.0+g.district.to_f32())*g.director.pressure).to_u64()
+        for _ in 0u64..wave_size {
             if g.zombies.len() < 88u64 { spawn_zombie(mut g, 0u8) }
         }
     }

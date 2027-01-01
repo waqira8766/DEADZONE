@@ -18,6 +18,7 @@ test "tesla electric weapon chains lightning and shocks zombies" {
     g.wep_lv[WEP_TESLA] = 2u16
     g.wep_cd[WEP_TESLA] = 0.0
     g.zombies.push(Zombie {
+        mind:fresh_mind(),
         id: 1u32,
         x: g.px + 100.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
         radius: 16.0, speed: 80.0, dmg: 10.0, hit_t: 0.0, atk_cd: 1.0, atk_anim: 0.0
@@ -52,14 +53,14 @@ test "boss spawn activates laser cage arena and killing boss drops chest" {
     assert g.pickups.len() >= 1u64
 }
 
-test "encode_frame writes DZ14 header" {
+test "encode_frame writes DZ15 header" {
     let g = Game.new(99u32)
     g.start_run()
     let out = std.bytes.Bytes.new()
     g.encode_frame(mut out)
     let v = out.view_of()
     assert v.len() > 100u64
-    assert v[0] == 0x34u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
+    assert v[0] == 0x35u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
 }
 
 test "nine objectives and boss fights lead to extraction with earned kits" {
@@ -236,6 +237,7 @@ test "infected windup gives time to evade before contact" {
         g.wep_lv[WEP_RIFLE] = 0u16
         g.zombies.clear()
         g.zombies.push(Zombie {
+        mind:fresh_mind(),
             id: 500u32,
             x: g.px + 29.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
             radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
@@ -255,6 +257,7 @@ test "manual mode waits for input across the entire loadout" {
     g.start_run()
     g.zombies.clear()
     g.zombies.push(Zombie {
+        mind:fresh_mind(),
         id: 550u32, x: g.px + 91.0, y: g.py, vx: 0.0, vy: 0.0, hp: 1000.0, max_hp: 1000.0
         radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
         burn_source: 20u64, burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER

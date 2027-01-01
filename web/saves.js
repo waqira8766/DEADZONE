@@ -1,5 +1,5 @@
 // Only profile progress crosses origins. Device layouts and graphics stay local.
-const keys=['dzOptics','dzWorkshop','dz3d_evo_career','dzRecord1','dz05Unlocks','dzHero','dzStarter'];
+const keys=['dzFusions','dzOptics','dzWorkshop','dz3d_evo_career','dzRecord1','dz05Unlocks','dzHero','dzStarter'];
 const undoKey='dzRestorePoint1',autoKey='dzAutoSave1';
 const uint=(n,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
 const nums=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>uint(x));
@@ -12,7 +12,8 @@ const validRecord=p=>p&&['xp','kills','combo','extracts','runs','sectors'].every
     Array.isArray(m.events)&&m.events.length<=48&&m.events.every(e=>Array.isArray(e)&&uint(e[0])&&str(e[1]))&&
     Array.isArray(m.unlocked)&&m.unlocked.every(str));
 const validate={
-  dzOptics:a=>nums(a,20)&&a.every(v=>v<=3),
+  dzFusions:n=>uint(n,255),
+  dzOptics:a=>nums(a,20)&&a.every(v=>v<=15),
   dzWorkshop:d=>d&&uint(d.balance)&&typeof d.blitz==='boolean'&&nums(d.ranks,4)&&d.ranks.every(x=>x<=3),
   dz3d_evo_career:d=>d&&uint(d.wave)&&uint(d.score)&&uint(d.kills),
   dzRecord1:validRecord,dz05Unlocks:n=>uint(n,9),dzHero:n=>uint(n,5),

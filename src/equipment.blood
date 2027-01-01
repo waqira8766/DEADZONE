@@ -11,6 +11,11 @@ priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, spe
         if rank == 0u16 { continue }
         g.wep_cd[wi] -= dt
         if g.wep_cd[wi] > 0.0 || !ready { continue }
+        if wi==WEP_SHOCK && fused(g,GUNBLADE) && gunblade_cut(mut g,aim) {
+            g.wep_cd[wi]=0.23*cd
+            continue
+        }
+        if !spend_round(mut g,wi) {continue}
         let evo = rank >= 6u16
         let lv = rank.to_f32()
         let count = 1u64
@@ -73,6 +78,7 @@ priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, spe
             sound=2u8
             g.shake_t=0.12
         } else if wi == WEP_SHOCK {
+            if fused(g,GUNBLADE) {g.fusions.slash=true}
             damage=48.0+lv*17.0
             interval=if evo { 0.32 } else { 0.58-lv*0.04 }
             radius=7.0
@@ -116,6 +122,7 @@ priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, spe
             let dx = std.f32.cos(angle)
             let dy = std.f32.sin(angle)
             g.bullets.push(Bullet {
+                energy:1.0, through:0u64,
                 flight:false, vz:0.0, altitude: g.elevation, hit_id: 0u32, x: g.px + dx * 18.0, y: g.py + dy * 18.0
                 vx: dx * velocity * speed, vy: dy * velocity * speed
                 dmg: damage, life, radius, pierce, bounces: 0u8

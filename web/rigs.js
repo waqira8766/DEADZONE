@@ -105,7 +105,13 @@ export function createRigs(parent){
   }
   function survivor(st,held,dt,yaw,moving){
     const name=heroes[st.heroId];
+    if(!st.phase&&document.getElementById("contracts")?.open&&!navigator.connection?.saveData)request(infected[6]);
     request(name);
+    // Decode common threats during a quiet hangar frame, after the survivor.
+    if(!st.phase&&templates.get(name)&&!navigator.connection?.saveData){
+      request(infected[0]);
+      if(budget.decode>1)request(infected[1]);
+    }
     if(name&&templates.get(name)&&!heroesLoaded.has(name))heroesLoaded.set(name,new Unit(name,templates.get(name),parent));
     const chosen=heroesLoaded.get(name);
     if(player!==chosen){
@@ -127,10 +133,10 @@ export function createRigs(parent){
     if(action)p.node.rotation.y=p.heading=st.mantle>0||!moving?Math.PI/2-st.aim:Math.atan2(st.pvx,st.pvy);
     const running=!menu&&moving&&!action&&!st.lift&&(speed>.1||p.speed>.35);
     const dash=!menu&&st.dashT>0;
-    if(action||st.lift)p.play('Idle_Loop',dt);
+    if(action||st.lift||st.prone>.1)p.play('Idle_Loop',dt);
     else if(!running&&p.clips.has('Pistol_Idle_Loop')&&!blade)p.play('Pistol_Idle_Loop',dt);
     else gait(p,running,true,dt);
-    if(running&&!dash)plant(p,dt);else if(p.contacts.l||p.contacts.r)p.contacts={};
+    if(running&&!dash&&!st.prone)plant(p,dt);else if(p.contacts.l||p.contacts.r)p.contacts={};
     p.tint(st.hurtT>.21?1:0);
     if(held.g.parent!==p.node)p.node.add(held.g);
     if(!menu)traversalPose(p,st,held);
@@ -139,15 +145,22 @@ export function createRigs(parent){
     }else driveArms(p,st,held,dt,running,menu);
     return true;
   }
+  const near=[],wanted=new Set(),ranked=[];
   function enemies(st,dt,low,contact){
-
-    const near=[];
+    near.length=0;wanted.clear();
+    const fx=Math.cos(st.viewYaw),fy=Math.sin(st.viewYaw);
     if(st.phase!==0)for(const z of st.zombies){
       const dx=z.x-st.px,dy=z.y-st.py;
-      if(Math.abs(dx)>750||Math.abs(dy)>590)continue;
+      if(z.culled||Math.abs(dx)>750||Math.abs(dy)>590)continue;
       const name=infected[z.kind];
       if(!templates.has(name))request(name);
-      if(templates.get(name))near.push({z,name,dist:dx*dx+dy*dy+(st.immersive&&dx*Math.cos(st.viewYaw)+dy*Math.sin(st.viewYaw)<-36?300000:0)-(z.kind>=5?500000:0)-(alive.has(z.id)?8500:0)});
+      if(!templates.get(name))continue;
+      // Keep rigs already playing an attack across close ranking changes.
+      const entry=ranked[near.length]??={};
+      entry.z=z;entry.name=name;
+      entry.dist=dx*dx+dy*dy+(st.immersive&&dx*fx+dy*fy<-36?300000:0)
+        -(z.kind>=5?50000:0)-(alive.has(z.id)?z.atkAnim>0?12000:2400:0);
+      near.push(entry);
     }
     near.sort((a,b)=>a.dist-b.dist);
     near.length=Math.min(near.length,budget.live,low?10:20);
@@ -159,7 +172,7 @@ export function createRigs(parent){
         alive.delete(z.id);u.release();free.get(u.node.name).push(u);
       }
     }
-    const wanted=new Set(near.map(o=>o.z.id));
+    for(const entry of near)wanted.add(entry.z.id);
     // Keep the same skeleton when a living unit falls. Walkers without a
     // death clip tip over from their current pose instead of swapping meshes.
     const fallen=st.corpses.filter(c=>alive.has(c.id)).slice(0,Math.min(budget.dead,low?4:8));
@@ -186,6 +199,7 @@ export function createRigs(parent){
     for(const {z,name} of near){
       let u=alive.get(z.id);
       const k=z.kind;
+      if(k===6)z.skinned=true;
       if(!u){
         if(!free.has(name))free.set(name,[]);
         u=free.get(name).pop()||new Unit(name,templates.get(name),parent);

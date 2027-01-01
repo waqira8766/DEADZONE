@@ -81,16 +81,21 @@ export function street(T,city,d,obstacles,rand){
       c.fillStyle='#fff';c.fillRect(x,y,3+rand()*18,rand()*3);
     }
   }),64,.55,true);
-  const police=[];
+  const police=[],fixtures=[];
+  const bulbs=batch(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),Math.max(1,obstacles.length));
+  const warm=[0xffb558,0xff8346,0x86ffef,0xff7733,0x8dd8ff,0xffc069,0xff9251,0xf594bd,0x72ffc9][d];
+
   for(const [index,o] of obstacles.entries()){
     const x=(o.x+o.w/2)*.05,z=(o.y+o.h/2)*.05,w=o.w*.05,l=o.h*.05,k=o.kind;
     place(shadow,x,.029,z,w*1.8+1.7,1,l*1.8+1.4,0x02060c);
     place(shadow,x+.45,.031,z+.56,w*1.41+1,1,l*1.7+1,0x020712);
     place(scorch,x-w*.46,.034,z+l*.41,3.5,1,3.9,0x171819,rand()*pi);
     if(k===2){
-      place(pools,x+.91,.069,z,10,1,9,d===2?0xa5fffa:amber);
+      fixtures.push({pool:pools.count,glint:glint.count});
+      place(bulbs,x+.5,5.68,z,.65,.12,.28,warm);
+      place(pools,x+.91,.069,z,10,1,9,warm);
       place(pools,x+.7,.071,z+1,.8,1,6,0xffcb76);
-      place(glint,x+.83,.074,z+2.1,2.4,1,7,0xffb646);
+      place(glint,x+.83,.074,z+2.1,2.4,1,7,warm);
       for(let j=0;j<4;j++)place(solid,x,.32+j*.21,z,.39,.17,.39,j%2?ink:accent);
       place(solid,x,.12,z,.65,.24,.63,steel);
     }else if(k>=3&&k<=5){
@@ -189,17 +194,36 @@ export function street(T,city,d,obstacles,rand){
     new T.MeshBasicMaterial({transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending}),48);
   waves.frustumCulled=false;
   const rain=Array.from({length:48},()=>[rand()*22,rand()*20,rand()]);
+  let flash;
   return (st,low)=>{
     const time=st.timeS;
-    if(police.length){
+    pools.material.opacity=.52-.22*st.daylight;
+    glint.material.opacity=.16+.46*st.rain;
+    glint.visible=!low||st.rain>.38;
+    shadow.material.opacity=low?.63:.46;
+    for(let i=0;i<fixtures.length;i++){
+      const f=fixtures[i],on=!st.outages.has(i);
+      if(f.on===on)continue;
+      f.on=on;
+      bulbs.setColorAt(i,tint.setHex(on?warm:0x353d40));
+      pools.setColorAt(f.pool,tint.setHex(on?warm:0));
+      pools.setColorAt(f.pool+1,tint.setHex(on?0xffcb76:0));
+      glint.setColorAt(f.glint,tint.setHex(on?warm:0));
+      bulbs.instanceColor.needsUpdate=pools.instanceColor.needsUpdate=glint.instanceColor.needsUpdate=true;
+    }
+    const phase=st.reduced?0:Math.floor(time*7)%2;
+    if(police.length&&phase!==flash){
+      flash=phase;
       for(const p of police){
-        const on=(Math.floor(time*7)%2===0)===(p.sign<0);
+        const on=(phase===0)===(p.sign<0);
         pools.setColorAt(p.id,tint.setHex(p.sign<0?0xff2343:0x1f78ff).multiplyScalar(on?.95:.08));
       }
       pools.instanceColor.needsUpdate=true;
     }
     waves.count=0;
-    if(d===3||!st.phase)return;
+    waves.visible=st.rain>.1&&!st.reduced&&!!st.phase;
+    if(!waves.visible)return;
+    waves.material.opacity=.25*st.rain;
     const cx=st.px*.05,cz=st.py*.05;
     for(let i=0;i<(low?22:48);i++){
       const [x,z,t]=rain[i],f=(time*1.38+t)%1,r=.033+.22*f;

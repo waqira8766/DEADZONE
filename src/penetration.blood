@@ -1,0 +1,71 @@
+namespace deadzone
+
+// Budget is measured in equivalent thickness of timber. A shell's pellets
+// are individual projectiles. Plasma, acid and explosives stop on impact.
+priv fn penetration_budget(kind:u8) -> f32 {
+    if kind==2u8 {280.0}
+    else if kind==11u8 {175.0}
+    else if kind==16u8 {137.0}
+    else if kind==0u8 {86.0}
+    else if kind==18u8 {76.0}
+    else if kind==14u8 {60.0}
+    else if kind==12u8 {53.0}
+    else if kind==10u8 {40.0}
+    else if kind==1u8 {29.0}
+    else {0.0}
+}
+
+priv fn material_cost(kind:u8) -> f32 {
+    if kind==7u8 {0.52}
+    else if kind==0u8 {1.0}
+    else if kind==3u8 || kind==4u8 {1.48}
+    else if kind==8u8 {1.92}
+    else if kind==5u8 {2.25}
+    else {0.0}
+}
+
+// Clip a line to the footprint, then shorten its chord for a rising shot
+// exiting through the top. The radius is only for broad contact. A glancing
+// shot pays a small surface cost even if its centre misses the footprint.
+priv fn crossing_depth(b:Bullet,o:Obstacle,dt:f32) -> f32 {
+    let speed=std.f32.sqrt(b.vx*b.vx+b.vy*b.vy)
+    let near=-speed*dt
+    let far:f32=10000.0
+    if std.f32.abs(b.vx)>0.001 {
+        let a=(o.x-b.x)*speed/b.vx
+        let c=(o.x+o.w-b.x)*speed/b.vx
+        near=std.f32.max(near,std.f32.min(a,c))
+        far=std.f32.min(far,std.f32.max(a,c))
+    } else if b.x<o.x || b.x>o.x+o.w {return 0.0}
+    if std.f32.abs(b.vy)>0.001 {
+        let a=(o.y-b.y)*speed/b.vy
+        let c=(o.y+o.h-b.y)*speed/b.vy
+        near=std.f32.max(near,std.f32.min(a,c))
+        far=std.f32.min(far,std.f32.max(a,c))
+    } else if b.y<o.y || b.y>o.y+o.h {return 0.0}
+    if b.flight && b.vz>0.001 {
+        far=std.f32.min(far,(roof(o.kind)-25.6-b.altitude)*speed/b.vz)
+    }
+    std.f32.max(0.0,far-near)
+}
+
+// Pay once on entry. Attenuation persists through further panels, pierce
+// hits and camera changes. Pitch remains constant as the round slows.
+priv fn penetrate(mut b:Bullet,o:Obstacle,index:u64,dt:f32) -> bool {
+    if b.through==index+1u64 {return true}
+    let budget=penetration_budget(b.kind)
+    let cost=material_cost(o.kind)
+    if budget<=0.0 || cost<=0.0 {return false}
+    let depth=crossing_depth(b,o,dt)
+    let remaining=b.energy-(7.0+cost*depth)/budget
+    if remaining<0.14 {return false}
+    let ratio=remaining/b.energy
+    let velocity=std.f32.sqrt(ratio)
+    b.energy=remaining
+    b.dmg*=ratio
+    b.vx*=velocity
+    b.vy*=velocity
+    b.vz*=velocity
+    b.through=index+1u64
+    true
+}

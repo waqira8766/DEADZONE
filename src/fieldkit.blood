@@ -1,0 +1,280 @@
+namespace deadzone
+
+// One packed setting survives retries. All consumables and opened cases are per run.
+// Bit 0 enables magazines. Bits 1..52 are four attachment flags per firearm.
+pub struct FieldKit {
+    pub toss:Toss
+    pub options:u64
+    pub weather:u32
+    pub night:bool
+    pub light:bool
+    pub streetlight:bool
+    pub plates:f32
+    pub heal:f32
+    pub using_item:u8
+    pub last_supply:u32
+    pub initialized:bool
+    pub sector:u32
+    pub opened:u32
+    pub seed:u32
+    pub count:[u8; 8]
+    pub rounds:[u32; 20]
+    pub reserve:[u32; 20]
+    pub reload:[f32; 20]
+}
+
+priv fn new_kit() -> FieldKit {
+    FieldKit {
+        toss:new_toss(), options:0u64, weather:1u32, night:false, light:false, streetlight:false, plates:0.0
+        heal:0.0, using_item:255u8, last_supply:0u32, initialized:false
+        sector:0u32, opened:0u32, seed:1u32
+        count:[1u8,0u8,0u8,0u8,0u8,0u8,0u8,0u8]
+        rounds:[0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32]
+        reserve:[0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32]
+        reload:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    }
+}
+
+priv fn parts(g:Game,i:u64) -> u64 {
+    if i>1u64 && i<9u64 {return 0u64}
+    let slot=if i<2u64 {i} else {i-7u64}
+    (g.kit.options >> (slot*4u64+1u64)) & 15u64
+}
+priv fn limited(g:Game) -> bool { (g.kit.options & 1u64)!=0u64 }
+priv fn capacity(g:Game,i:u64) -> u32 {
+    let base=[24u32,6u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,5u32,36u32,6u32,5u32,4u32,12u32,48u32,4u32,12u32,80u32,18u32]
+    let n=base[i]
+    if (parts(g,i) & 4u64)!=0u64 {n+n/2u32} else {n}
+}
+priv fn reload_seconds(g:Game,i:u64) -> f32 {
+    let seconds=[1.45f32,2.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.1,1.15,1.85,1.65,2.35,1.6,2.05,2.1,1.1,3.1,1.7]
+    seconds[i]*(if (parts(g,i) & 4u64)!=0u64 {1.15} else {1.0})
+}
+priv fn refill_kit(mut g:Game) {
+    g.kit.initialized=true
+    g.kit.seed=g.rng%65521u32
+    for i in 0u64..WEAPON_COUNT {
+        let n=capacity(g,i)
+        g.kit.rounds[i]=n
+        g.kit.reserve[i]=n*3u32
+    }
+}
+priv fn supply(mut g:Game) {
+    for i in 0u64..WEAPON_COUNT {
+        let n=capacity(g,i)
+        g.kit.reserve[i]=std.num.min(n*3u32,g.kit.reserve[i]+n)
+    }
+}
+priv fn busy(g:Game) -> bool { g.roll>0.0 || g.slide>0.0 || g.mantle>0.0 }
+priv fn start_reload(mut g:Game,i:u64) {
+    if !limited(g) || g.phase!=PHASE_PLAYING || busy(g) || g.wep_lv[i]==0u16 || g.kit.heal>0.0 {return}
+    if g.kit.reload[i]<=0.0 && g.kit.rounds[i]<capacity(g,i) && g.kit.reserve[i]>0u32 {
+        g.kit.reload[i]=reload_seconds(g,i)
+    }
+}
+priv fn spend_round(mut g:Game,i:u64) -> bool {
+    if !limited(g) {return true}
+    if g.kit.reload[i]>0.0 || g.kit.rounds[i]==0u32 {return false}
+    g.kit.rounds[i]-=1u32
+    true
+}
+
+priv fn kit_tick(mut g:Game,dt:f32) {
+    if !g.kit.initialized {refill_kit(mut g)}
+    if g.kit.sector!=g.cleared {
+        g.kit.sector=g.cleared
+        g.kit.opened=0u32
+        g.kit.toss=new_toss()
+        supply(mut g)
+    }
+    throw_tick(mut g,dt)
+    if busy(g) || g.hurt_t>0.0 {g.kit.heal=0.0;g.kit.using_item=255u8}
+    if g.kit.heal>0.0 {
+        g.kit.heal=std.f32.max(0.0,g.kit.heal-dt)
+        if g.kit.heal<=0.0 {
+            let k=g.kit.using_item.to_u64()
+            let spent=k!=0u64 || finish_dressing(mut g)
+            if k==1u64 {g.kit.plates=std.f32.min(75.0,g.kit.plates+35.0)}
+            g.kit.using_item=255u8
+            if spent {
+                g.kit.count[k]-=1u8
+                g.sfx1=g.sfx1 | 128u8
+            }
+        }
+    }
+    if !limited(g) {return}
+    let cache=g.run_time_s.to_u32()/8u32
+    for i in 0u64..WEAPON_COUNT {
+        if g.wep_lv[i]==0u16 || capacity(g,i)==0u32 {continue}
+        if busy(g) {g.kit.reload[i]=0.0;continue}
+        if g.kit.reload[i]>0.0 {
+            g.kit.reload[i]=std.f32.max(0.0,g.kit.reload[i]-dt)
+            if g.kit.reload[i]<=0.0 {
+                let take=std.num.min(g.kit.reserve[i],capacity(g,i)-g.kit.rounds[i])
+                g.kit.rounds[i]+=take
+                g.kit.reserve[i]-=take
+            }
+        } else if g.kit.rounds[i]==0u32 {
+            if g.kit.reserve[i]==0u32 && cache>g.kit.last_supply {
+                g.kit.reserve[i]=std.num.max(1u32,capacity(g,i)/3u32)
+            }
+            start_reload(mut g,i)
+        }
+    }
+    g.kit.last_supply=cache
+}
+
+priv fn kit_pickup(mut g:Game,kind:u8) {
+    if kind==PICK_CHEST || kind==PICK_MEDKIT {supply(mut g)}
+}
+
+priv fn kit_shots(mut g:Game,start:u64) {
+    if g.kit.options<=1u64 {return}
+    for n in start..g.bullets.len() {
+        let i=projectile_weapon(g.bullets[n].kind)
+        if (parts(g,i) & 8u64)!=0u64 {
+            g.bullets[n].life*=0.90
+            g.bullets[n].dmg*=1.08
+        }
+    }
+}
+
+// Field inventory. Weights are expressed in tenths of a kilogram.
+priv fn load_mass(g:Game) -> u32 {
+    let weight=[4u32,12u32,6u32,3u32,2u32,1u32,5u32,3u32]
+    let total=0u32
+    for i in 0u64..8u64 {total+=g.kit.count[i].to_u32()*weight[i]}
+    total
+}
+
+priv fn stow(mut g:Game,i:u64) -> bool {
+    let limit=[4u8,3u8,3u8,4u8,12u8,10u8,3u8,3u8]
+    if g.kit.count[i]>=limit[i] {return false}
+    g.kit.count[i]+=1u8
+    if load_mass(g)>80u32 {g.kit.count[i]-=1u8;return false}
+    true
+}
+
+priv fn treat(mut g:Game,k:u64) {
+    if k>=8u64 || g.kit.count[k]==0u8 || g.kit.heal>0.0 || busy(g) {return}
+    if g.kit.toss.state==1u8 {return}
+    if k<=1u64 {
+        if g.hurt_t>0.0 || (k==0u64 && !needs_dressing(g)) || (k==1u64 && g.kit.plates>=75.0) {return}
+        g.kit.using_item=k.to_u8()
+        g.kit.heal=if k==0u64 {1.25} else {0.9}
+        g.kit.reload[g.active_gun.to_u64()]=0.0
+        return
+    }
+    if k==2u64 {
+        if !limited(g) {return}
+        let room=false
+        for i in 0u64..WEAPON_COUNT {
+            if g.wep_lv[i]>0u16 && g.kit.reserve[i]<capacity(g,i)*3u32 {room=true;break}
+        }
+        if !room {return}
+        supply(mut g)
+    } else if k==3u64 {
+        if g.energy>=100.0 || g.power_t>0.0 {return}
+        charge(mut g,45.0)
+    } else if k==6u64 || k==7u64 {
+        if g.kit.toss.state!=0u8 {return}
+        g.kit.toss.state=1u8
+        g.kit.toss.item=k.to_u8()
+        plan_throw(mut g)
+        return
+    } else {return}
+    g.kit.count[k]-=1u8
+}
+
+priv fn assemble(mut g:Game,k:u64) {
+    if k!=0u64 && k!=1u64 && k!=6u64 && k!=7u64 {return}
+    let metal:u8=if k==1u64 {3u8} else if k==6u64 {2u8} else {0u8}
+    let cloth:u8=if k==1u64 {0u8} else if k==6u64 {1u8} else {2u8}
+    if g.kit.count[4]<metal || g.kit.count[5]<cloth {return}
+    g.kit.count[4]-=metal
+    g.kit.count[5]-=cloth
+    if !stow(mut g,k) {g.kit.count[4]+=metal;g.kit.count[5]+=cloth}
+}
+
+priv fn search_box(mut g:Game,index:u64) {
+    if index>=32u64 || index>=g.obstacles.len() {return}
+    let mask=1u32 << index.to_u32()
+    if (g.kit.opened & mask)!=0u32 {return}
+    let o=g.obstacles[index]
+    if o.kind==1u8 || o.kind==2u8 || o.kind==6u8 || !point_in_rect(g.px,g.py,68.0,o) {return}
+    let roll=(g.kit.seed+index.to_u32()*173u32+g.district.to_u32()*19u32)%7u32
+    let item=if index==29u64 && o.kind==0u8 {0u64} else if o.kind==9u8 {1u64} else if roll==2u32 && !limited(g) {3u64} else {roll.to_u64()}
+    if !stow(mut g,item) {return}
+    let _=stow(mut g,4u64)
+    let _=stow(mut g,5u64)
+    g.kit.opened=g.kit.opened | mask
+    g.sfx1=g.sfx1 | 128u8
+}
+
+priv fn kit_action(mut g:Game,action:u32,value:u64) {
+    if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.arena {return}
+    if action==22u32 {start_reload(mut g,g.active_gun.to_u64())}
+    if action==23u32 {search_box(mut g,value)}
+    if value>=8u64 {return}
+    if action==24u32 {treat(mut g,value)}
+    if action==25u32 {assemble(mut g,value)}
+    if action==26u32 && g.kit.toss.item.to_u64()!=value && g.kit.count[value]>0u8 && g.kit.using_item.to_u64()!=value {g.kit.count[value]-=1u8}
+}
+
+priv fn write_kit(g:Game,mut out:std.bytes.Bytes) {
+    let i=g.active_gun.to_u64()
+    out.push_byte(if limited(g) {1u8} else {0u8})
+    out.push_byte(g.kit.rounds[i].to_u8())
+    out.push_u16_le(g.kit.reserve[i].to_u16())
+    out.push_byte(capacity(g,i).to_u8())
+    push_f32_le(mut out,g.kit.reload[i])
+    push_f32_le(mut out,reload_seconds(g,i))
+    push_f32_le(mut out,g.kit.plates)
+    push_f32_le(mut out,g.kit.heal)
+    out.push_byte(g.kit.using_item)
+    out.push_u32_le(g.kit.opened)
+    for j in 0u64..8u64 {out.push_byte(g.kit.count[j])}
+    let t=g.kit.toss
+    out.push_byte(t.state)
+    out.push_byte(t.item)
+    if t.state>0u8 {
+        for v in [t.x,t.y,t.z,t.dx,t.dy,t.age,t.end] {push_f32_le(mut out,v)}
+    }
+}
+
+// Reserve two searchable indices in the 32-bit mask for the field depot.
+// The locker faces west. Its 14 x 23 footprint includes the door hardware.
+priv fn place_depot(mut g:Game) {
+    if g.obstacles.len()<32u64 {return}
+    let nearest=0u64
+    let best:f32=100000000.0
+    for i in 0u64..g.obstacles.len() {
+        let o=g.obstacles[i]
+        if o.kind!=0u8 {continue}
+        let dx=o.x+o.w*0.5-1500.0
+        let dy=o.y+o.h*0.5-1100.0
+        let d=dx*dx+dy*dy
+        if d<best {best=d;nearest=i}
+    }
+    if best<100000000.0 {
+        let crate=g.obstacles[nearest]
+        g.obstacles[nearest]=g.obstacles[29]
+        g.obstacles[29]=crate
+    }
+    for i in 0u64..8u64 {
+        let x=1654.0+(i/2u64).to_f32()*75.0
+        let y=if i%2u64==0u64 {1026.0} else {1151.0}
+        let clear=true
+        for o in g.obstacles {
+            if point_in_rect(x+7.0,y+11.5,46.0,o) {clear=false;break}
+        }
+        for b in g.barrels {
+            if (b.x-x)*(b.x-x)+(b.y-y)*(b.y-y)<3200.0 {clear=false;break}
+        }
+        if !clear {continue}
+        let prev=g.obstacles[30]
+        g.obstacles[30]=Obstacle{x,y,w:14.0,h:23.0,kind:9u8}
+        g.obstacles.push(prev)
+        break
+    }
+}

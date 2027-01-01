@@ -74,3 +74,6 @@ body>#hud{opacity:var(--hud-opacity,1)}
  #hud:not(.ground) .hud-bot{right:calc(50% - 185px)}
  #hud:not(.ground) #mission{left:calc(50% - 185px);width:190px}
 }
+#options .pad-select{border:1px solid #61817a;padding:0 11px;margin:8px 0;background:#08181c}
+#options .pad-select summary{padding:13px 2px;font:16px Barlow,sans-serif;color:var(--mint);cursor:pointer;text-transform:uppercase}
+#options .pad-select select{min-width:105px}

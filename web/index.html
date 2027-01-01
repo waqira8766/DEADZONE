@@ -200,6 +200,7 @@
   }
 </style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css"><link rel="stylesheet" href="./settings.css">
 <link rel="stylesheet" href="./record.css">
+<link rel="stylesheet" href="./fieldkit.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -259,6 +260,7 @@
       <div class="glass hp-card">
         <div class="hp-hdr"><span class="lv-pill" id="lv-txt">LV 1</span><span id="hp-txt">135 / 135</span></div>
         <div class="bar-track" id="segments"><div id="hp-val" class="bar-val" style="width:100%"></div></div>
+        <div id="armor-track" hidden></div>
         <div id="endurance"><div></div></div>
         <div class="bar-track" id="dash-track"><div id="dash-val" class="bar-val" style="width:100%"></div></div>
       </div>
@@ -280,6 +282,7 @@
       <button class="ctrl-btn" id="pause-btn" title="Pause">
         <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
       </button>
+      <button id="pack" class="ctrl-btn" title="Field kit (B)" aria-label="Field kit"><svg viewBox="0 0 24 24"><path d="M8 5V2h8v3h2l3 4v12H3V9l3-4h2zm2 0h4V4h-4zM7 12h10v-2H7zm0 5h10v-2H7z" fill-rule="evenodd"/></svg></button>
       <button class="ctrl-btn" id="mute-btn" title="Audio">
         <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
       </button>
@@ -293,7 +296,7 @@
   <div id="combo-tag">KILLSTREAK x1</div>
   <div id="alert-banner">SWARM SURGE INCOMING</div>
 
-  <button id="stance" aria-label="Crouch or slide" title="Crouch or slide (X)" aria-pressed="false">
+  <button id="stance" aria-label="Crouch or slide" title="Tap to crouch or slide (X). Hold to go prone (N)." aria-pressed="false">
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M6 17l4-6 7-1 5 6 6-2M17 10l-6 10 10 1 3 7M10 20l-4 7H2"/></svg>
     <span>CROUCH</span></button>
   <button id="swap-side" aria-label="Switch shoulder" title="Switch shoulder (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="3"/><path d="M1 21v-3q0-5 6-5t6 5v3M13 9h9m-4-4 4 4-4 4"/></svg></button>
@@ -324,7 +327,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.11.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.12.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -340,7 +343,7 @@
 <div class="career">BEST &nbsp;<b id="m-score">0</b> &nbsp; / &nbsp; WAVE &nbsp;<b id="m-wave">1</b> &nbsp; / &nbsp; KILLS &nbsp;<b id="m-kills">0</b></div></div></div></div>
 <div id="armory"><div class="arm-top"><button id="close-armory">‹ BACK</button><span id="catalog"></span><button id="form"></button></div>
 <div class="arm-label"><h2 id="weapon-name"></h2><span>DRAG TO ROTATE</span></div>
-<div id="turntable"><div id="bench"><button id="explode" aria-pressed="false">EXPLODE</button><button data-bit="1">OPTIC · 43% ZOOM</button><button data-bit="2">GRIP · −28% KICK</button></div><div id="pathway"></div><button id="zoom-arm" aria-label="Toggle zoom">⊕</button></div>
+<div id="turntable"><div id="bench"><button id="explode" aria-pressed="false">EXPLODE</button><button data-bit="1">OPTIC</button><button data-bit="2">GRIP</button><button data-bit="4">MAG +50%</button><button data-bit="8">SUPPRESSOR</button></div><div id="pathway"></div><button id="zoom-arm" aria-label="Toggle zoom">⊕</button></div>
 <div class="arm-bottom"><div class="weapon-nav"><button id="prev-arm" aria-label="Previous weapon">‹</button><div><b id="weapon-desc"></b><small>EVOLUTION &nbsp; / &nbsp; LV 5 + <span id="weapon-pair"></span></small></div><button id="next-arm" aria-label="Next weapon">›</button></div>
 <div id="weapon-strip"></div></div></div>
 <div class="modal" id="workshop"><div class="modal-card"><div class="kicker">PERMANENT UPGRADES</div><h2>Workshop &nbsp; <span>⬡ <b id="balance"></b></span></h2><p id="shop-message">Earn salvage from kills, objectives and early boss calls. Upgrades apply to every survivor.</p><div id="tracks"></div><button class="deploy-btn" id="shop-back">BACK</button></div></div>
@@ -355,7 +358,7 @@
   <div id="districts"></div>
   <button id="random-map" class="deploy-btn">RANDOM DISTRICT</button>
 </div></div>
-<div class="modal" id="extract"><div class="modal-card"><div class="kicker" id="exfil-sector"></div><h2>Extraction ready</h2><p id="exfil-reward"></p><button id="evac" class="deploy-btn">EXTRACT NOW</button><button id="continue" class="deploy-btn">FIGHT ON</button></div></div>
+<div class="modal" id="extract"><div class="modal-card"><div class="lz"><img src="./cinema/exfil.png" loading="lazy" decoding="async" alt="Flight recorder on the landing pad"><span>CAM 04 &nbsp; / &nbsp; LANDING PAD</span></div><div class="exfil-choice"><div class="kicker" id="exfil-sector"></div><h2>Extraction ready</h2><p id="exfil-reward"></p><button id="evac" class="deploy-btn">EXTRACT NOW</button><button id="black-box" hidden><span></span><small>Recover the recorder and hold the landing zone within 30 s. Kills add salvage. Miss the flight and you lose the bonus.</small></button><button id="continue" class="deploy-btn">FIGHT ON</button></div></div></div>
 <div class="modal" id="ov-levelup">
   <div class="modal-card">
     <div class="kicker" style="color:var(--cyan);background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.4)">FIELD SUPPLY</div>
@@ -420,7 +423,7 @@
       <div class="c-box"><div class="c-val" id="go-wave">1</div><div class="c-lbl">WAVE</div></div>
       <div class="c-box"><div class="c-val" id="go-kills">0</div><div class="c-lbl">KILLS</div></div>
     </div>
-    <p id="haul"></p>
+    <p id="haul"></p><div id="fusion-report"></div>
     <button id="report-open" aria-haspopup="dialog">MATCH REPORT</button>
     <button class="deploy-btn" id="btn-retry" style="margin-bottom:10px">REDEPLOY</button>
     <button class="deploy-btn" id="btn-menu" style="background:#1e293b;box-shadow:none">CHANGE SURVIVOR</button>
@@ -434,12 +437,19 @@ window.addEventListener('error',e=>{if(e.message)bootError(e.message)});window.a
 import './controls.js';
 import {photography} from './photo.js';
 import {contracts,missions} from './contracts.js';
+import {radar} from './radar.js';
 import {atlas} from './atlas.js';
 import {records} from './records.js';
 import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
 import {tactical} from './tactical.js';
 import {graph,teach} from './telemetry.js';
 import {tacticalInput} from './touch.js';
+import {createAtmosphere} from './atmosphere.js';
+import {bossLens} from './entrance.js';
+import {cardHint,tally} from './fusions.js';
+import {fieldStation,configuration} from './field.js';
+import {kits} from './bench.js';
+import {soundStage} from './soundstage.js';
 import {controller} from './gamepad.js';
 import {armory} from './armory.js';
 import {fieldEffects} from './fieldfx.js';
@@ -581,9 +591,16 @@ function noiseHit(dur, freq, type, vol) {
   src.connect(flt); flt.connect(g); g.connect(effectGain);
   src.start(t); src.stop(t + dur);
 }
-function playSfx(s1, s2) {
+function playSfx(s1, s2,gun) {
   if (muted || !audioCtx) return;
-  if(s1&1)playSample("carbine",.33,.93+Math.random()*.13);if(s1&2)playSample("blast",.32);if(s2&4)playSample("howl",.16);if (s1 & 1) { noiseHit(0.045, 2400, "bandpass", 0.11); oscShot(240, 0.05, "triangle", 0.08, 85); }
+  if(s1&1){
+    const quiet=kits[gun]&8,heavy=[1,9,13,16].includes(gun);
+    playSample("carbine",quiet?.103:heavy?.37:.29,(quiet?.78:heavy?.85:.98)+Math.random()*.08);
+    noiseHit(quiet?.052:.045,quiet?870:2400,"bandpass",quiet?.055:.11);
+    oscShot(heavy?180:240,heavy?.082:.05,"triangle",quiet?.04:.08,heavy?55:85);
+  }
+  if(s1&2)playSample("blast",.32);
+  if(s2&4)playSample("howl",.16);
   if (s1 & 2) { noiseHit(0.16, 850, "lowpass", 0.24); oscShot(120, 0.16, "sawtooth", 0.16, 32); }
   if (s1 & 4) { noiseHit(.18,1080,"bandpass",.31);noiseHit(.086,4500,"highpass",.072);oscShot(3210,.18,"sine",.019,2480); }
   if (s1 & 8) { noiseHit(0.09, 4200, "bandpass", 0.15); oscShot(1150, 0.14, "sawtooth", 0.10, 170); }
@@ -600,10 +617,10 @@ function playSfx(s1, s2) {
   if (s2 & 8) { oscShot(523, 0.12, "sine", 0.12, 784); setTimeout(() => oscShot(784, 0.18, "sine", 0.12, 1046), 85); }
 }
 
-// --- Blood WASM DZ14 Loader & Frame Decoder ---
+// --- Blood WASM DZ15 Loader & Frame Decoder ---
 async function loadWasm() {
   performance.mark("simulation-start");
-  const resp = await fetch("./game.wasm?v=dz14");
+  const resp = await fetch("./game.wasm?v=dz15");
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const bytes = new Uint8Array(await resp.arrayBuffer());
   const {instance}=await WebAssembly.instantiate(bytes,{});
@@ -617,7 +634,7 @@ function decodeFrame(memBuf, spanBig) {
   const ptr = Number(span & 0xffffffffn), len = Number(span >> 32n);
   const dv = new DataView(memBuf, ptr, len);
   let o = 0;
-  const magic=dv.getUint32(o,true);if(magic!==0x445A3134)throw Error("Incompatible game data. Refresh to update.");
+  const magic=dv.getUint32(o,true);if(magic!==0x445A3135)throw Error("Incompatible game data. Refresh to update.");
   o += 4;
   const phase = dv.getUint8(o++), heroId = dv.getUint8(o++), activeGun = dv.getUint8(o++), cageActive = dv.getUint8(o++) !== 0;
   const sfx1 = dv.getUint8(o++), sfx2 = dv.getUint8(o++);
@@ -735,7 +752,7 @@ function decodeFrame(memBuf, spanBig) {
     o += 17;
   }
 
-  let contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
+  let exposure=0,drive=0,cooldown=0,canDrive=false,fusionMask=0,fusionDamage=[],cargo=0,prone=0,probe=0,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
   let energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
   let district=0,stage=0,objectiveDone=0,objectiveGoal=0,districtTime=0,targetX=0,targetY=0,targetRadius=0,targetProgress=0,cleared=0,banked=0,starter=255,endless=0;
   {
@@ -750,9 +767,17 @@ function decodeFrame(memBuf, spanBig) {
     for(const b of bullets){b.radius=num();b.life=num();b.altitude=num();b.vz=num()}
     elevation=num();lift=num();mantle=num();land=num();roll=num();toX=num();toY=num();toZ=num();startDistrict=byte();spool=num();stance=num();slide=num();stamina=num();crouched=!!byte();
     damage=Array.from({length:21},num);bossDamage=num();loot=Array.from({length:7},u32);
+    field={limited:!!byte(),rounds:byte(),reserve:dv.getUint16(o,true)};o+=2;
+    Object.assign(field,{capacity:byte(),reload:num(),duration:num(),armor:num(),heal:num(),using:byte(),opened:u32(),bag:Array.from({length:8},byte)});
+    const toss={state:byte(),item:byte()};
+    if(toss.state)Object.assign(toss,{x:num(),y:num(),z:num(),dx:num(),dy:num(),age:num(),end:num()});
+    Object.assign(field,{toss,guard:num(),guardCd:num(),chain:byte()});
+    cargo=u32();probe=byte();prone=num();
+    fusionMask=u32();fusionDamage=Array.from({length:8},num);
+    exposure=num();drive=num();cooldown=num();canDrive=!!byte();
     if(o!==len)throw Error("Invalid game frame");
   }
-  return {contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
+  return {exposure,drive,cooldown,canDrive,fusionMask,fusionDamage,prone,probe,cargo,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
     phase, heroId, activeGun, cageActive, sfx1, sfx2, upgOpts, wepLv, pasLv,
     worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
     hurtT, muzzleT, slashT, shakeT, comboT, orbitAng, droneAng, cageX, cageY, cageR,
@@ -824,7 +849,8 @@ moonLight.shadow.mapSize.set(1024, 1024);
 moonLight.shadow.camera.near = 4; moonLight.shadow.camera.far = 80;
 moonLight.shadow.camera.left = -26; moonLight.shadow.camera.right = 26;
 moonLight.shadow.camera.top = 26; moonLight.shadow.camera.bottom = -26;
-moonLight.shadow.bias = -0.0005;
+moonLight.shadow.bias = -0.00023;
+moonLight.shadow.normalBias=.026;
 scene.add(moonLight); scene.add(moonLight.target);
 
 const flashSpot = new THREE.SpotLight(0xe0f2fe, 7.5, 30, 0.46, 0.55, 1.2);
@@ -840,6 +866,7 @@ const gallery=armory(THREE,renderer,actors,WEAPONS,PASSIVES,ICONS,weaponCard);
 const city=new THREE.Group();scene.add(city);
 let prevDistrict=-1,decor=null;
 const fill=new THREE.DirectionalLight(0xf4fcff,1.55);fill.position.set(6,14,14);scene.add(fill);
+const atmosphere=createAtmosphere(THREE,scene,city,moonLight,fill,flashSpot);
 // // --- Detailed 3D Ruined Overpass World Builder (Buildings, Buses, Police Cars, Bunkers, Puddles, Boss Cage!) ---
 let worldBuilt = false;
 const barrelMeshes = [];
@@ -907,10 +934,12 @@ function buildRuinedCity(obstacles, barrels,district=0) {
 
   // Perimeter Concrete Quarantine Barricades
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, bumpMap: BUMP_ARMOR, bumpScale: 0.03 });
-  const redNeon = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const redNeon = new THREE.MeshStandardMaterial({color:0x992e20,roughness:.31,emissive:0x541c10});
+  const edgeIron = new THREE.MeshStandardMaterial({color:0x4c4c42,roughness:.71,metalness:.45});
+  const amberBulb = new THREE.MeshBasicMaterial({ color: 0xffc672 });
   for (const [bx, bz, bw, bd] of [[75, 0, 150, 0.8], [75, 110, 150, 0.8], [0, 55, 0.8, 110], [150, 55, 0.8, 110]]) {
     const w = new THREE.Mesh(new THREE.BoxGeometry(bw, 1.4, bd), wallMat); w.position.set(bx, 0.7, bz); scene.add(w);
-    const r = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.13, bd + 0.06), redNeon); r.position.set(bx, 1.42, bz); scene.add(r);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.13, bd + 0.06), edgeIron); r.position.set(bx, 1.42, bz); scene.add(r);
   }
 
   // Obstacles: Evac Buses (5), Police Cruisers (4), Civilian Cars (3), Sandbag Bunkers (6), Crates (0), Pillars (1), Streetlamps (2)
@@ -918,13 +947,15 @@ function buildRuinedCity(obstacles, barrels,district=0) {
   worn.colorSpace=THREE.SRGBColorSpace;
   const masonry=new THREE.TextureLoader().load('./world/'+(district===1?'brick_wall_003':'cracked_concrete_wall')+'_Diffuse.jpg');
   masonry.colorSpace=THREE.SRGBColorSpace;
-  const crateMat = new THREE.MeshStandardMaterial({ color: 0xc8b091, map:worn, roughness: 0.65, metalness: 0.25, bumpMap: BUMP_ARMOR, bumpScale: 0.03 });
+  masonry.anisotropy=4;
+  worn.anisotropy=4;
+  const flakingPaint=new THREE.MeshStandardMaterial({map:worn,color:0xb38b54,roughness:.64,metalness:.24});
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x968c6e, map:worn, roughness: 0.65, metalness: 0.25, bumpMap: BUMP_ARMOR, bumpScale: 0.03 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.85 });
-  const concMat = new THREE.MeshStandardMaterial({ color: 0xadb3b5,map:masonry, roughness: 0.85, bumpMap: BUMP_FLESH, bumpScale: 0.04 });
+  const concMat = new THREE.MeshStandardMaterial({ color: 0x8f9699,map:masonry, roughness: 0.9, bumpMap:masonry, bumpScale: 0.066 });
   const sandMat = new THREE.MeshStandardMaterial({ color: 0x786c52, roughness: 0.92, bumpMap: BUMP_FLESH, bumpScale: 0.03 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x426070, roughness: 0.33, metalness: 0.28 });
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
-  const amberBulb = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
   const carColors = [0x476a81, 0x8d4039, 0x60706f, 0x766850];
   const lamps=[];
 
@@ -995,17 +1026,16 @@ function buildRuinedCity(obstacles, barrels,district=0) {
       const g = new THREE.Group(); g.position.set(cx, 0, cz);
       const bx = new THREE.Mesh(new THREE.BoxGeometry(ow, 1.45, od), crateMat); bx.position.y = 0.725; bx.castShadow = true; g.add(bx);
       const rm = new THREE.Mesh(new THREE.BoxGeometry(ow + 0.12, 0.16, od + 0.12), steelMat); rm.position.y = 1.42; g.add(rm);
-      const st = new THREE.Mesh(new THREE.BoxGeometry(ow * 0.65, 0.22, od + 0.05), amberBulb); st.position.y = 0.75; g.add(st);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(ow * 0.65, 0.14, od + 0.05), flakingPaint); st.position.y = 0.75; g.add(st);
       scene.add(g);
     } else if (ob.kind === 1) {
       const g = new THREE.Group(); g.position.set(cx, 0, cz);
       const col = new THREE.Mesh(new THREE.BoxGeometry(ow * 0.94, 4.2, od * 0.94), concMat); col.position.y = 2.1; col.castShadow = true; g.add(col);
-      const bd = new THREE.Mesh(new THREE.BoxGeometry(ow * 0.98, 0.28, od * 0.98), redNeon); bd.position.y = 1.2; g.add(bd);
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(ow * 0.98, 0.28, od * 0.98), flakingPaint); bd.position.y = 1.2; g.add(bd);
       scene.add(g);
     } else if (ob.kind === 2) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 5.8, 8), steelMat); pole.position.set(cx, 2.9, cz); pole.castShadow = true; scene.add(pole);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.36), steelMat); arm.position.set(cx + 0.42, 5.8, cz); scene.add(arm);
-      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.28), amberBulb); bulb.position.set(cx + 0.5, 5.68, cz); scene.add(bulb);
       lamps.push(new THREE.Vector3(cx+.5,5.1,cz));
     }
   });
@@ -1020,7 +1050,7 @@ function buildRuinedCity(obstacles, barrels,district=0) {
 
   // Destructible Bio-Fuel Barrels
   const bBodyM = new THREE.MeshStandardMaterial({ map:worn,color: 0xff5941, roughness: 0.34, metalness: 0.48 });
-  const bGlowM = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+  const bGlowM = new THREE.MeshStandardMaterial({color:0xdbad5d,map:worn,roughness:.54,emissive:0x291606});
   const barrelBody=new THREE.CylinderGeometry(.52,.52,1.35,14);
   const barrelLabel=new THREE.CylinderGeometry(.54,.54,.22,14);
   const barrelBands=mergeGeometries([.06,.44,.96,1.34].map(h=>new THREE.CylinderGeometry(.54,.54,.048,16).translate(0,h,0)));
@@ -1059,6 +1089,7 @@ const drops=createDrops(THREE,scene);
 const fx=createCombatFX(scene,camera,muzzleLight);
 // --- Input & Controls ---
 const pov=perspective(scene,camera);
+const entrance=bossLens(THREE,bosses,sectors);
 let lab=null,hangarAngle=0,dragId=null,dragX=0;
 const lobby=$('menu-screen');
 lobby.addEventListener('pointerdown',e=>{
@@ -1069,7 +1100,13 @@ lobby.addEventListener('pointermove',e=>{
   if(e.pointerId===dragId){hangarAngle+=(e.clientX-dragX)*.018;dragX=e.clientX}
 });
 lobby.addEventListener('lostpointercapture',e=>{if(e.pointerId===dragId)dragId=null});
+let climateBits=0,wetness=0;
 let closeCamera=false,trigger=false,crowdZoom=1;
+const stageAudio=soundStage();
+const station=fieldStation({T:THREE,scene,camera,action:doAction,atmosphere,state:()=>lastState,
+  ready:()=>!paused&&!photo.active,weapons:WEAPONS,icon:i=>ICONS[weaponCard(i)],pause(on){
+    resetInput();paused=on;
+  }});
 const cameraButton=$('camera-mode');
 function labelCamera(){
   closeCamera=pov.mode===1;
@@ -1079,7 +1116,7 @@ function labelCamera(){
   $('view-setting').textContent=cameraButton.textContent;
   $('hud').classList.toggle('ground',pov.active);
   $('view-guide').textContent=$('pause-guide').textContent=pov.active?
-    'Move on the left. Swipe on the right to look. Drag FIRE to aim while shooting. Jump at cover to climb. Crouch while sprinting to slide. X crouches, V swaps shoulders and Shift rolls.':
+    'Move on the left. Swipe on the right to look. Drag FIRE to aim while shooting. Jump at cover to climb. Tap crouch to slide while sprinting. Hold it to crawl. X crouches, N goes prone and Shift rolls. B opens your kit.':
     'Use the lower left to move and lower right to fire. Tap an enemy above the sticks to mark it. Pinch or twist with two fingers in the upper field.';
   if(!pov.active)$('btn-dash').disabled=!!lastState?.dashCd;
   if(!lastState?.dashCd){
@@ -1152,15 +1189,19 @@ const pendingCues=[];
 function doAction(kind, a1 = 0, a2 = 0) {
   if(lab?.running&&kind!==16)return;
   if (!wasm) return;
+  if(kind===1&&lastState?.phase===0){
+    const [lo,hi]=configuration(prefs);
+    wasm.dz_action(handle,20,lo,hi);
+  }
   const span = wasm.dz_action(handle, kind, a1, a2);
   const st = decodeFrame(wasm.memory.buffer, span);
   if (st) {
     if(st.cues.length&&st.phase===1)pendingCues.push(...st.cues);
     if(!st.phase)pendingCues.length=0;
-    playSfx(st.sfx1, st.sfx2); lastState = st; syncUI(st);
+    playSfx(st.sfx1, st.sfx2,st.activeGun); lastState = st; syncUI(st);
   }
 }
-const pad=controller(prefs,pov,setFocus);
+const pad=controller(prefs,pov,setFocus,station,prone);
 function getMoveVec() {
   let mx = stickL.mx+pad.x, my = stickL.my+pad.y;
   if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
@@ -1179,11 +1220,14 @@ function traverse(jump){
   doAction(jump?13:3,Math.round(x*1000),Math.round(y*1000));
 }
 window.addEventListener("keydown", (e) => {
+  if(station.open)return;
   if(photo.active||$('options').open||$('file').open||$('atlas').open||$('contracts').open)return;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code))touch.stopRun();
   if(e.code==='Space'&&e.target.tagName==='BUTTON'&&(paused||lastState?.phase!==1))return;
   keys.add(e.code);
   if(e.repeat)return;
+  if(lastState?.phase===1&&!paused&&!lab&&station.key(e.code)){e.preventDefault();return}
+  if(e.code==='KeyN'&&pov.active){prone();return}
   if(e.code==='KeyX'&&pov.active){$('stance').click();return}
   if(e.code==='KeyV'&&pov.mode===2){$('swap-side').click();return}
   if(e.code==='KeyQ'&&lastState?.phase===1){$('gun-info').click();return}
@@ -1369,6 +1413,7 @@ $('kit').onchange=()=>{doAction(9,Number($('kit').value));if(lastState.startDist
 $('route').onclick=()=>{$('route-panel').classList.add('show');$('back').focus({preventScroll:true})};
 $('back').onclick=()=>$('route-panel').classList.remove('show');
 $('evac').onclick=()=>doAction(5);
+$('black-box').onclick=()=>doAction(29);
 $('continue').onclick=()=>doAction(7);
 function resetInput(){
   touch.reset();mapControls.cancel();
@@ -1447,7 +1492,32 @@ const touch=tacticalInput({
 });
 window.addEventListener('orientationchange',resetInput);
 $('stance').onclick=()=>{if(!paused&&pov.active&&lastState?.phase===1){doAction(17);touch.stopRun()}};
-for(const id of ['btn-dash','power','jump','gun-info','stance']){
+function prone(){
+  if(!paused&&pov.active&&lastState?.phase===1){doAction(30);touch.stopRun()}
+}
+// Wait for release to distinguish a tap from a hold. Canceled fingers must
+// not toggle the stance later, including during a pause or camera switch.
+function holdControl(button,hold,delay){
+  let pointer=null,timer,held=false;
+  const tap=button.onclick;
+  button.onpointerdown=e=>{
+    if(button.disabled||pointer!==null||e.button!==0)return;
+    e.preventDefault();pointer=e.pointerId;held=false;
+    button.setPointerCapture(pointer);
+    timer=setTimeout(()=>{held=true;hold()},delay);
+  };
+  function finish(e){
+    if(pointer!==e.pointerId)return;
+    clearTimeout(timer);pointer=null;
+    if(!held&&e.type==='pointerup'&&!button.disabled)tap(e);
+  }
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=finish;
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onclick=e=>{if(!e.detail)tap(e)};
+}
+holdControl($('stance'),prone,375);
+holdControl($('gun-info'),()=>station.key('Tab'),280);
+for(const id of ['btn-dash','power','jump']){
   const control=$(id),activate=control.onclick;
   control.onpointerdown=e=>{
     if(e.pointerType!=='touch'||control.disabled)return;
@@ -1480,13 +1550,15 @@ function syncUI(st) {
   if(prefs.haptics&&st.phase===1&&st.hp<previousHp&&!lab)navigator.vibrate?.(16);
   previousHp=st.hp;
   ops.update(st);
+  station.sync(st,!!lab);
   if(!lab)record.observe(st);
+  if(audioCtx&&!muted&&st.phase===1)stageAudio.update(st,audioCtx,effectGain,ambientGain,noiseBuf,pov.active?pov.yaw:-Math.PI/2-mapControls.angle,wetness);
   if(pov.active&&st.phase===1){
     const [mx,my]=getMoveVec(),length=Math.hypot(mx,my);
     const dx=length>.08?mx/length:Math.cos(pov.yaw),dy=length>.08?my/length:Math.sin(pov.yaw);
 
     const canClimb=st.obstacles.some(o=>{
-      const roof=[30,200,200,34,34,53,29,18,46][o.kind];
+      const roof=[30,200,200,34,34,53,29,18,46,28][o.kind];
       if(roof<=st.elevation+.1||roof>st.elevation+54)return false;
       for(let distance=5;distance<=45;distance+=5){
         const x=st.px+dx*distance,y=st.py+dy*distance;
@@ -1498,15 +1570,16 @@ function syncUI(st) {
     if($('jump').textContent!==actionText)$('jump').textContent=actionText;
     const noJump=!!(st.lift||st.mantle||st.dashT||st.slide);
     const canSlide=Math.hypot(st.pvx,st.pvy)>222&&st.stamina>=22&&!st.dashCd;
-    label($('stance').lastElementChild,st.slide?'SLIDE':st.crouched?'STAND':canSlide?'SLIDE':'CROUCH');
+    label($('stance').lastElementChild,st.probe&2?'BLOCKED':st.probe&1?'KNEEL':st.slide?'SLIDE':st.crouched?'STAND':canSlide?'SLIDE':'CROUCH');
     const control=$('stance');
     if(control.disabled!==noJump)control.disabled=noJump;
     if(control.ariaPressed!==String(st.crouched))control.setAttribute('aria-pressed',String(st.crouched));
     $('endurance').firstElementChild.style.transform='scaleX('+st.stamina/100+')';
     $('endurance').classList.toggle('empty',st.stamina<19);
-    if($('jump').disabled!==noJump)$('jump').disabled=noJump;
+    const stopJump=noJump||!!st.prone;
+    if($('jump').disabled!==stopJump)$('jump').disabled=stopJump;
     if(!st.dashCd&&$('dash-label').textContent!=='ROLL')$('dash-label').textContent='ROLL';
-    const noRoll=!!(st.dashCd||st.mantle||st.lift||st.slide||st.stamina<19);
+    const noRoll=!!(st.prone||st.dashCd||st.mantle||st.lift||st.slide||st.stamina<19);
     if($('btn-dash').disabled!==noRoll)$('btn-dash').disabled=noRoll;
   }
   if(st.banked>unlocks){
@@ -1517,11 +1590,12 @@ function syncUI(st) {
   const sector=st.district;
   const action=sector===8&&st.objectiveDone===2?'Vent the core':goals[sector];
   const complete=st.objectiveDone>=st.objectiveGoal;
-  const order=lab?'Training  /  No rewards':st.contract&&st.stage===3?'Survive  '+fmtClock(Math.ceil(Math.max(0,90-st.districtTime)))+'  /  Wave '+st.wave+' of 6':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
+  const recover=st.cargo>0&&st.stage===0;
+  const order=recover?(st.objectiveDone?'Hold landing zone':'Secure black box')+'  ·  '+Math.max(0,Math.ceil(30-st.districtTime))+'s  /  +'+st.cargo:lab?'Training  /  No rewards':st.contract&&st.stage===3?'Survive  '+fmtClock(Math.ceil(Math.max(0,90-st.districtTime)))+'  /  Wave '+st.wave+' of 6':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
     st.stage===1?(st.bossHp<st.bossMaxHp*.5?'Enraged  /  ':'Defeat the ')+bosses[sector]:
     complete?'Hold relay '+(st.relay>0?Math.floor(100*st.relay)+'%':'to call boss')+' or wait '+fmtClock(Math.ceil(Math.max(0,(st.blitz?42:100)-st.districtTime))):
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
-  const title=lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
+  const title=recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
   if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
@@ -1545,12 +1619,15 @@ function syncUI(st) {
 
   if (st.bossMaxHp > 0 && st.bossHp > 0) {
     elBossHud.classList.add("show");
-    label(elBossHud.querySelector('.boss-title'),bosses[sector].toUpperCase()+'  /  '+Math.ceil(st.bossHp)+' HP');
+    const flags=st.zombies.find(z=>z.kind===6)?.flags||0;
+    const phase=st.bossHp>st.bossMaxHp*.66?'I':st.bossHp>st.bossMaxHp*.33?'II':'III';
+    label(elBossHud.querySelector('.boss-title'),bosses[sector].toUpperCase()+'  /  '+phase+'  /  '+(flags&64?'EXPOSED':flags&32?'CHARGE':Math.ceil(st.bossHp)+' HP'));
+    elBossHud.classList.toggle('exposed',!!(flags&64));
     elBossVal.style.width = `${Math.max(0, (st.bossHp / st.bossMaxHp) * 100)}%`;
   } else elBossHud.classList.remove("show");
 
   if (st.bossWarnT > 0) {
-    label(elAlert,"⚠ APEX BOSS · LASER CAGE LOCKED ⚠");
+    label(elAlert,bosses[sector].toUpperCase()+'   /   FIRE OR DASH TO SKIP');
     elAlert.style.opacity = String(Math.min(1, st.bossWarnT));
   } else if (st.swarmWarnT > 0) {
     label(elAlert,"⚠ SWARM SURGE & ELITE DETECTED ⚠");
@@ -1610,6 +1687,8 @@ function syncUI(st) {
       $('exfil-sector').textContent=sectors[st.district].toUpperCase()+' / SECURED';
       $('exfil-reward').textContent=st.contract?'Contract cleared. Extract now for 10,000 bonus points and bank your salvage.':free?'Free Run complete. Extract to bank a 10,000 point bonus.':'Extract for 10,000 bonus points or risk another district against a stronger horde.';
       $('continue').hidden=free;
+      $('black-box').hidden=!st.cargo;
+      $('black-box').firstChild.textContent='Recover black box   /   +'+st.cargo+' salvage';
       saveBest(st.score,st.wave,st.kills);
     }
 
@@ -1634,6 +1713,7 @@ function syncUI(st) {
               <div class="upg-row"><span class="upg-name">${isEvo || isOver ? w.evo : w.name}</span><span class="stars">${stars}</span></div>
               <div class="upg-txt">${isEvo || isOver ? w.evoDesc : w.desc}</div>
               <div class="syn-line ${hasPair ? 'ok' : ''}">EVO PAIR: ${pairName} ${hasPair ? '✓ READY' : '(Need Passive)'}</div>
+              ${cardHint(index,st)}
             </div>`;
         } else if (id < 16 || id >= 32) {
           const pi = id >= 32 ? id-26 : id-10, p = PASSIVES[pi], nxt = st.pasLv[pi] + 1;
@@ -1653,8 +1733,9 @@ function syncUI(st) {
         elUpgStack.appendChild(card);
       });
     } else if (st.phase === 3 || st.phase === 5) {
+      $('fusion-report').textContent=tally(st);
       $('ending').textContent=st.phase===5?'EXTRACTED':'SURVIVOR FALLEN';
-      elOver.querySelector('.kicker').textContent=st.cleared+' DISTRICTS CLEARED';
+      elOver.querySelector('.kicker').textContent=st.cleared+' DISTRICTS CLEARED'+(st.cargo&&st.phase===5?'   /   RECORDER +'+st.cargo+' SALVAGE':'');
       saveBest(st.score, st.wave, st.kills);
       document.getElementById("go-score").textContent = st.score.toLocaleString();
       document.getElementById("go-wave").textContent = st.wave;
@@ -1712,13 +1793,6 @@ function render3DFrame(st, dt) {
   fill.intensity=preview?5.9:1.76;
   fill.position.set(preview?10:6,preview?4:14,14);
   fill.color.setHex(preview?0xffcc97:0xffe5c5);
-  const lamps=city.userData.lamps||[],lights=city.userData.lights||[];
-  const distance=p=>(p.x-hx)**2+(p.z-hz)**2;
-  lamps.sort((a,b)=>distance(a)-distance(b));
-  lights.forEach((l,i)=>{
-    const p=lamps[i];l.position.copy(p);
-    l.intensity=preview?0:27*Math.max(0,1-distance(p)/550);
-  });
   st.immersive=pov.active&&!preview;
   pov.begin(st,dt);
   st.viewYaw=pov.yaw;
@@ -1726,8 +1800,13 @@ function render3DFrame(st, dt) {
     scene.fog.density=[.012,.011,.016,.015,.018,.014,.011,.012,.016][st.district];
     scene.fog.color.setHex([0x8395a2,0x99918b,0x85a6ab,0xac7255,0x617f93,0x78799c,0xaf9679,0x957b84,0x688987][st.district]);
   }
-  st.weather=lab?.weather||0;
-  if(st.weather===2)scene.fog.density=.052;
+  st.weather=lab?.weather;
+  atmosphere.update(st,less);
+  renderer.toneMappingExposure=preview?1.03:1.08-.125*st.daylight+.04*st.rain;
+  station.world(st,!!lab);
+  wetness=st.rain||0;
+  climateBits=(st.weather<<3)|(st.night?32:0)|(st.flashlight?64:0)|(st.streetlight?128:0);
+  entrance.prepare(st,safeMode||!!lab||paused);
   actors.update(st,dt,low);
   if(!preview){
     decor?.update(st,dt,less);
@@ -1758,27 +1837,23 @@ function render3DFrame(st, dt) {
     camera.lookAt(hx, 0.7, hz);
   }
 
-  moonLight.position.set(hx - 15, preview?10:30, hz - 12);
-  moonLight.color.setHex(preview?0x79ddff:[0xffcd9f,0xffc696,0xc1e2e4,0xffa267,0xb6d9fb,0xbcd3f5,0xffb277,0xf6bad1,0x9ededb][st.district]);
-  moonLight.target.position.set(hx, 0, hz);
-  const aimX = Math.cos(st.aim), aimZ = Math.sin(st.aim);
-  flashSpot.intensity=preview?0:25;
-  flashSpot.position.set(hx,1.7+st.elevation*.05,hz);
-  flashSpot.target.position.set(hx + aimX * 14, 0.2, hz + aimZ * 14);
   const held=pov.update(st,dt,actors.held);
+  atmosphere.aim(st,camera);
   drops.update(st);
   camera.updateMatrixWorld();
   fx.update(st,dt,held,less);
   renderer.info.autoReset=false;renderer.info.reset();
-  renderer.render(scene, camera);
-  pov.renderWeapon(renderer,st);
+  const lens=entrance.lens(st,camera);
+  if(lens!==camera)pov.skyAt(lens);
+  renderer.render(scene,lens);
+  if(lens===camera)pov.renderWeapon(renderer,st);
   const view=['wide','close','third','first'][pov.mode];
   teach(!lab&&prefs.tips&&!preview?pov.mode:-1);
   if(!st.blending&&elHud.dataset.view!==view)elHud.dataset.view=view;
 
   // --- 2D Tactical Overlay ---
   ovCtx.clearRect(0, 0, W, H);
-  if (st.phase === 0) return;
+  if (st.phase === 0||lens!==camera) return;
 
   if(!st.blending){if(st.immersive)pov.overlay(st,ovCtx,W,H);else {drawField(st,W,H);mapControls.paint(st,W,H,stickL,stickR)}}
   if(!st.blending&&st.phase===1)routeMap.compass(st,ovCtx,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
@@ -1789,10 +1864,7 @@ function render3DFrame(st, dt) {
     ovCtx.fillStyle=firing?'#74ffe1':'#ffcb87';ovCtx.fillText(firing?'FIRING':'MANUAL',W/2,83);
     ovCtx.restore();
   }
-  if (st.hurtT > 0) {
-    ovCtx.fillStyle = `rgba(220, 38, 38, ${st.hurtT * 0.44})`;
-    ovCtx.fillRect(0, 0, W, H);
-  }
+  if(!st.blending){drawField.feedback(st,W,H);station.overlay(st,ovCtx,W,H)}
 
   // Diegetic World-Space HP Bar under Hero
   projVec.set(hx, 0.05, hz + 0.85).project(camera);
@@ -1831,42 +1903,11 @@ function render3DFrame(st, dt) {
   }
   ovCtx.globalAlpha = 1;
 
-  // Corner Tactical Radar
-  const mw = W<600?76:108, mh = mw*.7, rx = W - mw - 12, ry = W<600?84:65;
-  ovCtx.fillStyle = "rgba(8, 13, 22, 0.84)";
-  ovCtx.strokeStyle = "rgba(148,163,184,0.28)";
-  ovCtx.fillRect(rx, ry, mw, mh); ovCtx.strokeRect(rx, ry, mw, mh);
-  const sxm = mw / st.worldW, sym = mh / st.worldH;
-  ovCtx.fillStyle='#536266';
-  for(const o of st.obstacles)ovCtx.fillRect(rx+o.x*sxm,ry+o.y*sym,Math.max(1,o.w*sxm),Math.max(1,o.h*sym));
-  for(const item of st.pickups)if(item.kind>=3){
-    ovCtx.fillStyle=item.kind===3?'#ff9a97':'#fadd90';
-    ovCtx.fillRect(rx+item.x*sxm-1.5,ry+item.y*sym-1.5,3,3);
-  }
-  ovCtx.fillStyle = "#f97316";
-  for (let i = 0; i < st.barrels.length; i++) {
-    if (st.barrels[i].alive) ovCtx.fillRect(rx + st.barrels[i].x * sxm - 1.5, ry + st.barrels[i].y * sym - 1.5, 3, 3);
-  }
-  for (let i = 0; i < st.zombies.length; i++) {
-    const z = st.zombies[i];
-    ovCtx.fillStyle = z.kind === 6 ? "#facc15" : z.kind === 5 ? "#c084fc" : "#ef4444";
-    if(z.kind<5)ovCtx.fillStyle=st.danger;
-    const s2 = z.kind >= 5 ? 4.8 : 2.2;
-    if(z.kind>=5)ovCtx.strokeRect(rx+z.x*sxm-3,ry+z.y*sym-3,6,6);
-    ovCtx.fillRect(rx + z.x * sxm - s2 * 0.5, ry + z.y * sym - s2 * 0.5, s2, s2);
-  }
-  ovCtx.fillStyle = "#38bdf8";
-  ovCtx.fillRect(rx + st.px * sxm - 2.5, ry + st.py * sym - 2.5, 5, 5);
-
+  radar(ovCtx,st,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
   if(st.stage===0){
    const x=st.targetX,y=st.targetY;
-   ovCtx.fillStyle=st.objectiveDone===st.objectiveGoal?'#ffba53':'#64ffdb';ovCtx.fillRect(rx+x*sxm-3,ry+y*sym-3,6,6);
    const a=Math.atan2(y-st.py,x-st.px)+mapControls.angle,d=Math.hypot(y-st.py,x-st.px)*S;
    if(!st.immersive&&d>st.targetRadius*S){ovCtx.save();ovCtx.translate(W*.5,H*.5);ovCtx.rotate(Math.atan2(Math.sin(a)*.8,Math.cos(a)));ovCtx.fillStyle=st.objectiveDone===st.objectiveGoal?'#ffba53':'#67ffda';ovCtx.shadowColor='#082820';ovCtx.shadowBlur=4;ovCtx.beginPath();ovCtx.moveTo(55,0);ovCtx.lineTo(42,-8);ovCtx.lineTo(45,0);ovCtx.lineTo(42,8);ovCtx.fill();ovCtx.restore()}
-  }
-  if(st.immersive){
-    ovCtx.save();ovCtx.translate(rx+st.px*sxm,ry+st.py*sym);ovCtx.rotate(pov.yaw);
-    ovCtx.fillStyle='#64ffdaaa';ovCtx.beginPath();ovCtx.moveTo(0,0);ovCtx.lineTo(15,-7);ovCtx.lineTo(15,7);ovCtx.fill();ovCtx.restore();
   }
 
 }
@@ -1990,13 +2031,13 @@ loadWasm().then(async (exports) => {
             manualFire=1;
           }else aimAngle-=mapControls.angle;
         }
-        const span = wasm.dz_step(handle, dt, mx, my, aimAngle, manualFire, slope);
+        const span = wasm.dz_step(handle, dt, mx, my, aimAngle, manualFire|climateBits, slope);
         if(!pov.active)aimAngle+=mapControls.angle;
         const st = decodeFrame(wasm.memory.buffer, span);
         if(st)st.gunSlope=slope;
         if(st&&st.timeS!==lastState.timeS)tapPending=false;
         if(st&&pendingCues.length)st.cues.unshift(...pendingCues.splice(0));
-        if (st) { playSfx(st.sfx1, st.sfx2); lastState = st; syncUI(st); }
+        if (st) { playSfx(st.sfx1, st.sfx2,st.activeGun); lastState = st; syncUI(st); }
       }
       if(paused||lastState.phase!==1)tickDebt=0;
       if(!paused&&lastState.phase===0){

@@ -56,6 +56,7 @@ if (!appShell && isSecureContext && 'serviceWorker' in navigator) {
   });
   navigator.serviceWorker.register(new URL('sw.js', import.meta.url), { updateViaCache: 'none' })
     .then(reg => {
+      if(!reg)return;
       const observe = () => {
         const next = reg.installing;
         if (next) next.addEventListener('statechange', () => {
@@ -69,6 +70,6 @@ if (!appShell && isSecureContext && 'serviceWorker' in navigator) {
       observe();
       if (reg.waiting) { pending = reg.waiting; render(); }
       return navigator.serviceWorker.ready;
-    }).then(() => { ready = true; render(); })
+    }).then(reg => { if(reg){ready = true; render()} })
     .catch(err => console.warn('Offline storage unavailable. Continuing online.', err));
 }

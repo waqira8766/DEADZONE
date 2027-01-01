@@ -2,7 +2,7 @@
 // details follow collision footprints supplied by the simulation.
 export function freight(T,city,obstacles,district){
   const tool=new T.Object3D(),color=new T.Color(),pi=Math.PI;
-  const steel=0x313b42,iron=0x141f24,orange=0xffab42,lip=0x81f6ce;
+  const steel=0x313b42,iron=0x141f24,orange=0xc88f45,lip=0xabc8ac;
   let seed=423+district;
   const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const zones=['OVERPASS','FREIGHT YARD','FIELD HOSPITAL','REFINERY','FLOOD CHANNEL','DOCK 06','QUARANTINE MARKET','SHIPBREAKER','OUTFALL'];
@@ -46,6 +46,16 @@ export function freight(T,city,obstacles,district){
     for(const x of [13,499])for(const y of [14,170]){g.fillStyle='#4e5a5c';g.beginPath();g.arc(x,y,5,0,2*pi);g.fill()}
   });
   const tags=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:plate,toneMapped:false}),130);
+  const pierLabel=canvas(384,192,(g,w,h)=>{
+    g.fillStyle='#c9bdaa';g.fillRect(0,0,w,h);
+    g.fillStyle='#312f29';g.fillRect(6,6,w-12,h-12);
+    g.fillStyle='#bf9560';g.fillRect(14,14,83,h-28);
+    g.fillStyle='#272922';g.font='bold 104px sans-serif';g.fillText('!',38,134);
+    g.fillStyle='#dac9aa';g.font='bold 53px sans-serif';g.fillText('SECTOR 0'+(district+1),110,80,250);
+    g.font='bold 26px sans-serif';g.fillText('QUARANTINE LINE',112,128,244);
+    for(let i=0;i<6;i++)g.fillRect(111+i*42,151,23,6);
+  });
+  const placards=batch(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:pierLabel,roughness:.84}),32);
   for(const ob of obstacles){
     const x=(ob.x+ob.w/2)*.05,z=(ob.y+ob.h/2)*.05,w=ob.w*.05,l=ob.h*.05;
     const kind=ob.kind;
@@ -91,9 +101,30 @@ export function freight(T,city,obstacles,district){
         box(x,.16,z+s*(l*.5+.01),w*.94,.13,.055,steel);
       }
     }else if(kind===1){
+      // Formwork seams, corner guards, bearing plate and service runs break
+      // the scale of each concrete pier. Everything shares the same batches.
+      box(x,4.13,z,w+.28,.19,l+.28,steel);
+      box(x,3.94,z,w+.12,.12,l+.12,iron);
       for(const s of [-1,1]){
-        box(x,.24,z+s*l*.47,w,.45,.09,iron);
-        for(let i=0;i<7;i++)box(x+((i+.5)/7-.5)*w,.24,z+s*l*.49,.21,.48,.06,orange,0,-.47);
+        for(const q of [-1,1]){
+          box(x+s*w*.459,2.1,z+q*l*.46,.1,4.04,.1,steel);
+          box(x+s*w*.463,.54,z+q*l*.463,.163,1.08,.163,iron);
+          box(x+s*w*.463,.77,z+q*l*.463,.169,.11,.169,orange);
+        }
+        for(const k of [0,1]){
+          const yaw=k?pi*.5:0,side=k?w:l,span=k?l:w;
+          const placeSide=(u,y,d,width,height,depth,c,tilt=0)=>{
+            box(x+(k?s*d:u),y,z+(k?-u:s*d),width,height,depth,c,yaw,tilt);
+          };
+          placeSide(0,.27,side*.477,span,.52,.09,iron);
+          for(let i=0;i<9;i++)placeSide(((i+.5)/9-.5)*span,.27,side*.49,.168,.5,.06,orange,-.47);
+          for(const y of [1.05,2.63,3.78])placeSide(0,y,side*.474,span*.94,.028,.018,0x4b4941);
+          for(const u of [-.29,.29])for(const y of [.89,1.72,3.22])placeSide(u*span,y,side*.475,.068,.068,.042,0x534e45);
+          if(k)place(placards,x+s*(w*.474+.008),1.97,z,1.38,.69,1,0xffffff,s*pi/2);
+        }
+        for(const delta of [0,.14])box(x-w*.39+delta,2.23,z+s*l*.485,.06,3.65,.085,steel);
+        for(const y of [1.05,2.6,3.86])box(x-w*.39+.07,y,z+s*l*.5,.29,.055,.043,0x8f8d78);
+        box(x-w*.39+.07,1.63,z+s*l*.51,.33,.58,.16,0x37423f);
       }
     }else if(kind===6){
       for(const s of [-1,1])glow(x,1.44,z+s*l*.18,.94,.062,.06,lip);
@@ -126,7 +157,7 @@ export function freight(T,city,obstacles,district){
       }
     }
   });
-  const towers=batch(new T.BoxGeometry(),new T.MeshBasicMaterial({map:facade,toneMapped:false}),128,rim);
+  const towers=batch(new T.BoxGeometry(),new T.MeshLambertMaterial({map:facade,emissiveMap:facade,emissive:0x454039}),128,rim);
   for(let edge=0;edge<4;edge++){
     const alongX=edge<2,length=alongX?150:110;
     for(let i=-2;i<=Math.ceil(length/12)+2;i++){

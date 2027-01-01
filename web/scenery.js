@@ -15,7 +15,7 @@ export function stormRoad(T,mat,obstacles,d){
   }
   // Wrap ambient occlusion around the entire footprint including corners.
   for(const [i,o] of obstacles.entries()){
-    const h=[1.5,4.2,5.8,1.7,1.7,2.7,1.5,.9,2.3][o.kind]||1.5;
+    const h=[1.5,4.2,5.8,1.7,1.7,2.7,1.5,.9,2.3,1.4][o.kind]||1.5;
     const w=o.w*.05,l=o.h*.05;
     c.save();c.translate(o.x*.05+w*.5,o.y*.05+l*.5);
     const vehicle=o.kind>=3&&o.kind<=5;
@@ -65,23 +65,31 @@ export function stormRoad(T,mat,obstacles,d){
   relief.flipY=false;
   mat.addEventListener('dispose',()=>relief.dispose());
   const sky=new T.Color([0xb3d7e9,0xbad2dc,0xbbf5f3,0xffbc8e,0x94d9ff,0xc6dcfa,0xf6dbbe,0x9cd6e6,0x9ce3ce][d]);
+  const reflectedSky=sky.clone(),weather=new T.Vector3();
   mat.onBeforeCompile=s=>{
     s.uniforms.rainField={value:relief};
-    s.uniforms.horizon={value:sky};
+    s.uniforms.horizon={value:reflectedSky};s.uniforms.weather={value:weather};
     s.vertexShader='varying vec2 pavement;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\npavement=vec2(uv.x,1.-uv.y);');
-    s.fragmentShader='varying vec2 pavement;uniform sampler2D rainField;uniform vec3 horizon;\n'+s.fragmentShader
+    s.fragmentShader='varying vec2 pavement;uniform sampler2D rainField;uniform vec3 horizon,weather;\n'+s.fragmentShader
     .replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec2 wetData=texture2D(rainField,pavement).rg;
-      float runoff=smoothstep(.35,.81,wetData.g+(.15-diffuseColor.g)*1.6);
-      roughnessFactor=mix(roughnessFactor,.24,runoff);
+      float runoff=smoothstep(.35,.81,wetData.g+(.15-diffuseColor.g)*1.6+.15*weather.x);
+      runoff*=weather.y;
+      roughnessFactor=mix(roughnessFactor,.25-.08*weather.x,runoff);
       diffuseColor.rgb*=mix(1.,.49,runoff);
     `)
     .replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       vec3 waterN=inverseTransformDirection(normal,viewMatrix);
       normal=normalize(mix(normal,nonPerturbedNormal,.92*runoff));
+      if(weather.z>0. && runoff>.12){
+        vec2 uv=mod(pavement*vec2(150.,110.)*1.6,1.)-.5;
+        float t=fract(weather.z+fract(dot(floor(pavement*vec2(240.,176.)),vec2(.3183,.6179))));
+        float edge=1.-smoothstep(.0,.092,abs(length(uv)-t*.49));
+        waterN.xz+=uv*edge*(1.-t)*weather.x;
+      }
     `)
     .replace('#include <opaque_fragment>',`
       vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
@@ -93,9 +101,14 @@ export function stormRoad(T,mat,obstacles,d){
       float sun=max(0.,dot(ray,normalize(vec3(.32,.19,-1.))));
       env+=vec3(1.08,.51,.23)*pow(sun,38.)*(.4+.6*line);
       float light=runoff*(.12+.47*fresnel*fresnel);
-      outgoingLight=(mix(outgoingLight,env,light)+totalSpecular*.22)*wetData.r;
+      outgoingLight=(mix(outgoingLight,env,light)+totalSpecular*(.09+.16*weather.x))*wetData.r;
       #include <opaque_fragment>
     `);
+  };
+  return (st,low)=>{
+    reflectedSky.copy(sky).multiplyScalar(.31+.69*st.daylight);
+    weather.set(st.rain,(wet?.83:.48)+st.rain*(wet?.17:.52),
+      low||st.reduced||st.rain<.05?0:1+(st.runTimeS*1.21)%1);
   };
 }
 

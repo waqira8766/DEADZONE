@@ -27,3 +27,646 @@ test "roof warning is stationary and overlapping simultaneous lobs are suppresse
     lob_at_perch(mut g,12.0)
     assert g.zones.len()==1u64 && g.zones[0].x==x
 }
+
+test "a hidden survivor leaves a stationary sound memory that expires" {
+    let g=Game.new(181u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.obstacles.push(Obstacle{x:g.px-90.0,y:g.py-45.0,w:50.0,h:90.0,kind:1u8})
+    let z=g.zombies[0]
+    z.x=g.px-160.0
+    z.y=g.py
+    z.mind=fresh_mind()
+    leave_trace(mut g,g.px,g.py,210.0,0.5)
+    investigate(g,mut z,160.0,0.2)
+    assert !z.mind.seen && z.mind.memory>0.0
+    let old=z.mind.target_x
+    g.px+=45.0
+    g.run_time_s+=3.0
+    investigate(g,mut z,205.0,3.0)
+    assert !z.mind.seen && z.mind.memory==0.0 && z.mind.target_x==old
+}
+
+test "night fog conceals a survivor until light reveals them" {
+    let g=Game.new(483u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.kit.night=true
+    g.kit.weather=2u32
+    let z=g.zombies[0]
+    z.x=g.px+265.0
+    z.y=g.py
+    investigate(g,mut z,265.0,0.2)
+    assert !z.mind.seen
+    g.kit.light=true
+    investigate(g,mut z,265.0,0.2)
+    assert z.mind.seen
+}
+
+test "a stampede leaves a motion lane and cannot steer mid rush" {
+    let g=Game.new(723u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.director.surge=true
+    g.swarm_warn_t=1.3
+    let z=g.zombies[0]
+    z.kind=Z_RUNNER
+    z.x=g.px+190.0
+    z.y=g.py
+    let side=pack_motion(g,mut z,0.2,190.0)
+    assert z.mind.rush==0.0 && side.0==0.0 && side.1!=0.0
+    z.x=g.px-190.0
+    let straight=pack_motion(g,mut z,0.2,190.0)
+    assert z.mind.rush>0.0 && straight.0>z.speed
+    g.py+=45.0
+    let committed=pack_motion(g,mut z,0.2,195.0)
+    assert committed.1==0.0
+}
+
+test "a crowd triggers a bounded regroup and pauses reinforcements" {
+    let g=Game.new(377u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.auto_attack=false
+    g.spawn_t=0.0
+    for i in 0u64..7u64 {
+        g.zombies[i].x=g.px+100.0
+        g.zombies[i].y=g.py
+    }
+    let n=g.zombies.len()
+    g.step(0.05,0.0,0.0,0.0,false)
+    assert g.director.recovery>4.0 && g.director.pressure<1.0 && g.zombies.len()==n
+    direct_horde(mut g,5.0)
+    assert g.director.recovery==0.0 && g.director.respite_cd>0.0
+}
+
+test "boss rush direction locks and each health stage changes the volley" {
+    let g=Game.new(379u32)
+    g.start_run()
+    g.zombies.clear()
+    g.obstacles.clear()
+    g.auto_attack=false
+    g.spawn_t=20.0
+    spawn_zombie(mut g,2u8)
+    g.trigger_dash(0.0,1.0)
+    g.step(0.02,0.0,1.0,0.0,false)
+    assert g.boss_warn_t==0.0 && g.beams.len()==1u64
+    let heading=g.zombies[0].charge_vy
+    for _ in 0u64..5u64 {g.step(0.1,0.0,1.0,0.0,false)}
+    assert g.zombies[0].charge_vy==heading
+    g.zombies[0].phase_t=0.001
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.salvo==1u32 && g.zombies[0].mind.exposed>0.0 && g.bullets.len()>0u64
+    let health=g.zombies[0].max_hp
+    g.zombies[0].hp=health*0.5
+    g.zombies[0].phase_t=1.53
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.zombies[0].mind.stage==1u8 && g.zombies[0].mind.ranged && g.zones.len()==1u64
+    g.zombies[0].hp=health*0.25
+    g.zombies[0].phase_t=1.53
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.zombies[0].mind.stage==2u8 && g.zones.len()==4u64
+}
+
+test "neighbor cells separate across boundaries and release removed indices" {
+    let g=Game.new(198u32)
+    g.obstacles.clear()
+    spawn_zombie(mut g,10u8)
+    spawn_zombie(mut g,10u8)
+    g.zombies[0].x=95.0; g.zombies[0].y=95.0
+    g.zombies[1].x=97.0; g.zombies[1].y=97.0
+    separate_pack(mut g)
+    assert g.zombies[0].x<95.0 && g.zombies[1].y>97.0
+    for link in g.director.cells {assert link==0u64}
+}
+
+test "plates absorb remaining damage after armor and preserve invulnerability" {
+    let g=Game.new(278u32)
+    g.start_run()
+    g.invuln_t=0.0
+    g.kit.plates=20.0
+    g.pas_lv[PAS_ARMOR]=1u8
+    damage_player(mut g,25.0)
+    assert g.p_hp==g.p_max_hp-3.0 && g.kit.plates==0.0 && g.hurt_t>0.0
+    damage_player(mut g,25.0)
+    assert g.p_hp==g.p_max_hp-3.0
+}
+
+test "rifle penetration pays once for wood and fails on metal or a second panel" {
+    let g=Game.new(663u32)
+    g.start_run()
+    g.zombies.clear()
+    g.wep_cd[WEP_RIFLE]=0.0
+    step_weapons(mut g,0.02,0.0,true)
+    let b=g.bullets[0]
+    b.vy=0.0
+    let o=Obstacle{x:b.x,y:b.y-50.0,w:54.0,h:100.0,kind:0u8}
+    let initial=b.dmg
+    assert penetrate(mut b,o,0u64,0.016)
+    let energy=b.energy
+    assert energy>0.14 && energy<0.35 && b.dmg<initial
+    assert penetrate(mut b,o,0u64,0.016) && b.energy==energy
+    assert !penetrate(mut b,o,1u64,0.016)
+    b=g.bullets[0]
+    b.vy=0.0
+    o.kind=3u8
+    assert !penetrate(mut b,o,0u64,0.016)
+    b.kind=2u8
+    assert penetrate(mut b,o,0u64,0.016)
+    o.kind=6u8
+    assert !penetrate(mut b,o,1u64,0.016)
+}
+
+test "thin cover transmits an attenuated hit in the live simulation" {
+    for material in [0u8,6u8] {
+        let g=Game.new(519u32)
+        g.start_run()
+        g.zombies.clear()
+        g.obstacles.clear()
+        g.obstacles.push(Obstacle{x:g.px+40.0,y:g.py-48.0,w:40.0,h:96.0,kind:material})
+        g.spawn_t=5.0
+        g.auto_attack=false
+        g.wep_cd[WEP_RIFLE]=0.0
+        spawn_zombie(mut g,10u8)
+        g.zombies[0].x=g.px+121.0
+        g.zombies[0].y=g.py
+        g.zombies[0].speed=0.0
+        g.step(0.04,0.0,0.0,0.0,true)
+        g.step(0.14,0.0,0.0,0.0,false)
+        if material==0u8 {assert g.damage[WEP_RIFLE]>0.0 && g.damage[WEP_RIFLE]<36.0}
+        else {assert g.damage[WEP_RIFLE]==0.0}
+    }
+}
+
+test "katana timing distinguishes perfect parry block and an uncovered back" {
+    let g=Game.new(48u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    g.p_aim=0.0
+    guard_blade(mut g)
+    assert blade_defense(mut g,-10.0,0.0)==1.0
+    sword_tick(mut g,0.10)
+    assert blade_defense(mut g,10.0,0.0)==0.0 && g.sword.counter>0.0
+    guard_blade(mut g)
+    assert g.sword.guard==0.0
+    begin_cut(mut g,0.0,0.9)
+    assert g.sword.chain==3u8 && g.cut%3u32==0u32
+    sword_tick(mut g,1.4)
+    assert g.sword.chain==0u8
+    guard_blade(mut g)
+    sword_tick(mut g,0.28)
+    assert blade_defense(mut g,10.0,0.0)==0.25
+    assert blade_defense(mut g,10.0,0.0)==1.0
+}
+
+test "live parry stuns a striking infected and unlocks a contextual finisher" {
+    let g=Game.new(631u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    g.invuln_t=0.0
+    g.auto_attack=false
+    g.spawn_t=4.0
+    g.obstacles.clear()
+    g.zombies.clear()
+    spawn_zombie(mut g,12u8)
+    g.zombies[0].x=g.px+40.0
+    g.zombies[0].y=g.py
+    g.zombies[0].atk_anim=0.6
+    g.zombies[0].charge_vx=-1.0
+    g.zombies[0].hp=g.zombies[0].max_hp*0.45
+    guard_blade(mut g)
+    g.step(0.08,0.0,0.0,0.0,false)
+    assert g.p_hp==g.p_max_hp && g.zombies[0].shock_t>0.0 && g.sword.counter>0.0
+    g.step(0.14,0.0,0.0,0.0,true)
+    assert g.kills==1u32 && g.sword.chain==3u8
+    let finished=for c in g.cues {
+        if c.kind==9u8 && c.source==2u8 {break true}
+    } else {false}
+    assert finished
+}
+
+test "third slash selects one exposed nonboss and obeys cover" {
+    let g=Game.new(532u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    g.zombies.clear()
+    g.obstacles.clear()
+    for mode in [16u8,15u8,12u8] {
+        spawn_zombie(mut g,mode)
+        let i=g.zombies.len()-1u64
+        g.zombies[i].hp=10.0
+        g.zombies[i].x=g.px+38.0+i.to_f32()*20.0
+        g.zombies[i].y=g.py
+    }
+    begin_cut(mut g,0.0,1.0)
+    assert g.sword.chain==1u8
+    begin_cut(mut g,0.0,1.0)
+    assert g.sword.chain==2u8 && g.wep_cd[WEP_KATANA]<1.0
+    begin_cut(mut g,0.0,1.0)
+    g.obstacles.push(Obstacle{x:g.px+20.0,y:g.py-25.0,w:10.0,h:50.0,kind:7u8})
+    finish_cut(mut g)
+    assert g.damage[WEP_KATANA]==0.0
+    g.obstacles.clear()
+    finish_cut(mut g)
+    assert g.zombies[0].hp==10.0 && g.zombies[1].hp<=0.0 && g.zombies[2].hp==10.0
+}
+
+test "elite learns distinct volleys then a second weapon exposes it" {
+    let g=Game.new(151u32)
+    g.start_run()
+    g.zombies.clear()
+    spawn_zombie(mut g,15u8)
+    for _ in 0u64..6u64 {hit_zombie(mut g,WEP_RIFLE,0u64,2.0,0.0,0.0,0u8)}
+    assert g.zombies[0].mind.mutation.hits==1u8
+    for _ in 0u64..2u64 {
+        g.run_time_s+=0.22
+        hit_zombie(mut g,WEP_RIFLE,0u64,2.0,0.0,0.0,0u8)
+    }
+    assert g.zombies[0].mind.mutation.shell>3.0
+    let hp=g.zombies[0].hp
+    hit_zombie(mut g,WEP_RIFLE,0u64,10.0,0.0,0.0,0u8)
+    assert hp-g.zombies[0].hp<9.0
+    hit_zombie(mut g,WEP_SHOTGUN,0u64,10.0,0.0,0.0,0u8)
+    assert hp-g.zombies[0].hp>17.0
+    assert g.zombies[0].mind.exposed>1.5 && g.zombies[0].mind.mutation.shell==0.0
+}
+
+test "elite charge locks its warning and a close dodge shatters the shell" {
+    let g=Game.new(745u32)
+    g.start_run()
+    g.spawn_t=5.0
+    g.auto_attack=false
+    g.obstacles.clear()
+    g.zombies.clear()
+    spawn_zombie(mut g,15u8)
+    g.zombies[0].x=g.px+218.0
+    g.zombies[0].y=g.py
+    g.zombies[0].mind.mutation.shell=3.3
+    g.step(0.10,0.0,0.0,0.0,false)
+    assert g.zombies[0].mind.mutation.windup>0.6 && g.beams.len()>0u64
+    assert g.zombies[0].charge_vx<0.0 && g.zombies[0].charge_vy==0.0
+    g.step(0.10,0.0,1.0,0.0,false)
+    assert g.zombies[0].charge_vy==0.0
+    g.trigger_dash(1.0,0.0)
+    g.step(0.15,1.0,0.0,0.0,false)
+    g.step(0.04,1.0,0.0,0.0,false)
+    assert g.zombies[0].mind.exposed>1.4 && g.zombies[0].mind.mutation.windup==0.0
+    assert g.p_hp==g.p_max_hp
+}
+
+test "elite charge misses a sidestep and leaves a timed opening" {
+    let g=Game.new(759u32)
+    g.start_run()
+    g.spawn_t=5.0
+    g.auto_attack=false
+    g.invuln_t=0.0
+    g.obstacles.clear()
+    g.zombies.clear()
+    spawn_zombie(mut g,15u8)
+    g.zombies[0].x=g.px+228.0
+    g.zombies[0].y=g.py
+    g.zombies[0].mind.mutation.shell=3.3
+    g.step(0.1,0.0,0.0,0.0,false)
+    for _ in 0u64..4u64 {g.step(0.1,0.0,1.0,0.0,false)}
+    for _ in 0u64..5u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.zombies[0].mind.rush>0.0
+    for _ in 0u64..5u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.zombies[0].x<g.px && g.zombies[0].mind.exposed>1.0
+    assert g.p_hp==g.p_max_hp
+}
+
+test "suppressors dampen a volley without muffling simultaneous loud weapons" {
+    let g=Game.new(829u32)
+    g.start_run()
+    g.kit.options=16u64
+    cue(mut g,2u8,0u8,g.px,g.py,0.0,1.0)
+    g.muzzle_t=0.06
+    direct_horde(mut g,0.02)
+    assert g.director.traces.len()==1u64 && g.director.traces[0].radius<227.0
+    cue(mut g,2u8,1u8,g.px,g.py,0.0,1.0)
+    assert g.director.traces.len()==2u64 && g.director.traces[1].radius==540.0
+    cue(mut g,0u8,0u8,g.px,g.py,0.0,1.0)
+    assert g.director.traces[2].radius==650.0
+}
+
+test "cargo routes use two open sites across all districts" {
+    for d in 0u8..9u8 {
+        let g=Game.new(421u32)
+        g.start_run()
+        g.practice=true
+        enter_sector(mut g,d)
+        clear_sector(mut g)
+        assert g.phase==PHASE_EXTRACTION && g.cargo>0u32
+        recover_cargo(mut g)
+        assert g.phase==PHASE_PLAYING && g.stage==0u8 && g.objective_goal==2u8
+        for n in 0u8..2u8 {
+            assert g.objective_done==n
+            for o in g.obstacles {assert !point_in_rect(g.target_x,g.target_y,32.0,o)}
+            let dx=g.px-g.target_x
+            let dy=g.py-g.target_y
+            assert dx*dx+dy*dy>=300.0*300.0
+            g.px=g.target_x
+            g.py=g.target_y
+            cargo_tick(mut g,if n==0u8 {2.5} else {6.0})
+        }
+        assert g.phase==PHASE_EXTRACTED && g.earned==g.cargo && g.unlocks==0u32
+    }
+}
+
+test "extra salvage is held until the lift and can only pay once" {
+    let g=Game.new(33u32)
+    g.practice=true
+    g.blitz=true
+    g.start_run()
+    g.earned=50u32
+    clear_sector(mut g)
+    let offer=g.cargo
+    recover_cargo(mut g)
+    let x=g.target_x
+    recover_cargo(mut g)
+    assert g.target_x==x && g.zombies.len()==7u64
+    g.xp=0u32
+    g.auto_attack=false
+    g.zombies[0].hp=0.0
+    g.step(0.02,0.0,0.0,0.0,false)
+    assert g.cargo==offer+2u32 && g.earned==50u32
+    g.px=g.target_x;g.py=g.target_y
+    cargo_tick(mut g,2.5)
+    g.px=g.target_x;g.py=g.target_y
+    cargo_tick(mut g,2.0)
+    let held=g.target_progress
+    g.px+=200.0
+    cargo_tick(mut g,1.0)
+    assert g.target_progress==held && g.zones.len()==1u64
+    g.px=g.target_x
+    let score=g.score
+    cargo_tick(mut g,4.0)
+    lift_off(mut g,true)
+    assert g.phase==PHASE_EXTRACTED && g.earned==50u32+offer+2u32 && g.score==score+10000u32
+}
+
+test "timeout preserves normal extraction and a fatal diversion loses the cargo" {
+    for fatal in [true,false] {
+        let g=Game.new(220u32)
+        choose_contract(mut g,34u32,7u32)
+        g.start_run()
+        clear_sector(mut g)
+        let banked=g.earned
+        let score=g.score
+        recover_cargo(mut g)
+        g.xp=0u32
+        g.district_t=29.99
+        if fatal {
+            g.invuln_t=0.0
+            damage_player(mut g,500.0)
+        }
+        g.step(0.02,0.0,0.0,0.0,false)
+        assert g.cargo==0u32 && g.earned==banked
+        if fatal {assert g.phase==PHASE_GAMEOVER && g.score==score}
+        else {assert g.phase==PHASE_EXTRACTED && g.score==score+10000u32}
+    }
+}
+
+test "campaign continuation drops the offer and the sandbox cannot claim it" {
+    let g=Game.new(11u32)
+    g.start_run()
+    g.cleared=8u32
+    clear_sector(mut g)
+    assert g.cargo>0u32
+    enter_sector(mut g,0u8)
+    assert g.cargo==0u32 && g.earned==0u32
+    open_arena(mut g,65u32,256u32)
+    recover_cargo(mut g)
+    assert g.arena && g.cargo==0u32 && g.zombies.len()==1u64
+}
+
+test "crowd separation agrees with exhaustive contacts at sandbox capacity" {
+    let g=Game.new(452u32)
+    open_arena(mut g,9912u32,500u32*256u32)
+    g.obstacles.clear()
+    let n=g.zombies.len()
+    assert n==500u64
+    // Exercise empty cells, corners, wall-adjacent cells, different radii,
+    // exact overlaps and the densest cell created by the seeded opening.
+    for i in 0u64..n {
+        if i<4u64 {
+            g.zombies[i].x=if i<2u64 {0.0} else {WORLD_W}
+            g.zombies[i].y=if i<2u64 {0.0} else {WORLD_H}
+        }
+        g.zombies[i].radius=14.0+(i%25u64).to_f32()
+    }
+    let px=Vec.filled(n,0.0f32)
+    let py=Vec.filled(n,0.0f32)
+    for i in 0u64..n {
+        let x=g.zombies[i].x
+        let y=g.zombies[i].y
+        for j in (i+1u64)..n {
+            let dx=g.zombies[j].x-x
+            let dy=g.zombies[j].y-y
+            let rr=g.zombies[i].radius+g.zombies[j].radius
+            let d=std.f32.sqrt(dx*dx+dy*dy)
+            if d>=rr {continue}
+            let force=(rr-d)*0.34
+            let sx=if d>0.001 {force*dx/d} else {force}
+            let sy=if d>0.001 {force*dy/d} else {0.0}
+            px[i]-=sx;py[i]-=sy
+            px[j]+=sx;py[j]+=sy
+        }
+    }
+    separate_pack(mut g)
+    for i in 0u64..n {
+        assert std.f32.abs(px[i]-g.director.neighbors[i].dx)<0.001
+        assert std.f32.abs(py[i]-g.director.neighbors[i].dy)<0.001
+    }
+}
+
+test "a powered streetlight exposes the player through night fog and extinguishing it restores concealment" {
+    let g=Game.new(152u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.kit.night=true
+    g.kit.weather=2u32
+    g.kit.streetlight=true
+    let z=g.zombies[0]
+    z.x=g.px-251.0
+    z.y=g.py
+    investigate(g,mut z,251.0,0.25)
+    assert z.mind.seen
+    g.kit.streetlight=false
+    investigate(g,mut z,251.0,0.25)
+    assert !z.mind.seen && z.mind.memory>0.0
+}
+
+test "crawl fits a narrow lane and rising never pushes the survivor through cover" {
+    let g=Game.new(227u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.zombies.clear()
+    g.spawn_t=10.0
+    toggle_prone(mut g)
+    assert !g.down
+    g.immersive=true
+    toggle_prone(mut g)
+    for _ in 0u64..4u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.down && g.crouched && g.prone==1.0 && g.stance==1.0
+    let x=g.px
+    let y=g.py
+    g.obstacles.push(Obstacle{x:x-74.0,y:y-90.0,w:60.0,h:128.0,kind:0u8})
+    g.obstacles.push(Obstacle{x:x+14.0,y:y-90.0,w:60.0,h:128.0,kind:0u8})
+    assert prone_flags(g)==3u8 && !can_rise(g)
+    toggle_prone(mut g)
+    change_stance(mut g)
+    g.jump(0.0,-1.0)
+    g.trigger_dash(0.0,-1.0)
+    assert g.down && g.px==x && g.py==y && g.lift==0.0 && g.roll==0.0
+    g.step(0.1,0.0,1.0,0.0,false)
+    assert g.pvy>50.0 && g.pvy<65.0 && g.px==x
+    for _ in 0u64..12u64 {g.step(0.1,0.0,1.0,0.0,false)}
+    assert prone_flags(g)==1u8 && can_rise(g)
+    change_stance(mut g)
+    assert !g.down && g.crouched
+    reset_motion(mut g)
+    assert !g.crouched && !g.down && g.prone==0.0
+}
+
+test "rain changes acceleration braking and slide distance without increasing sprint speed" {
+    let dry:f32=0.0
+    for weather in [1u32,0u32] {
+        let g=Game.new(914u32)
+        g.start_run()
+        g.immersive=true
+        g.obstacles.clear()
+        g.zombies.clear()
+        g.spawn_t=5.0
+        g.kit.weather=weather
+        g.step(0.05,1.0,0.0,0.0,false)
+        if weather==0u32 {assert g.pvx>80.0 && g.pvx<150.0}
+        else {assert g.pvx==258.0}
+        g.step(0.15,1.0,0.0,0.0,false)
+        assert g.pvx==258.0
+        g.step(0.02,0.0,0.0,0.0,false)
+        if weather==0u32 {assert g.pvx>0.0 && g.pvx<258.0}
+        else {assert g.pvx==0.0}
+        g.step(0.15,1.0,0.0,0.0,false)
+        let x=g.px
+        change_stance(mut g)
+        for _ in 0u64..6u64 {g.step(0.1,0.0,0.0,0.0,false)}
+        if weather==1u32 {dry=g.px-x}
+        else {assert g.px-x>dry*1.10}
+    }
+}
+
+test "prone lowers the launch line and avoids high incoming shots" {
+    let g=Game.new(418u32)
+    g.start_run()
+    g.obstacles.clear()
+    g.zombies.clear()
+    g.invuln_t=0.0
+    g.spawn_t=5.0
+    g.immersive=true
+    g.auto_attack=false
+    toggle_prone(mut g)
+    for _ in 0u64..4u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    g.step(0.02,0.0,0.0,0.0,true)
+    let shot=g.bullets[0]
+    assert shot.flight && shot.altitude< -17.0
+    shot.kind=9u8
+    shot.radius=8.5
+    shot.x=g.px+14.0;shot.y=g.py
+    shot.vx=-100.0;shot.vy=0.0
+    shot.flight=false
+    shot.altitude=0.0
+    g.bullets[0]=shot.clone()
+    g.step(0.04,0.0,0.0,0.0,false)
+    assert g.p_hp==g.p_max_hp
+    g.bullets.clear()
+    toggle_prone(mut g)
+    for _ in 0u64..4u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    g.bullets.push(shot)
+    g.step(0.04,0.0,0.0,0.0,false)
+    assert g.p_hp<g.p_max_hp
+}
+
+test "a rain soaked road never extends the dash beyond its normal distance" {
+    let g=Game.new(41u32)
+    g.start_run()
+    g.zombies.clear()
+    g.obstacles.clear()
+    g.spawn_t=5.0
+    g.kit.weather=0u32
+    let x=g.px
+    g.trigger_dash(1.0,0.0)
+    for _ in 0u64..4u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.pvx==0.0 && g.px-x<152.0 && g.px-x>149.0
+}
+
+test "inventory swaps cancel treatment only when another handheld is equipped" {
+    let g=Game.new(642u32)
+    g.start_run()
+    g.zombies.clear()
+    g.spawn_t=10.0
+    g.p_hp=65.0
+    g.wep_lv[WEP_SHOTGUN]=1u16
+    treat(mut g,0u64)
+    assert g.kit.heal>0.0
+    equip_handheld(mut g,WEP_RIFLE)
+    equip_handheld(mut g,WEP_DRONE)
+    equip_handheld(mut g,WEAPON_COUNT)
+    assert g.kit.heal>0.0 && g.kit.using_item==0u8
+    g.step(0.15,0.0,0.0,0.0,true)
+    assert g.bullets.len()==0u64 && g.kit.count[0]==1u8
+    equip_handheld(mut g,WEP_SHOTGUN)
+    assert g.kit.heal==0.0 && g.kit.using_item==255u8
+    assert g.kit.count[0]==1u8 && g.p_hp==65.0 && g.active_gun==1u8
+    g.kit.reload[1]=1.5
+    equip_handheld(mut g,WEP_RIFLE)
+    assert g.kit.reload[1]==0.0
+    g.phase=PHASE_LEVELUP
+    equip_handheld(mut g,WEP_SHOTGUN)
+    assert g.active_gun==0u8
+}
+
+test "cargo retains searched containers and upgrade pauses freeze the clock" {
+    let g=Game.new(931u32)
+    g.practice=true
+    g.start_run()
+    g.kit.opened=77u32
+    g.kit.heal=0.75
+    g.kit.using_item=0u8
+    g.kit.reload[0]=0.51
+    clear_sector(mut g)
+    assert g.kit.heal==0.0 && g.kit.using_item==255u8 && g.kit.reload[0]==0.0
+    recover_cargo(mut g)
+    g.step(0.04,0.0,0.0,0.0,false)
+    assert g.phase==PHASE_LEVELUP && g.kit.opened==77u32
+    let t=g.district_t
+    let held=g.cargo
+    for _ in 0u64..10u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.district_t==t && g.cargo==held
+    g.pick_upgrade(0u8)
+    g.step(0.05,0.0,0.0,0.0,false)
+    assert g.district_t>t && g.kit.opened==77u32
+}
+
+test "retry retains kit preferences and clears cargo pursuit stance and cooldowns" {
+    let g=Game.new(419u32)
+    g.practice=true
+    g.kit.options=129u64
+    g.start_run()
+    clear_sector(mut g)
+    recover_cargo(mut g)
+    g.kit.opened=33u32
+    g.kit.count[0]=0u8
+    g.kit.plates=9.0
+    g.director.charge_cd=2.0
+    g.director.recovery=3.0
+    leave_trace(mut g,g.px,g.py,302.0,1.0)
+    g.immersive=true
+    toggle_prone(mut g)
+    g.sword.cooldown=0.62
+    g.start_run()
+    assert g.phase==PHASE_PLAYING && g.stage==0u8 && g.cargo==0u32 && g.cleared==0u32
+    assert g.director.traces.len()==0u64 && g.director.charge_cd==0.0 && g.director.recovery==0.0
+    assert !g.down && g.prone==0.0 && g.sword.cooldown==0.0
+    assert g.kit.options==129u64 && g.kit.opened==0u32 && g.kit.plates==0.0 && g.kit.count[0]==1u8
+}

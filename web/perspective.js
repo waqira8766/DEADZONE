@@ -3,7 +3,7 @@ import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import {swordPose,wrap} from './motion.js';
 
 const V=T.Vector3,pi=Math.PI,{cos,sin,min,max,abs}=Math;
-const heights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3];
+const heights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4];
 const cap=(x,a,b)=>max(a,min(b,x));
 const sunlight=[0xff964e,0xffc68a,0xa6d5e6,0xff6b2c,0x91b3da,0xccbbf2,0xffb866,0xfe8395,0x85e4c5];
 const heavyGuns=new Set([4,7,8,9,13,15,18,19]);
@@ -33,23 +33,35 @@ export function perspective(scene,camera){
   let yaw=-pi/2,pitch=-.105,sensitivity=1,adsSpeed=.53,sideSign=1,focus=false,zoom=0;
   const sky=new T.Mesh(new T.SphereGeometry(163,32,16),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{haze:{value:new T.Color()},light:{value:new T.Color()},wind:{value:0},tile:{value:cloudTile()}},
+    uniforms:{orb:{value:new V(0,.25,-.968)},climate:{value:new V()},haze:{value:new T.Color()},light:{value:new T.Color()},wind:{value:0},tile:{value:cloudTile()}},
     vertexShader:`varying vec3 d; void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}`,
-    fragmentShader:`varying vec3 d;uniform vec3 haze,light; uniform float wind;uniform sampler2D tile;
+    fragmentShader:`varying vec3 d;uniform vec3 haze,light,orb,climate; uniform float wind;uniform sampler2D tile;
       float noise(vec2 p){
         vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
         return texture2D(tile,(q+f+.5)/256.).r;
       }
       void main(){
         vec3 v=normalize(d);
-        float sun=max(dot(v,normalize(vec3(.32,.16,-1.))),0.);
+        float sun=clamp(dot(v,orb),0.,1.);
         float h=max(v.y,0.);
-        vec2 p=v.xz/(.07+h)*1.6;
+        vec2 p=v.xz/(.105+h)*1.8;
         p.x+=wind;
-        float clouds=noise(p)*.5+noise(2.7*p)*.27+noise(7.3*p)*.15+noise(17.*p)*.08;
-        vec3 sky=mix(haze,vec3(.039,.087,.148),smoothstep(.01,.78,h));
-        sky+=light*(.62*pow(sun,11.)+.87*pow(sun,430.))+vec3(.8,.63,.36)*smoothstep(.9997,.99987,sun);
-        sky*=1.-.52*smoothstep(.29,.81,clouds)*smoothstep(.0,.18,h);
+        float clouds=noise(p)*.50+noise(2.7*p)*.27+noise(7.3*p)*.15+noise(17.*p)*.08;
+        float air=smoothstep(.0,.65,h);
+        float mist=climate.z;
+        float daylight=climate.x;
+        float cover=smoothstep(.35,.68,clouds+.12*climate.y)*smoothstep(.01,.20,h);
+        vec3 zenith=mix(vec3(.035,.061,.113),vec3(.22,.394,.573),daylight);
+        vec3 sky=mix(haze,zenith,air);
+        float halo=pow(sun,10.);
+        vec3 scatter=light*(.34*halo+.53*pow(sun,200.));
+        vec3 lining=mix(haze,vec3(.95,.84,.7),.46*daylight);
+        vec3 bank=mix(lining,zenith,smoothstep(.37,.86,clouds)*.8+.13);
+        bank+=scatter*(1.-cover)*1.8;
+        sky=mix(sky+scatter,bank,cover);
+        sky+=mix(vec3(.56,.69,.91),vec3(1.,.88,.61),daylight)
+             *smoothstep(.99977,.99989,sun)*(1.-cover);
+        sky=mix(sky,haze,mist*.63);
         gl_FragColor=vec4(sky,1.);
       }`
   }));
@@ -86,11 +98,14 @@ export function perspective(scene,camera){
     }
     const narrow=cap(camera.aspect/.86,.54,1);
     const stride=min(1,Math.hypot(st.pvx,st.pvy)/245);
-    const bob=sin(st.walkT)*stride*.014;
+    const bob=sin(st.walkT)*stride*.014*(1-.58*st.prone);
+    const service=st.field.reload?sin(pi*st.field.reload/st.field.duration):0;
+    const dressing=st.field.heal?sin(pi*st.field.heal/(st.field.using===0?1.25:.9)):0;
     const kick=cap(st.muzzleT/.072,0,1)*(st.kitMask&2?.72:1);
     const tuck=sin(pi*st.roll/.48);
     const climb=sin(pi*st.mantle/.62);
-    const cut=st.bladeTime>0?swordPose(1-st.bladeTime/st.bladePeriod,st.cut):null;
+    const cut=st.field.guard>0?swordPose(0,st.cut,st.field.guard):
+      st.bladeTime>0?swordPose(1-st.bladeTime/st.bladePeriod,st.cut):null;
     const swing=cut?.attack||0;
     const blade=held.blade;
     const gearY=-.245-(mode===3?(1-progress)*1.2:progress*3.8)+bob-.26*tuck-.59*climb;
@@ -98,7 +113,10 @@ export function perspective(scene,camera){
     weapon.rotation.set(-.098-.12*kick+.48*tuck,pi+.142,-.041-.46*tuck,'YXZ');
     if(!blade){
       weapon.position.x*=1-.85*zoom;
-      weapon.position.x+=sin(st.timeS*1.9)*.005*(1-.8*zoom)*(st.kitMask&2?.65:1);
+      weapon.position.y-=service*.082+dressing*.27;
+      weapon.rotation.z-=service*(heavyGuns.has(held.id)?.55:.91);
+      weapon.rotation.x+=service*(held.id===1?.26:.48)+dressing*.43;
+      weapon.position.x+=sin(st.timeS*1.9)*.005*(1-.8*zoom)*(1-.68*st.prone)*(st.kitMask&2?.65:1);
       const heavy=heavyGuns.has(held.id);
       weapon.position.z-=(heavy?.15:.03)+zoom*.104;
       weapon.position.y-=(heavy?.087:.032)+zoom*.032;
@@ -106,7 +124,7 @@ export function perspective(scene,camera){
     }
     if(blade){
       weapon.position.x=narrow*(.168*(1-swing)-(cut?.grip.x||0)*swing);
-      weapon.position.y+=.07+(cut?.grip.y||0)*swing;
+      weapon.position.y+=.07+(cut?.grip.y||0)*swing+(st.field.guard>0?.39*(cut.grip.y+.26):0);
       weapon.position.z-=.15;
       weapon.rotation.set(cut?.pitch??-.96,pi+(cut?.yaw??.53),cut?.roll||0,'YXZ');
     }
@@ -115,7 +133,7 @@ export function perspective(scene,camera){
     // Weapon and hands are siblings in the untransformed overlay scene.
     weapon.updateMatrix();
     for(const {sign,hand,arm,cuff} of arms){
-      const target=hand.position.set(0,sign<0&&!blade?.007:-.03,sign<0?(blade?-.1:(held.supportZ??.239)):0).applyMatrix4(weapon.matrix);
+      const target=hand.position.set(0,sign<0&&!blade?.007-.21*service:-.03,sign<0?(blade?-.1:(held.supportZ??.239)-service*.089):0).applyMatrix4(weapon.matrix);
       if(st.mantle>0)target.set(.156*sign*narrow,-.32+.31*climb,-.47-.04*sign);
       hand.quaternion.copy(weapon.quaternion);
       elbow.set(sign*.36*narrow,-.55-.13*tuck,.024);
@@ -173,7 +191,7 @@ export function perspective(scene,camera){
   const muzzle=new V(),targetPos=new V(),unit=new V();
   let impact=0,critical=false;
   function occluded(st,x,y,z){
-    muzzle.set(st.px,st.elevation+30-11.5*st.stance,st.py);
+    muzzle.set(st.px,st.elevation+30-11.5*st.stance-10.5*st.prone,st.py);
     targetPos.set(x,y,z);
     unit.subVectors(targetPos,muzzle);
     const len=unit.length();
@@ -192,7 +210,7 @@ export function perspective(scene,camera){
   function target(st,pressed,auto){
     const fx=cos(yaw),fz=sin(yaw),shoulder=mode===2?sideSign*(camera.aspect<.85?.64:.92)*20:0;
     const boom=mode===2?distance*20:0;
-    const barrel=30+st.elevation-11.5*st.stance,eye=(mode===2?32.6:37)+st.elevation-11.5*st.stance;
+    const barrel=30+st.elevation-11.5*st.stance-10.5*st.prone,eye=(mode===2?32.6:37)+st.elevation-11.5*st.stance-13.2*st.prone;
     const tangent=Math.tan(pitch);
     const pivot=260*cos(pitch);
     const answer={angle:yaw,slope:(eye-barrel)/pivot+tangent,fire:!!pressed};
@@ -228,10 +246,12 @@ export function perspective(scene,camera){
     }
 
     const active=mode>=2&&st.phase!==0;
-    sky.visible=active||st.blending;
+    sky.visible=active||st.blending||st.intro;
     if(sky.visible){
       sky.material.uniforms.haze.value.copy(scene.fog.color).convertLinearToSRGB();
-      sky.material.uniforms.light.value.setHex(sunlight[st.district]);
+      sky.material.uniforms.light.value.copy(st.sunColor||sky.material.uniforms.light.value.setHex(sunlight[st.district]));
+      if(st.orb)sky.material.uniforms.orb.value.copy(st.orb);
+      sky.material.uniforms.climate.value.set(st.daylight||0,st.rain||0,st.mist||0);
       sky.material.uniforms.wind.value=st.timeS*.013;
     }
     zoom+=(Number(active&&focus&&!st.roll&&!st.mantle)-zoom)*(1-Math.exp(-14*dt));
@@ -242,7 +262,7 @@ export function perspective(scene,camera){
     const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;
     const roll=sin(pi*st.roll/.48),land=sin(pi*st.land/.17);
     const walk=st.reduced?0:sin(st.walkT*1.8)*min(1,Math.hypot(st.pvx,st.pvy)/205);
-    head.set(st.px*.05,h+(fp?1.85:1.63)-.575*st.stance-roll*(fp?.88:.29)-land*.11,st.py*.05);
+    head.set(st.px*.05,h+(fp?1.85:1.63)-.575*st.stance-.66*st.prone-roll*(fp?.88:.29)-land*.11,st.py*.05);
     side.set(-fz,0,fx);aim.set(fx*cos(pitch),sin(pitch),fz*cos(pitch));
     destination.copy(head).addScaledVector(aim,13);
     if(fp){
@@ -294,7 +314,7 @@ export function perspective(scene,camera){
     const x=w/2,y=h/2,dir=Math.atan2(st.targetY-st.py,st.targetX-st.px);
     ctx.save();ctx.textAlign='center';ctx.lineCap='round';
     if(!st.roll&&!st.mantle&&!st.blending){
-      const gap=6+st.muzzleT*75-2*zoom-1.5*st.stance;
+      const gap=6+st.muzzleT*75-2*zoom-1.5*st.stance-1.3*st.prone;
       ctx.save();ctx.translate(x,y);ctx.shadowBlur=3;ctx.shadowColor='black';
       ctx.strokeStyle='#effffa';ctx.lineWidth=1.6;
       if(st.cross==='Open ring'){
@@ -349,5 +369,6 @@ export function perspective(scene,camera){
     get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return mode>=2},
     restart(i){mode=i;yaw=0;pitch=-.06;zoom=0;lastMode=-1;blend=1;impact=0;prev=0;distance=4},
     face(a){yaw=a;pitch=-.06},
+    skyAt(lens){sky.position.copy(lens.position)},
     begin,target,next(){setMode((mode+1)%4)},move,look,update,renderWeapon,overlay};
 }

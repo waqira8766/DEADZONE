@@ -10,7 +10,7 @@ export function detailWorld(T,city,district,obstacles){
  }
  const base=(d===0||d===6)?'asphalt_02':'concrete_floor_damaged_01',arm=texture(base+'_arm');
  const mat=new T.MeshStandardMaterial({map:texture([base,'gravel_road','dirty_tiles',base,base,base,base,base,base][d]+'_Diffuse',true),color:[0xc0c8cc,0x99938a,0x9baaaa,0xb79582,0x849b9b,0x949baa,0xc6ad93,0x808b8f,0x8aa39e][d],normalMap:texture(base+'_nor_gl'),normalScale:new T.Vector2(.6,.6),roughnessMap:arm,roughness:.81});
- stormRoad(T,mat,obstacles,d);
+ const roadSurface=stormRoad(T,mat,obstacles,d);
  const road=new T.Mesh(new T.PlaneGeometry(150,110),mat);road.rotation.x=-Math.PI/2;road.position.set(75,0,55);road.receiveShadow=true;city.add(road);
  let seed=328+d;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -36,7 +36,8 @@ export function detailWorld(T,city,district,obstacles){
  }
  city.add(m);
  const animateStreet=street(T,city,d,obstacles,rand);
- const animateFreight=freight(T,city,obstacles,d);
+ // Switchable lamp halos are emitted with combat lighting, not the permanent signage.
+ const animateFreight=freight(T,city,obstacles.filter(o=>o.kind!==2),d);
  // Faded stencils on the asphalt and a broken diagonal safety stripe.
  const paint=document.createElement('canvas');paint.width=1024;paint.height=320;
  const ctx=paint.getContext('2d');
@@ -47,10 +48,10 @@ export function detailWorld(T,city,district,obstacles){
  for(let i=0;i<10000;i++)ctx.clearRect(rand()*1024,rand()*320,rand()*9,rand()*4);
  const ink=new T.CanvasTexture(paint);ink.colorSpace=T.SRGBColorSpace;
  const stencil=new T.MeshBasicMaterial({map:ink,transparent:true,opacity:.57,depthWrite:false,toneMapped:false});
- for(const x of [25,75,125])for(const z of [22,52,82]){
-   const sign=new T.Mesh(new T.PlaneGeometry(6.8,2.12),stencil);
-   sign.renderOrder=2;sign.rotation.x=-Math.PI/2;sign.position.set(x,.048,z);city.add(sign)
- }
+ const signs=new T.InstancedMesh(new T.PlaneGeometry(6.8,2.12).rotateX(-Math.PI/2),stencil,9);
+ signs.renderOrder=2;signs.count=0;
+ for(const x of [25,75,125])for(const z of [22,52,82])signs.setMatrixAt(signs.count++,new T.Matrix4().makeTranslation(x,.048,z));
+ city.add(signs);
  const count=840,streaks=new Float32Array(count*6);
  const rainGeo=new T.BufferGeometry();
  const attrib=new T.BufferAttribute(streaks,3);
@@ -60,24 +61,28 @@ export function detailWorld(T,city,district,obstacles){
  }));
  rain.frustumCulled=false;city.add(rain);
  const coords=Float32Array.from({length:count*3},()=>rand());
- let weatherTime=0,dressed=false;
- function weather(st,dt,low){
-   const menu=st.phase===0,scale=menu?11:44,embers=d===3;
-   rain.visible=!st.weather;
+ let dressed=false;
+ function weather(st,low){
+   const embers=d===3&&st.weather===1,amount=embers?.5:st.rain;
+   rain.visible=amount>.025;
    if(!rain.visible)return;
-   weatherTime+=dt;
-   const n=low?380:count;
+   rain.material.color.setHex(embers?0xff8833:d===8?0x9eeed5:0xbddfff);
+   rain.material.opacity=(embers?.76:.19+.064*st.mist)*(st.reduced?.63:1);
+   const n=Math.floor((low?295:count)*Math.sqrt(amount));
    rainGeo.setDrawRange(0,2*n);
-   rain.position.set(st.px*.05,0,st.py*.05);
+   const cx=st.px*.05,cz=st.py*.05,time=st.runTimeS,scale=st.immersive?31:38;
+   const wind=embers?.47:2.3+1.6*Math.sin(time*.47+d);
    for(let i=0;i<n;i++){
      const j=i*3,k=i*6;
-     const y=((coords[j+1]+weatherTime*(embers?.13:1.49))%1)*10;
-     const x=(coords[j]-.5)*scale+y*.18;
-     const z=(coords[j+2]-.5)*scale;
-     streaks[k]=x;streaks[k+1]=embers?y:10-y;streaks[k+2]=z;
-     streaks[k+3]=x+.04;streaks[k+4]=streaks[k+1]+(embers?.055:-.29);streaks[k+5]=z;
+     const v=(coords[j+1]+time*(embers?.136:1.47+coords[j]*.4))%1;
+     // Wrap a stable world-space tile. Running through rain must not drag it.
+     const dx=coords[j]*scale+wind*v,dz=coords[j+2]*scale;
+     const x=dx+scale*Math.round((cx-dx)/scale),z=dz+scale*Math.round((cz-dz)/scale);
+     const y=embers?v*7:10*(1-v);
+     streaks[k]=x;streaks[k+1]=y;streaks[k+2]=z;
+     streaks[k+3]=x+wind*.023;streaks[k+4]=y+(embers?.061:-.32);streaks[k+5]=z;
    }
-   attrib.needsUpdate=true;
+   attrib.clearUpdateRanges();attrib.addUpdateRange(0,n*6);attrib.needsUpdate=true;
  }
  const marker=new T.Group();city.add(marker);
  const glow=new T.MeshBasicMaterial({color:0x79ffd2,transparent:true,opacity:.88,depthWrite:false,side:T.DoubleSide});
@@ -96,7 +101,7 @@ export function detailWorld(T,city,district,obstacles){
  const beacon=part(new T.OctahedronGeometry(.26),2.11,stripe);
  return {update(st,dt,low){
    if(!dressed){dressVehicles(T,city,obstacles);dressed=true}
-   weather(st,dt,low);animateStreet(st,low);animateFreight(st,low);
+   roadSurface(st,low);weather(st,low);animateStreet(st,low);animateFreight(st,low);
    marker.visible=st.phase!==0&&st.stage===0;
    mast.visible=marker.visible;
    if(marker.visible){

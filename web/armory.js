@@ -1,3 +1,4 @@
+import {preview} from './fusions.js';
 import {diagram,kits} from './bench.js';
 export function armory(T,renderer,actors,guns,passives,icons,card){
  const $=id=>document.getElementById(id);
@@ -38,11 +39,15 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
    cache.delete(key);cache.set(key,model);
    pivot.clear();pivot.add(model.g);split=diagram(model.g);
    for(const btn of stage.querySelectorAll('[data-bit]')){
-     btn.hidden=[2,4,5,6].includes(index);
+     btn.hidden=[2,3,4,5,6,7,8].includes(index);
      btn.setAttribute('aria-pressed',String(!!(kits[index]&Number(btn.dataset.bit))));
    }
-   $('pathway').textContent=w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
+   const kit=kits[index];
+   const benefits=[kit&1?'43% zoom':'',kit&2?'−28% kick':'',kit&4?'+50% mag  /  +15% reload':'',kit&8?'+8% hit  /  −10% flight':''].filter(Boolean);
+   $('pathway').textContent=(benefits.length?benefits.join('   ·   ')+'   ◆   ':'')+w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
 
+   const pair=preview(index,guns);
+   if(pair)$('pathway').append(document.createElement('br'),'Fusion  /  '+pair);
    if(cache.size>5){
      const first=cache.keys().next().value;
      cache.get(first).g.traverse(o=>o.geometry?.dispose());

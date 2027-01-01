@@ -1,0 +1,80 @@
+namespace deadzone
+
+// The simulation runs at 60 Hz. Measuring the dose in thirtieths of a point
+// lets recovery remove exactly two points per second, with exact thresholds.
+priv const DOSE_UNIT:u16=30u16
+priv const DRIVE_TICKS:u16=300u16
+priv const RECOVERY_TICKS:u16=900u16
+
+@derive(Copy)
+pub struct Infection {
+    pub dose:u16
+    pub delay:u16
+    pub cooldown:u16
+}
+
+priv fn no_infection() -> Infection {
+    Infection{dose:0u16,delay:0u16,cooldown:0u16}
+}
+
+priv fn expose(mut g:Game,points:u16) {
+    g.infection.dose=std.num.min(100u16*DOSE_UNIT,g.infection.dose+points*DOSE_UNIT)
+    g.infection.delay=600u16
+}
+
+// Only a landed melee strike can transmit infection. Resolve evasion, armor
+// and plates first. Acid, explosions and the laser fence use damage_player.
+priv fn infected_strike(mut g:Game,damage:f32) {
+    let hp=g.p_hp
+    let risk:f32=if g.infection.dose>=80u16*DOSE_UNIT {1.15} else {1.0}
+    damage_player(mut g,damage*risk)
+    if g.p_hp<hp && g.p_hp>0.0 {expose(mut g,20u16)}
+}
+
+priv fn drive_ready(g:Game) -> bool {
+    g.phase==PHASE_PLAYING && g.stage!=2u8 && !g.arena &&
+        g.infection.dose>=40u16*DOSE_UNIT && g.infection.cooldown==0u16 &&
+        g.kit.heal<=0.0 && g.kit.toss.state!=1u8 && !busy(g) && g.dash_t<=0.0
+}
+
+priv fn overdrive(mut g:Game) {
+    if !drive_ready(g) {return}
+    expose(mut g,25u16)
+    g.infection.cooldown=DRIVE_TICKS+RECOVERY_TICKS
+}
+
+priv fn driving(g:Game) -> bool {
+    g.infection.cooldown>RECOVERY_TICKS && !g.arena
+}
+
+// Decrement after weapon resolution so all 300 boosted ticks are playable.
+// Entering a menu, draft, or sector transition freezes the timers.
+priv fn infection_tick(mut g:Game) {
+    if g.arena {return}
+    if g.infection.cooldown>0u16 {g.infection.cooldown-=1u16}
+    if g.infection.delay>0u16 {g.infection.delay-=1u16}
+    else if g.infection.dose>0u16 {g.infection.dose-=1u16}
+}
+
+priv fn needs_dressing(g:Game) -> bool {
+    g.p_hp<g.p_max_hp || g.infection.dose>0u16
+}
+
+// Check again at completion. A pickup or natural recovery may have made a
+// dressing unnecessary while the item was reserved.
+priv fn finish_dressing(mut g:Game) -> bool {
+    if !needs_dressing(g) {return false}
+    g.p_hp=std.f32.min(g.p_max_hp,g.p_hp+42.0)
+    let removed=std.num.min(g.infection.dose,60u16*DOSE_UNIT)
+    g.infection.dose-=removed
+    if g.infection.dose==0u16 {g.infection.delay=0u16}
+    true
+}
+
+priv fn write_infection(g:Game,mut out:std.bytes.Bytes) {
+    let active=if driving(g) {g.infection.cooldown-RECOVERY_TICKS} else {0u16}
+    push_f32_le(mut out,g.infection.dose.to_f32()/DOSE_UNIT.to_f32())
+    push_f32_le(mut out,active.to_f32()/60.0)
+    push_f32_le(mut out,g.infection.cooldown.to_f32()/60.0)
+    out.push_byte(if drive_ready(g) {1u8} else {0u8})
+}

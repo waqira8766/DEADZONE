@@ -1,0 +1,74 @@
+namespace deadzone
+
+// The renderer draws the same normalized parabola and cutoff as the simulation.
+// State 1 is a preview. Only releasing it consumes the item and fixes the path.
+@derive(Copy)
+pub struct Toss {
+    pub state:u8
+    pub item:u8
+    pub x:f32
+    pub y:f32
+    pub z:f32
+    pub dx:f32
+    pub dy:f32
+    pub age:f32
+    pub end:f32
+}
+
+priv fn new_toss() -> Toss {
+    Toss{state:0u8,item:255u8,x:0.0,y:0.0,z:0.0,dx:0.0,dy:0.0,age:0.0,end:1.0}
+}
+
+priv fn plan_throw(mut g:Game) {
+    let t=g.kit.toss
+    t.x=g.px
+    t.y=g.py
+    t.z=g.elevation+32.0-11.5*g.stance-10.5*g.prone
+    let range:f32=if t.item==6u8 {141.0} else {112.0}
+    t.dx=range*std.f32.cos(g.p_aim)
+    t.dy=range*std.f32.sin(g.p_aim)
+    t.end=1.0
+    for i in 1u64..25u64 {
+        let f=i.to_f32()/24.0
+        let x=t.x+t.dx*f
+        let y=t.y+t.dy*f
+        let h=(1.0-f)*(t.z+172.0*f)
+        let collision=x<5.0 || y<5.0 || x>WORLD_W-5.0 || y>WORLD_H-5.0
+        for o in g.obstacles {
+            if h<roof(o.kind) && point_in_rect(x,y,2.0,o) {collision=true;break}
+        }
+        if collision {t.end=(i-1u64).to_f32()/24.0;break}
+    }
+    g.kit.toss=t
+}
+
+priv fn throw_action(mut g:Game,commit:bool) {
+    if g.phase!=PHASE_PLAYING || g.kit.toss.state!=1u8 {return}
+    let i=g.kit.toss.item.to_u64()
+    if !commit || g.kit.count[i]==0u8 || busy(g) {
+        g.kit.toss=new_toss()
+        return
+    }
+    g.kit.toss.state=2u8
+    g.kit.count[i]-=1u8
+}
+
+priv fn throw_tick(mut g:Game,dt:f32) {
+    if g.kit.toss.state==0u8 {return}
+    if g.kit.toss.state==1u8 {
+        if busy(g) {g.kit.toss=new_toss()} else {plan_throw(mut g)}
+        return
+    }
+    g.kit.toss.age+=dt/0.82
+    let t=g.kit.toss
+    if t.age<t.end {return}
+    let x=t.x+t.dx*t.end
+    let y=t.y+t.dy*t.end
+    g.kit.toss=new_toss()
+    if t.item==6u8 {explode_at(mut g,20u64,x,y,105.0,165.0,false)}
+    else {
+        cue(mut g,1u8,0u8,x,y,0.0,108.0)
+        g.sfx1=g.sfx1 | 2u8
+        g.zones.push(HazardZone {source:20u64,x,y,radius:108.0,dmg:25.0,life:5.0,max_life:5.0,tick_t:0.0,kind:0u8})
+    }
+}

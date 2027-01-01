@@ -397,6 +397,16 @@ export function createActors(T, scene) {
       p.box(black,0,-.08,.355,.062,.15,.063,-.14);
       for(let j=0;j<5;j++)p.box(edge,0,-.053-j*.019,.35+j*.003,.066,.006,.069);
     }
+    if(kit&4){
+      p.box(gunmetal,0,-.112,.148,.081,.234,.099,-.08);
+      for(let j=0;j<4;j++)p.box(black,0,-.141-j*.023,.158,.086,.012,.103,-.08);
+      l.box(light,0,-.221,.159,.086,.009,.098);
+    }
+    if(kit&8){
+      p.pipe(black,0,.071,len-.035,0,.071,len+.146,.044,.039,16);
+      for(let j=0;j<5;j++)p.pipe(edge,0,.071,len+j*.028,0,.071,len+.007+j*.028,.045);
+      p.pipe(black,0,.071,len+.147,0,.071,len+.151,.021);
+    }
     p.mount(g,firearm);l.mount(g,signal);
     const moving=m.pos.length?m.mount(g,firearm):null;
     if(barrel||id===17)moving.position.y=.071;
@@ -557,13 +567,15 @@ export function createActors(T, scene) {
     }
     leg.shape(0x46484b,0,0,0,[[-.804,.071,.066],[-.61,.081,.086],[-.42,.074,.08,.057],[-.291,.103,.112,.051],[.037,.109,.105]],7);
     leg.box(leather,0,-.807,.042,.164,.137,.265);
-    const count=boss?18:175;
+    // The sandbox permits one species to fill the entire arena.
+    const count=boss?18:500;
     const pack={body:batch(p,blood,count),light:batch(lights,signal,count),
       arm:batch(arm,blood,count*2),leg:batch(leg,blood,count*2),w};
     pools.set(key,pack);return pack;
   }
   const dmgTint=new T.Color();
-  let headings=new Map();
+  const headings=new Map();
+  let stamp=0;
   function drawEnemy(z,st,dead,sector){
     const k=clamp(z.kind|0,0,6), pack=infected(k,sector);
     const {body,light,arm,leg,w}=pack;
@@ -631,14 +643,18 @@ export function createActors(T, scene) {
       const pull=st.mantle>0?Math.sin(PI*st.mantle/.62):0;
       const leap=st.lift?min(1,st.elevation/15):0;
       hero.rotation.set(0,0,0);
-      hero.position.set(x,.919-.41*st.stance-.105*sin(PI*st.land/.17)+st.elevation*.05-.23*tuck-.13*pull+(mov?.034*abs(cos(st.walkT)):.011*sin(t*2.63))-(dash?.114:0),z);
+      hero.position.set(x,.919-.41*st.stance-.26*st.prone-.105*sin(PI*st.land/.17)+st.elevation*.05-.23*tuck-.13*pull+(mov?.034*abs(cos(st.walkT)):.011*sin(t*2.63))-(dash?.114:0),z);
       const backwards=mov&&cos(travelYaw-yaw)<-.38&&!st.roll;
       lower.rotation.y=mov?travelYaw+(backwards?PI:0):yaw-(menu?.32:0);
       upper.rotation.set(dash?.45:menu?.008:.073,yaw+slash*1.18,mov?.032*sin(st.walkT):.012,'YXZ');
-      head.rotation.set(menu?.045+.041*sin(t*1.71):-.041,menu?.159*sin(t*.623):0,.02);
+      if(st.prone){
+        lower.rotation.order='YXZ';lower.rotation.y=yaw;lower.rotation.x=st.prone*1.46;
+        upper.rotation.x+=st.prone*1.13;
+      }else lower.rotation.x=0;
+      head.rotation.set(menu?.045+.041*sin(t*1.71):-.041-.69*st.prone,menu?.159*sin(t*.623):0,.02);
       for(const {s,a,b} of current.legs){
         const u=(backwards?-step:step)+(s<0?PI:0), stride=sin(u)*walkBlend+s*.18*(1-walkBlend);
-        const knee=.2+1.6*st.stance+.74*sin(PI*st.land/.17)+1.49*tuck+(pull+leap)*(s>0?1.25:.52)+(1-tuck)*walkBlend*(.15+1.14*max(0,cos(u+.47)));
+        const knee=.2+1.6*st.stance*(1-st.prone)+.74*sin(PI*st.land/.17)+1.49*tuck+(pull+leap)*(s>0?1.25:.52)+(1-tuck)*walkBlend*(.15+1.14*max(0,cos(u+.47)));
         const thigh=-stride*.59-knee*.48;
         a.position.set(s*.111,0,0);a.rotation.set(thigh,0,s*.116);
         b.position.set(0,-.402,0).applyQuaternion(a.quaternion).add(a.position);
@@ -647,6 +663,7 @@ export function createActors(T, scene) {
       const g=held.g;
       g.position.set(-.144,menu?.29:.412,.369-(firing?.041:0));
       g.rotation.set(held.blade?-.59-slash*.31:menu?.42+sin(t*1.7)*.024:firing?-.156:-.073,menu?.68:0,menu?-.137:0,'YXZ');
+      g.rotation.x-=1.13*st.prone;
       if(held.blade&&!menu){
         g.position.copy(pose.grip);g.position.y+=.47;
         g.rotation.set(pose.pitch,pose.yaw,pose.roll,'YXZ');
@@ -684,23 +701,39 @@ export function createActors(T, scene) {
 
     for(const m of all)m.count=0;
     const district=clamp(st.district|0,0,8);
-    const next=new Map();
+    const forwardX=cos(st.viewYaw),forwardY=sin(st.viewYaw);
+    stamp++;
     if(!menu)for(const z of st.zombies){
-      const prev=headings.get(z.id);
-      const moving=prev&&Math.hypot(z.x-prev.x,z.y-prev.y)>.02&&z.atkAnim<.1;
-      const goal=moving?atan2(z.x-prev.x,z.y-prev.y):atan2(st.px-z.x,st.py-z.y);
-      next.set(z.id,{x:z.x,y:z.y,yaw:prev?turn(prev.yaw,goal,22,dt):goal});
+      const dx=z.x-st.px,dy=z.y-st.py;
+      // The third-person boom can reach behind the survivor. Keep its full
+      // travel and a margin for attacks, wide lenses and camera blends.
+      z.culled=abs(dx)>880||abs(dy)>620||
+        (st.immersive&&!st.blending&&!st.intro&&dx*forwardX+dy*forwardY<(st.first?-70:-218));
+      if(z.culled)continue;
+      let prev=headings.get(z.id);
+      const moving=prev&&((z.x-prev.x)**2+(z.y-prev.y)**2>.0004)&&z.atkAnim<.1;
+      const goal=moving?atan2(z.x-prev.x,z.y-prev.y):atan2(-dx,-dy);
+      if(!prev){prev={yaw:goal};headings.set(z.id,prev)}
+      else prev.yaw=turn(prev.yaw,goal,22,dt);
+      prev.x=z.x;prev.y=z.y;prev.stamp=stamp;
     }
-    headings=next;
+    for(const [id,direction] of headings)if(direction.stamp!==stamp)headings.delete(id);
     const animated=rigs.enemies(st,dt,low,contact);
     const fallen=st.corpses.length>budget.bodies?st.corpses.slice(-budget.bodies):st.corpses;
     if(!menu)for(const dead of [false,true])for(const unit of (dead?fallen:st.zombies)){
-      if(abs(unit.x-st.px)>880||abs(unit.y-st.py)>620)continue;
+      if(dead?(abs(unit.x-st.px)>880||abs(unit.y-st.py)>620):unit.culled)continue;
       if(!animated.has(unit.id))drawEnemy(unit,st,dead,district);
     }
     for(const m of all){
       m.visible=m.count>0;
-      if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+      if(m.visible){
+        // Avoid submitting a 500-unit buffer for three visible walkers.
+        const a=m.instanceMatrix;
+        a.clearUpdateRanges();a.addUpdateRange(0,m.count*16);a.needsUpdate=true;
+        if(m.instanceColor){
+          const c=m.instanceColor;c.clearUpdateRanges();c.addUpdateRange(0,m.count*3);c.needsUpdate=true;
+        }
+      }
     }
     shadow.instanceMatrix.needsUpdate=true;
   }

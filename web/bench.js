@@ -45,5 +45,5 @@ export function diagram(group){
 export const kits=Array(20).fill(0);
 try{
  const saved=JSON.parse(localStorage.dzOptics);
- for(let i=0;i<20;i++)if(Number.isInteger(saved[i]))kits[i]=saved[i]&3;
+ for(let i=0;i<20;i++)if(Number.isInteger(saved[i]))kits[i]=saved[i]&15;
 }catch{}

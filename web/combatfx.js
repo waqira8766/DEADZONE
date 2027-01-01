@@ -58,7 +58,13 @@ function batch(scene,texture,additive,capacity){
         vec2 p=f.xy;
         float k=f.z,t=f.w;
         vec4 c=shade;
-        if(k>.5){
+        if(k>5.5){
+          // A soft cone with a narrow bright core. Geometry follows the
+          // emitter and tapers towards its origin, without any extra pass.
+          float axial=(p.y+1.)*.5;
+          float lateral=max(0.,1.-p.x*p.x);
+          c.a*=lateral*lateral*(1.-smoothstep(.08,1.,axial));
+        }else if(k>.5){
           float r=dot(p,p);
           if(r>1.)discard;
           if(k<1.5)c.a*=pow(1.-sqrt(r),2.65);
@@ -110,7 +116,7 @@ function batch(scene,texture,additive,capacity){
 export function createCombatFX(scene,camera,light){
   const tex=turbulence(),lightFX=batch(scene,tex,true,4096),smoke=batch(scene,tex,false,580);
   const right=new V(),up=new V(),view=new V(),east=new V(1,0,0),north=new V(0,0,1);
-  const motes=[],history=[];
+  const motes=[],history=[],trail=[];
   let now=0,lastTime=-1,low=false,lastCut=0,stepDistance=0,previous,previousState;
   let flash=0;
   const offset=(p,v,n)=>p.clone().addScaledVector(v,n);
@@ -133,8 +139,9 @@ export function createCombatFX(scene,camera,light){
   }
   function ring(center,r,w,col,a){
     let old,inner;
-    for(let i=0;i<=40;i++){
-      const v=dir(TAU*i/40),p=offset(center,v,r),q=offset(p,v,-w);
+    const segments=low?22:40;
+    for(let i=0;i<=segments;i++){
+      const v=dir(TAU*i/segments),p=offset(center,v,r),q=offset(p,v,-w);
       if(old)lightFX.quad(old,p,q,inner,col,a,0,0,a,0,0);
       old=p;inner=q;
     }
@@ -170,7 +177,7 @@ export function createCombatFX(scene,camera,light){
     }
     sparks(p,54,blue?ice:amber,22);
   }
-  function event(e,held){
+  function event(e,held,kit){
     const p=at(e),k=e.source,aim=dir(e.angle);
     if(e.kind<=1){explode(e);return}
     if(e.kind===2){
@@ -178,7 +185,7 @@ export function createCombatFX(scene,camera,light){
       const tip=held.g.localToWorld(new V(0,.071,held.len));
       const axis=held.g.getWorldDirection(new V());
       const tint=k===3||k===9||k===17||k===19?ice:k===7?0xcc66ff:k===8?0x58ffce:amber;
-      if(k!==12&&k!==16){
+      if(k!==12&&k!==16&&!(kit&8)){
         illuminate(tip,tint,18*e.size);
         emit('muzzle',tip,axis,.066,.69*e.size,tint);
         emit('smoke',tip,axis.clone().multiplyScalar(1.9),.41,.31,0x939496,-2,2);
@@ -197,6 +204,10 @@ export function createCombatFX(scene,camera,light){
         emit('shock',p,new V(),.19,k===19?1.37:.86,ice);
         sparks(p,6,ice,4.1,e.angle);
       }
+      if(wall){
+        illuminate(p,c,3.7);
+        emit('char',at(e,.053),new V(),2.4,.26,0x1e1912);
+      }
       if(metal||slash)sparks(p,slash?12:8,c,slash?11:7,e.angle);
       else sparks(p,3,amber,4,e.angle);
       emit('flash',p,new V(),.098,metal||slash?1.04:.64,c);
@@ -211,6 +222,10 @@ export function createCombatFX(scene,camera,light){
       emit('flash',hit,new V(),.11,.88,red);
       emit('dust',hit,aim.multiplyScalar(2.1),.31,.51,0x9c3928,1,4);
       sparks(hit,6,0xff905a,4.8,e.angle);
+    }else if(e.kind===9){
+      const c=k===1?0x96f7ed:k===2?0xff875e:0xffcc84;
+      sparks(p,k===1?17:k===3?4:10,c,k===1?9:6,e.angle);
+      if(k!==3){emit('flash',p,new V(),.089,k===1?.81:.5,c);illuminate(p,c,k===1?19:8)}
     }else if(e.kind===7){
       const c=[amber,red,ice,amber,0x64ff99,0x82edff][k];
       emit('shock',at(e,.13),new V(),.61,8,c);
@@ -385,8 +400,15 @@ export function createCombatFX(scene,camera,light){
     sprite(sky?a:end,sky?2.4:1.16,tint,b.a);
   }
   function zone(z){
-    if(z.kind===3)return; // Keep the existing artillery telegraph.
     const p=at(z,.095),r=z.r*.05,a=sat(z.a*4);
+    if(z.kind===3){
+      // Remains visible below the first-person warning, even if the blast
+      // centre falls outside the view. Inner ring contracts towards impact.
+      ring(p,r,.17,red,.94);
+      ring(p,r*sat(z.a),.12,hot,.94);
+      sprite(p,r,red,.42+.31*(1-z.a),1,0,1,0,true);
+      return;
+    }
     if(z.kind===2){
       sprite(p,r*1.21,0x110718,a,5,now,1,now,true);
       for(let i=0;i<4;i++){
@@ -412,18 +434,59 @@ export function createCombatFX(scene,camera,light){
       }
     }
   }
+  function shafts(st,p){
+    if(low)return;
+    for(let i=0;i<st.lamps.length;i++){
+      const lamp=st.lamps[i];
+      if(st.outages.has(i))continue;
+      const r2=(lamp.x-p.x)**2+(lamp.z-p.z)**2;
+      if(r2>32**2)continue;
+      const origin=new V(lamp.x,5.62,lamp.z),base=new V(lamp.x,.08,lamp.z);
+      const opacity=(1-r2/1024)*(.14+.11*st.mist+.05*st.rain-.045*st.daylight);
+      sprite(origin,1.88,st.lampColor,opacity*3.8);
+      lightFX.quad(offset(origin,right,-.24),offset(origin,right,.24),
+        offset(base,right,2.9),offset(base,right,-2.9),st.lampColor,opacity,6);
+    }
+    if(!st.flashlight||st.first||!st.torchDirection)return;
+    const axis=st.torchDirection,side=new V(-axis.z,0,axis.x).normalize();
+    const start=offset(p,axis,.53);start.y+=1.4+st.elevation*.05-.56*st.stance;
+    const end=offset(start,axis,9);
+    lightFX.quad(offset(start,side,-.07),offset(start,side,.07),
+      offset(end,side,2.5),offset(end,side,-2.5),0xb4eaff,.064+.06*st.mist,6);
+  }
+  function dashTrail(st,p){
+    if(st.reduced||st.first){trail.length=0;return}
+    if(st.dashT>0&&previous&&p.distanceToSquared(previous)<25){
+      if(!trail.length)trail.push({p:previous,time:now-.02});
+      if(p.distanceToSquared(trail[trail.length-1].p)>.012)trail.push({p,time:now});
+    }
+    while(trail.length&&now-trail[0].time>.185)trail.shift();
+    for(let i=1;i<trail.length;i++){
+      const a=trail[i-1],b=trail[i],fade=sat(1-(now-b.time)/.185);
+      const edge=new V(b.p.z-a.p.z,0,a.p.x-b.p.x).normalize();
+      for(const sign of [-1,1]){
+        const left=offset(a.p,edge,sign*.38),right=offset(b.p,edge,sign*.38);
+        left.y=right.y=.61;
+        line(left,right,.18,ice,fade*.3);
+        line(left,right,.035,0xa5fff2,fade*.88);
+      }
+    }
+  }
   function update(st,dt,held,small){
     low=small;now+=dt;
     right.setFromMatrixColumn(camera.matrixWorld,0);
     up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
     if(!st.phase||st.runTimeS<lastTime){
-      motes.length=history.length=0;flash=stepDistance=0;previous=null;
+      motes.length=history.length=trail.length=0;flash=stepDistance=0;previous=null;
     }
     lastTime=st.runTimeS;
     flash*=exp(-17*dt);
     if(st.phase){
       const p=new V(st.px*.05,.085,st.py*.05);
+      const reach=(st.immersive?(low?33:49):low?24:33)**2;
+      const near=(o,extra=0)=>(o.x-st.px)**2+(o.y-st.py)**2<reach*400+extra;
+      shafts(st,p);dashTrail(st,p);
       if(previous){
         const distance=p.distanceTo(previous);
         stepDistance+=distance;
@@ -432,15 +495,9 @@ export function createCombatFX(scene,camera,light){
           emit('dust',p,v,.33,st.dashT>0?.76:.28,0x8d867c,-1.75,1.4);
           stepDistance=0;
         }
-        if(st.dashT>0&&distance<6){
-          for(const h of [.43,.96,1.46]){
-            const start=offset(previous,new V(0,1,0),h);
-            line(start,offset(p,new V(0,1,0),h),.062,ice,.55,0);
-          }
-        }
       }
       previous=p;
-      if(st!==previousState)for(const e of st.cues)event(e,held);
+      if(st!==previousState)for(const e of st.cues)if(near(e))event(e,held,st.kitMask);
       previousState=st;
       sword(st,held);
       for(const b of st.beams)beam(b);
@@ -451,9 +508,12 @@ export function createCombatFX(scene,camera,light){
         const center=new V(p.x,.91,p.z);
         for(let j=0;j<6;j++)line(offset(center,dir(a-.062*(j+1)),radius),offset(center,dir(a-.062*j),radius),.087,st.wepLv[5]>=6?amber:ice,(6-j)*.095);
       }
-      for(const b of st.bullets)bullet(b);
-      for(const z of st.zones)zone(z);
-      for(const d of st.decals.length>budget.marks?st.decals.slice(-budget.marks):st.decals)sprite(at(d,.034),d.r*.072,d.kind===2?0x110f10:d.kind===1?0x456710:0x550e14,.78,5,d.x,1,d.y,true);
+      for(const b of st.bullets)if(near(b))bullet(b);
+      for(const z of st.zones)if(near(z,400000))zone(z);
+      for(let i=Math.max(0,st.decals.length-budget.marks);i<st.decals.length;i++){
+        const d=st.decals[i];
+        if(near(d))sprite(at(d,.034),d.r*.072,d.kind===2?0x110f10:d.kind===1?0x456710:0x550e14,.78,5,d.x,1,d.y,true);
+      }
       drawMotes(dt);
     }
     light.intensity=flash;

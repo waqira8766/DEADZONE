@@ -1,0 +1,169 @@
+namespace deadzone
+
+priv fn exposure_range() -> Game {
+    let g=Game.new(710u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    g.auto_attack=false
+    g.invuln_t=0.0
+    g.spawn_t=60.0
+    g.obstacles.clear()
+    g.zombies.clear()
+    g
+}
+
+test "a live melee strike transmits infection and a perfect parry prevents it" {
+    for attempt in 0u64..2u64 {
+        let g=exposure_range()
+        spawn_zombie(mut g,12u8)
+        g.zombies[0].x=g.px+40.0
+        g.zombies[0].y=g.py
+        g.zombies[0].atk_anim=0.60
+        g.zombies[0].charge_vx=-1.0
+        if attempt==1u64 {guard_blade(mut g)}
+        g.step(0.08,0.0,0.0,0.0,false)
+        if attempt==1u64 {
+            assert g.infection.dose==0u16 && g.sword.counter>0.0
+        } else {
+            assert g.infection.dose==20u16*DOSE_UNIT && g.p_hp<g.p_max_hp
+        }
+    }
+}
+
+test "only melee damage that reaches health adds exposure" {
+    let g=exposure_range()
+    damage_player(mut g,5.0)
+    assert g.p_hp==g.p_max_hp-5.0 && g.infection.dose==0u16
+    infected_strike(mut g,20.0)
+    assert g.infection.dose==0u16
+    g.invuln_t=0.0
+    g.kit.plates=25.0
+    infected_strike(mut g,20.0)
+    assert g.kit.plates==5.0 && g.infection.dose==0u16
+    g.invuln_t=0.0
+    infected_strike(mut g,20.0)
+    assert g.infection.dose==20u16*DOSE_UNIT && g.p_hp==g.p_max_hp-20.0
+}
+
+test "high exposure increases contact damage only and never drains health" {
+    let g=exposure_range()
+    expose(mut g,80u16)
+    infected_strike(mut g,20.0)
+    assert g.p_hp==g.p_max_hp-23.0 && g.infection.dose==100u16*DOSE_UNIT
+    g.invuln_t=0.0
+    damage_player(mut g,20.0)
+    assert g.p_hp==g.p_max_hp-43.0
+    for _ in 0u64..600u64 {infection_tick(mut g)}
+    assert g.infection.dose==100u16*DOSE_UNIT
+    for _ in 0u64..60u64 {infection_tick(mut g)}
+    assert g.infection.dose==98u16*DOSE_UNIT
+    for _ in 0u64..3000u64 {infection_tick(mut g)}
+    assert g.infection.dose==0u16 && g.p_hp==g.p_max_hp-43.0
+}
+
+test "overdrive has a threshold and grants five seconds within a twenty second cooldown" {
+    let g=exposure_range()
+    let atk=atk_mult(g)
+    let speed=spd_mult(g)
+    expose(mut g,39u16)
+    overdrive(mut g)
+    assert !driving(g) && !drive_ready(g)
+    expose(mut g,1u16)
+    assert drive_ready(g)
+    overdrive(mut g)
+    assert driving(g) && !drive_ready(g) && g.infection.dose==65u16*DOSE_UNIT
+    assert std.f32.abs(atk_mult(g)-1.35*atk)<0.0001
+    assert std.f32.abs(spd_mult(g)-1.12*speed)<0.0001
+    for _ in 0u64..49u64 {g.step(0.10,0.0,0.0,0.0,false)}
+    assert driving(g)
+    g.step(0.10,0.0,0.0,0.0,false)
+    assert !driving(g) && !drive_ready(g)
+    assert atk_mult(g)==atk && spd_mult(g)==speed
+    overdrive(mut g)
+    assert g.infection.dose==65u16*DOSE_UNIT
+    for _ in 0u64..900u64 {infection_tick(mut g)}
+    assert drive_ready(g) && g.infection.dose==45u16*DOSE_UNIT
+}
+
+test "a full health dressing cures exposure only on uninterrupted completion" {
+    let g=exposure_range()
+    expose(mut g,80u16)
+    kit_action(mut g,24u32,0u64)
+    assert g.kit.heal==1.25 && !drive_ready(g)
+    overdrive(mut g)
+    assert !driving(g)
+    kit_tick(mut g,1.0)
+    g.roll=0.3
+    kit_tick(mut g,0.5)
+    assert g.infection.dose==80u16*DOSE_UNIT && g.kit.count[0]==1u8 && g.kit.heal==0.0
+    g.roll=0.0
+    kit_action(mut g,24u32,0u64)
+    kit_tick(mut g,1.25)
+    assert g.infection.dose==20u16*DOSE_UNIT && g.kit.count[0]==0u8
+    g.p_hp-=50.0
+    g.kit.count[0]=1u8
+    kit_action(mut g,24u32,0u64)
+    kit_tick(mut g,1.25)
+    assert g.infection.dose==0u16 && g.p_hp==g.p_max_hp-8.0
+}
+
+test "a hit interrupts a dressing and recovery avoids wasting the last dressing" {
+    let g=exposure_range()
+    expose(mut g,40u16)
+    kit_action(mut g,24u32,0u64)
+    infected_strike(mut g,20.0)
+    kit_tick(mut g,0.1)
+    assert g.kit.heal==0.0 && g.infection.dose==60u16*DOSE_UNIT && g.kit.count[0]==1u8
+    g.hurt_t=0.0
+    g.p_hp=g.p_max_hp
+    g.infection.dose=1u16
+    g.infection.delay=0u16
+    kit_action(mut g,24u32,0u64)
+    infection_tick(mut g)
+    kit_tick(mut g,1.25)
+    assert g.infection.dose==0u16 && g.kit.count[0]==1u8 && g.kit.using_item==255u8
+}
+
+test "infection pauses in drafts, does not persist on retry and stays out of the arena" {
+    let g=exposure_range()
+    expose(mut g,90u16)
+    g.phase=PHASE_LEVELUP
+    overdrive(mut g)
+    assert !driving(g)
+    g.phase=PHASE_PLAYING
+    g.stage=2u8
+    assert !drive_ready(g)
+    g.stage=0u8
+    overdrive(mut g)
+    assert g.infection.dose==100u16*DOSE_UNIT
+    g.phase=PHASE_LEVELUP
+    g.step(0.1,0.0,0.0,0.0,false)
+    assert g.infection.cooldown==1200u16
+    g.start_run()
+    assert g.infection.dose==0u16 && g.infection.cooldown==0u16
+    open_arena(mut g,9u32,256u32)
+    g.invuln_t=0.0
+    infected_strike(mut g,50.0)
+    assert g.infection.dose==0u16 && g.p_hp==g.p_max_hp
+    expose(mut g,40u16)
+    overdrive(mut g)
+    assert !drive_ready(g) && !driving(g)
+}
+
+test "the frame ends with exposure, drive duration, cooldown and readiness" {
+    let g=exposure_range()
+    let out=std.bytes.Bytes.new()
+    expose(mut g,40u16)
+    g.encode_frame(mut out)
+    let ready=out.view_of()
+    assert ready[ready.len()-1u64]==1u8
+    overdrive(mut g)
+    let other=std.bytes.Bytes.new()
+    g.encode_frame(mut other)
+    let v=other.view_of()
+    let i=v.len()-13u64
+    assert v[i+2u64]==0x82u8 && v[i+3u64]==0x42u8
+    assert v[i+6u64]==0xA0u8 && v[i+7u64]==0x40u8
+    assert v[i+10u64]==0xA0u8 && v[i+11u64]==0x41u8
+    assert v[i+12u64]==0u8
+}

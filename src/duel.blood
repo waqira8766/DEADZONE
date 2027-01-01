@@ -1,0 +1,106 @@
+namespace deadzone
+
+@derive(Copy)
+pub struct Sword {
+    pub chain:u8
+    pub reset_t:f32
+    pub guard:f32
+    pub cooldown:f32
+    pub angle:f32
+    pub counter:f32
+}
+
+priv fn new_sword() -> Sword {
+    Sword{chain:0u8,reset_t:0.0,guard:0.0,cooldown:0.0,angle:0.0,counter:0.0}
+}
+
+priv fn guard_blade(mut g:Game) {
+    if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.active_gun.to_u64()!=WEP_KATANA || g.wep_lv[WEP_KATANA]==0u16 {return}
+    if busy(g) || g.dash_t>0.0 || g.lift!=0.0 || g.sword.cooldown>0.0 || g.kit.heal>0.0 {return}
+    if g.immersive {
+        if g.stamina<12.0 {return}
+        g.stamina-=12.0
+    }
+    // A guard cancels a swing, including its pending hit. It cannot turn to
+    // intercept a second attacker after the initial facing has been chosen.
+    g.blade_time=0.0
+    g.sword.angle=g.p_aim
+    g.sword.guard=0.54
+    g.sword.cooldown=1.05
+}
+
+priv fn sword_tick(mut g:Game,dt:f32) {
+    g.sword.guard=std.f32.max(0.0,g.sword.guard-dt)
+    g.sword.cooldown=std.f32.max(0.0,g.sword.cooldown-dt)
+    g.sword.counter=std.f32.max(0.0,g.sword.counter-dt)
+    g.sword.reset_t=std.f32.max(0.0,g.sword.reset_t-dt)
+    if g.sword.reset_t<=0.0 {g.sword.chain=0u8}
+    if busy(g) || g.dash_t>0.0 || g.active_gun.to_u64()!=WEP_KATANA || g.kit.heal>0.0 {
+        g.sword.guard=0.0
+    }
+}
+
+// A forward 130-degree arc covers one strike or projectile. Splash damage,
+// fire and the laser fence bypass the blade. Return the fraction that lands.
+priv fn blade_defense(mut g:Game,dx:f32,dy:f32) -> f32 {
+    if g.sword.guard<=0.0 {return 1.0}
+    let facing=std.f32.cos(g.sword.angle)*dx+std.f32.sin(g.sword.angle)*dy
+    if facing<0.42262*std.f32.sqrt(dx*dx+dy*dy) {return 1.0}
+    let perfect=g.sword.guard>=0.36
+    let x=g.px+std.f32.cos(g.sword.angle)*28.0
+    let y=g.py+std.f32.sin(g.sword.angle)*28.0
+    g.sword.guard=0.0
+    cue(mut g,9u8,if perfect {1u8} else {0u8},x,y,g.sword.angle,1.0)
+    spawn_burst(mut g,x,y,dx,dy,if perfect {11u64} else {5u64},3u8)
+    g.sfx1=g.sfx1 | 4u8
+    if !perfect {return 0.25}
+    g.sword.counter=0.98
+    g.wep_cd[WEP_KATANA]=0.0
+    g.invuln_t=std.f32.max(0.26,g.invuln_t)
+    charge(mut g,12.0)
+    0.0
+}
+
+priv fn begin_cut(mut g:Game,angle:f32,interval:f32) {
+    let counter=g.sword.counter>0.0
+    let next=if counter {3u8} else {g.sword.chain%3u8+1u8}
+    g.sword.chain=next
+    // Animation uses the same three phases and also alternates hands.
+    let skipped=(next.to_u32()+2u32-g.cut%3u32)%3u32
+    g.cut+=skipped+1u32
+    let pace:f32=if counter {0.68} else if next==2u8 {0.82} else {1.0}
+    g.wep_cd[WEP_KATANA]=interval*pace
+    g.sword.reset_t=interval*pace+0.46
+    g.blade_period=clamp_f32(interval*pace*0.93,0.15,if counter {0.32} else {0.58})
+    g.blade_time=g.blade_period
+    g.blade_angle=angle
+}
+
+priv fn finish_cut(mut g:Game) {
+    if g.sword.chain!=3u8 {return}
+    let threshold:f32=if g.sword.counter>0.0 {0.50} else {0.30}
+    g.sword.counter=0.0
+    let fx=std.f32.cos(g.blade_angle)
+    let fy=std.f32.sin(g.blade_angle)
+    let best=g.zombies.len()
+    let distance:f32=94.0*94.0
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        if z.kind==Z_BOSS || z.hp<=0.0 || z.hp>z.max_hp*threshold {continue}
+        let dx=z.x-g.px
+        let dy=z.y-g.py
+        let d2=dx*dx+dy*dy
+        if d2>=distance || fx*dx+fy*dy<0.55*std.f32.sqrt(d2) {continue}
+        if !clear_sight(g,g.px,g.py,z.x,z.y,0.0) {continue}
+        distance=d2
+        best=i
+    }
+    if best==g.zombies.len() {return}
+    let target=g.zombies[best]
+    hit_zombie(mut g,WEP_KATANA,best,target.hp*2.0,fx*700.0,fy*700.0,0u8)
+    cue(mut g,9u8,2u8,target.x,target.y,g.blade_angle,target.radius)
+    g.beams.push(BeamFx{x1:g.px,y1:g.py,x2:target.x,y2:target.y,life:0.19,kind:4u8,evo:1u8})
+    g.invuln_t=std.f32.max(0.32,g.invuln_t)
+    g.dash_cd=0.0
+    charge(mut g,10.0)
+}

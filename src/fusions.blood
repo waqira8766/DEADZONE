@@ -1,0 +1,375 @@
+namespace deadzone
+
+// The eight recipe slots also index the workbench mask and run damage totals.
+// Damage source 20 is environmental. The following IDs identify fusion effects,
+// including burn ticks and blasts that outlive the shot that created them.
+priv const THUNDER_BLADE:u64=21u64
+priv const DRAGON_BREATH:u64=22u64
+priv const HYPER_RAIL:u64=23u64
+priv const INFERNO_SWARM:u64=24u64
+priv const BLIZZARD_BOMB:u64=25u64
+priv const TESLA_CANNON:u64=26u64
+priv const DETONATOR_SPEAR:u64=27u64
+priv const GUNBLADE:u64=28u64
+
+priv fn fusion_pair(source:u64) -> (u64,u64) {
+    if source==THUNDER_BLADE {return (WEP_KATANA,WEP_TESLA)}
+    if source==DRAGON_BREATH {return (WEP_SHOTGUN,WEP_MOLOTOV)}
+    if source==HYPER_RAIL {return (WEP_MARKSMAN,WEP_RAIL)}
+    if source==INFERNO_SWARM {return (WEP_DRONE,WEP_FLAME)}
+    if source==BLIZZARD_BOMB {return (WEP_GRENADE,WEP_FROST)}
+    if source==TESLA_CANNON {return (WEP_ROTARY,WEP_TESLA)}
+    if source==DETONATOR_SPEAR {return (WEP_HARPOON,WEP_GRENADE)}
+    (WEP_SHOCK,WEP_KATANA)
+}
+
+priv fn damage_weapon(source:u64) -> u64 {
+    if source>=THUNDER_BLADE && source<=GUNBLADE {return fusion_pair(source).0}
+    source
+}
+
+// Both weapons remain equipped. Level two on either one is enough. Saved
+// discoveries are for the catalog only, so starting over always clears powers.
+priv fn fusion_ready(a:u16,b:u16) -> bool {
+    a>0u16 && b>0u16 && (a>=2u16 || b>=2u16)
+}
+
+priv fn fused(g:Game,source:u64) -> bool {
+    let pair=fusion_pair(source)
+    fusion_ready(g.wep_lv[pair.0],g.wep_lv[pair.1])
+}
+
+priv fn fusion_mask(g:Game) -> u32 {
+    let mask=0u32
+    for i in 0u64..8u64 {
+        if fused(g,THUNDER_BLADE+i) {mask=mask | (1u32 << i.to_u32())}
+    }
+    mask
+}
+
+// Select from the legal pool after evolution guarantees. Give priority to a
+// recipe that would activate immediately. Occasionally offer the missing half
+// of a level-one pair. A reroll can still offer unrelated weapons and passives.
+priv fn fusion_offer(g:Game,pool:Vec<u8>) -> u64 {
+    let best=pool.len()
+    for n in 0u64..pool.len() {
+        let i=(n+g.rng.to_u64())%pool.len()
+        let card=pool[i]
+        if card>=10u8 && (card<17u8 || card>26u8) {continue}
+        let wi=if card<10u8 {card.to_u64()} else {card.to_u64()-7u64}
+        for k in 0u64..8u64 {
+            let pair=fusion_pair(THUNDER_BLADE+k)
+            if wi!=pair.0 && wi!=pair.1 {continue}
+            let a=g.wep_lv[wi]
+            let b=g.wep_lv[if wi==pair.0 {pair.1} else {pair.0}]
+            if b==0u16 || fusion_ready(a,b) {continue}
+            if fusion_ready(a+1u16,b) {return i}
+            if best==pool.len() && g.rng%2u32==0u32 {best=i}
+        }
+    }
+    best
+}
+
+@derive(Copy)
+pub struct FusionCharge {
+    pub target:u32 // Zero identifies a stationary ice field.
+    pub x:f32
+    pub y:f32
+    pub radius:f32
+    pub damage:f32
+    pub fuse:f32
+    pub spark:f32
+}
+
+pub struct Fusions {
+    pub damage:[f32; 8]
+    pub sector:u32
+    pub pending:Vec<FusionCharge>
+    pub spin:u8
+    pub spin_angle:f32
+    pub spin_cd:f32
+    pub arc_cd:f32
+    pub slash:bool
+}
+
+priv fn new_fusions() -> Fusions {
+    Fusions{damage:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],sector:0u32,pending:[],
+        spin:0u8,spin_angle:0.0,spin_cd:0.0,arc_cd:0.0,slash:false}
+}
+
+// Each hop starts at the last target. Retain the visited indices only for the
+// duration of this discharge, before the simulation can reap any casualties.
+priv fn arc_chain(mut g:Game,source:u64,origin:u64,power:f32,hops:u64) {
+    let path=[origin,origin,origin]
+    let current=origin
+    let damage=power
+    for n in 0u64..hops {
+        let x=g.zombies[current].x
+        let y=g.zombies[current].y
+        let best=g.zombies.len()
+        let range:f32=175.0*175.0
+        for i in 0u64..g.zombies.len() {
+            let z=g.zombies[i]
+            if z.hp<=0.0 || i==path[0] || i==path[1] || i==path[2] {continue}
+            let d=(z.x-x)*(z.x-x)+(z.y-y)*(z.y-y)
+            if d>=range || !clear_sight(g,x,y,z.x,z.y,24.0) {continue}
+            range=d
+            best=i
+        }
+        if best==g.zombies.len() {break}
+        let tx=g.zombies[best].x
+        let ty=g.zombies[best].y
+        g.beams.push(BeamFx{x1:x,y1:y,x2:tx,y2:ty,life:0.16,kind:0u8,evo:1u8})
+        hit_zombie(mut g,source,best,damage,tx-x,ty-y,2u8)
+        if n<2u64 {path[n+1u64]=best}
+        current=best
+        damage*=0.80
+    }
+}
+
+// Eight successive sectors follow the player around a complete turn. The
+// electrical discharge reaches beyond the blade, even on a low rank katana.
+priv fn spin_cut(mut g:Game) {
+    let angle=g.fusions.spin_angle
+    let x=std.f32.cos(angle)
+    let y=std.f32.sin(angle)
+    let reach=120.0*aoe_mult(g)
+    g.fusions.spin_angle+=0.785398
+    g.fusions.spin-=1u8
+    g.fusions.spin_cd=0.05
+    g.beams.push(BeamFx{x1:g.px,y1:g.py,x2:g.px+x*reach,y2:g.py+y*reach,life:0.09,kind:0u8,evo:1u8})
+    let nearest=g.zombies.len()
+    let best=reach*reach
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        let dx=z.x-g.px
+        let dy=z.y-g.py
+        let d=dx*dx+dy*dy
+        if z.hp<=0.0 || d>=best || dx*x+dy*y<0.924*std.f32.sqrt(d) {continue}
+        if !clear_sight(g,g.px,g.py,z.x,z.y,22.0) {continue}
+        nearest=i
+        best=d
+    }
+    if nearest==g.zombies.len() {return}
+    let damage=32.0+9.0*g.wep_lv[WEP_TESLA].to_f32()
+    hit_zombie(mut g,THUNDER_BLADE,nearest,damage,x*250.0,y*250.0,2u8)
+    arc_chain(mut g,THUNDER_BLADE,nearest,damage*0.70,1u64)
+}
+
+// Beam follows the launch vector beyond the first body. Sort by projection,
+// stopping after five aligned hits. Preserve cover and the shot's vertical aim.
+priv fn rail_echo(mut g:Game,origin:u64,b:Bullet) {
+    let speed=std.f32.sqrt(b.vx*b.vx+b.vy*b.vy)
+    if speed<1.0 {return}
+    let x=b.vx/speed
+    let y=b.vy/speed
+    let start=(g.zombies[origin].x-b.x)*x+(g.zombies[origin].y-b.y)*y
+    let cursor=start+1.0
+    let distance=cursor
+    for _ in 0u64..5u64 {
+        let best=g.zombies.len()
+        let range=std.f32.min(620.0,b.life*speed)
+        for i in 0u64..g.zombies.len() {
+            let z=g.zombies[i]
+            if i==origin || z.hp<=0.0 {continue}
+            let dx=z.x-b.x
+            let dy=z.y-b.y
+            let along=x*dx+y*dy
+            if along<cursor || along>=range || std.f32.abs(x*dy-y*dx)>z.radius+8.0 {continue}
+            let height=25.6+b.altitude+b.vz*along/speed
+            let top:f32=if z.kind==Z_BOSS {75.0} else if z.kind==Z_BRUTE || z.kind==Z_ELITE {55.0} else {40.0}
+            if b.flight && (height<0.0 || height>top) {continue}
+            if !clear_sight(g,b.x,b.y,b.x+x*along,b.y+y*along,std.f32.min(25.6+b.altitude,height)) {continue}
+            best=i
+            range=along
+        }
+        if best==g.zombies.len() {break}
+        hit_zombie(mut g,HYPER_RAIL,best,b.dmg*0.56,x*450.0,y*450.0,0u8)
+        distance=range
+        cursor=range+0.01
+    }
+    if distance>start+1.0 {
+        g.beams.push(BeamFx{x1:b.x,y1:b.y,x2:b.x+x*distance,y2:b.y+y*distance,life:0.18,kind:1u8,evo:1u8})
+        g.sfx1=g.sfx1 | 8u8
+    }
+}
+
+priv fn inferno_swarm(mut g:Game,x:f32,y:f32) {
+    let targets=[0u64,0u64,0u64]
+    for n in 0u64..3u64 {
+        let best=g.zombies.len()
+        let distance:f32=400.0*400.0
+        for i in 0u64..g.zombies.len() {
+            let z=g.zombies[i]
+            let d=(z.x-x)*(z.x-x)+(z.y-y)*(z.y-y)
+            if z.hp<=0.0 || d>=distance {continue}
+            let crowded=for j in 0u64..n {
+                let other=g.zombies[targets[j]]
+                let dx=other.x-z.x
+                let dy=other.y-z.y
+                if dx*dx+dy*dy<90.0*90.0 {break true}
+            } else {false}
+            if crowded || !clear_sight(g,x,y,z.x,z.y,30.0) {continue}
+            distance=d
+            best=i
+        }
+        if best==g.zombies.len() {break}
+        targets[n]=best
+        let tx=g.zombies[best].x
+        let ty=g.zombies[best].y
+        let damage=18.0+5.0*g.wep_lv[WEP_FLAME].to_f32()
+        hit_zombie(mut g,INFERNO_SWARM,best,damage,tx-x,ty-y,3u8)
+        for step in 1u64..7u64 {
+            let t=step.to_f32()/6.0
+            spawn_particle(mut g,x+(tx-x)*t,y+(ty-y)*t,(tx-x)*0.4,(ty-y)*0.4,5.0+t*3.0,0.18,5u8)
+        }
+    }
+}
+
+// Frost replaces the grenade's fire field. The initial explosion remains on
+// the grenade ledger and only the delayed shatter counts as fusion damage.
+priv fn blizzard(mut g:Game,x:f32,y:f32,r:f32,damage:f32) {
+    let radius=r*1.25
+    cue(mut g,0u8,19u8,x,y,0.0,radius)
+    spawn_burst(mut g,x,y,0.0,-1.0,12u64,7u8)
+    g.shake_t=std.f32.max(0.24,g.shake_t)
+    g.sfx1=g.sfx1 | 2u8
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        let dx=z.x-x
+        let dy=z.y-y
+        if z.hp<=0.0 || dx*dx+dy*dy>radius*radius {continue}
+        hit_zombie(mut g,WEP_GRENADE,i,damage,0.0,0.0,4u8)
+        if z.kind!=Z_BOSS {
+            g.zombies[i].vx=0.0
+            g.zombies[i].vy=0.0
+            g.zombies[i].shock_t=std.f32.max(z.shock_t,0.55)
+        }
+    }
+    if g.fusions.pending.len()<20u64 {
+        g.fusions.pending.push(FusionCharge{target:0u32,x,y,radius,damage:damage*0.85,fuse:0.55,spark:0.0})
+    }
+}
+
+priv fn ice_bound(g:Game,z:Zombie) -> bool {
+    if z.kind==Z_BOSS || z.chill_t<=0.0 {return false}
+    for p in g.fusions.pending {
+        if p.target==0u32 && (p.x-z.x)*(p.x-z.x)+(p.y-z.y)*(p.y-z.y)<=p.radius*p.radius {return true}
+    }
+    false
+}
+
+priv fn shatter(mut g:Game,p:FusionCharge) {
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        let dx=z.x-p.x
+        let dy=z.y-p.y
+        if z.hp<=0.0 || z.chill_t<=0.0 || dx*dx+dy*dy>p.radius*p.radius {continue}
+        hit_zombie(mut g,BLIZZARD_BOMB,i,p.damage,dx*4.0,dy*4.0,0u8)
+        g.zombies[i].chill_t=0.0
+        spawn_burst(mut g,z.x,z.y,dx,dy,5u64,7u8)
+    }
+    g.sfx1=g.sfx1 | 4u8
+}
+
+priv fn plant_charge(mut g:Game,index:u64,damage:f32) {
+    let z=g.zombies[index]
+    let count=0u64
+    for p in g.fusions.pending {
+        if p.target==z.id {return}
+        if p.target!=0u32 {count+=1u64}
+    }
+    if count>=6u64 || g.fusions.pending.len()>=20u64 {return}
+    g.fusions.pending.push(FusionCharge{target:z.id,x:z.x,y:z.y,radius:94.0*aoe_mult(g),damage:damage*0.54,fuse:0.70,spark:0.0})
+}
+
+// Commit a melee strike only inside the forward arc. A distant target leaves
+// the slash primed and the pistol usable. The slash consumes no ammunition.
+priv fn gunblade_cut(mut g:Game,aim:f32) -> bool {
+    if !g.fusions.slash || g.sword.guard>0.0 {return false}
+    let fx=std.f32.cos(aim)
+    let fy=std.f32.sin(aim)
+    let radius=118.0*aoe_mult(g)
+    let struck=false
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        let x=z.x-g.px
+        let y=z.y-g.py
+        let d=x*x+y*y
+        if z.hp<=0.0 || d>radius*radius || x*fx+y*fy<0.30*std.f32.sqrt(d) {continue}
+        if !clear_sight(g,g.px,g.py,z.x,z.y,20.0) {continue}
+        hit_zombie(mut g,GUNBLADE,i,90.0+g.wep_lv[WEP_KATANA].to_f32()*30.0,fx*520.0,fy*520.0,0u8)
+        g.beams.push(BeamFx{x1:g.px,y1:g.py,x2:z.x,y2:z.y,life:0.13,kind:4u8,evo:1u8})
+        struck=true
+    }
+    if struck {
+        g.fusions.slash=false
+        g.slash_t=0.18
+        g.sfx1=g.sfx1 | 4u8
+        cue(mut g,6u8,1u8,g.px,g.py,aim,aoe_mult(g))
+    }
+    struck
+}
+
+priv fn fusion_impact(mut g:Game,index:u64,b:Bullet,first:bool) {
+    if b.kind==1u8 && fused(g,DRAGON_BREATH) {
+        if g.zombies[index].hp>0.0 {
+            hit_zombie(mut g,DRAGON_BREATH,index,b.dmg*0.24,0.0,0.0,3u8)
+        }
+        spawn_burst(mut g,b.x,b.y,b.vx,b.vy,2u64,5u8)
+    } else if b.kind==11u8 && first && fused(g,HYPER_RAIL) {
+        rail_echo(mut g,index,b)
+    } else if b.kind==16u8 && fused(g,DETONATOR_SPEAR) {
+        plant_charge(mut g,index,b.dmg)
+    } else if b.kind==18u8 && g.spool>=0.5 && g.fusions.arc_cd<=0.0 && fused(g,TESLA_CANNON) {
+        g.fusions.arc_cd=0.22
+        arc_chain(mut g,TESLA_CANNON,index,b.dmg*1.35,3u64)
+    }
+}
+
+priv fn fusion_tick(mut g:Game,dt:f32) {
+    if g.fusions.sector!=g.cleared {
+        g.fusions.sector=g.cleared
+        g.fusions.pending.clear()
+        g.fusions.spin=0u8
+        g.fusions.arc_cd=0.0
+        g.fusions.slash=false
+    }
+    g.fusions.arc_cd=std.f32.max(0.0,g.fusions.arc_cd-dt)
+    if g.fusions.spin>0u8 {
+        g.fusions.spin_cd-=dt
+        if g.fusions.spin_cd<=0.0 {spin_cut(mut g)}
+    }
+    let i=0u64
+    while i<g.fusions.pending.len() {
+        let p=g.fusions.pending[i]
+        p.fuse-=dt
+        p.spark-=dt
+        if p.target!=0u32 {
+            // A corpse leaves the charge at its last known position. Swapping
+            // the zombie array during removal cannot transfer the charge.
+            for z in g.zombies {
+                if z.id==p.target {p.x=z.x;p.y=z.y;break}
+            }
+        }
+        if p.fuse<=0.0 {
+            if p.target==0u32 {shatter(mut g,p)}
+            else {explode_at(mut g,DETONATOR_SPEAR,p.x,p.y,p.radius,p.damage,false)}
+            g.fusions.pending[i]=g.fusions.pending[g.fusions.pending.len()-1u64]
+            let _=g.fusions.pending.pop() ?? p
+            continue
+        }
+        if p.spark<=0.0 {
+            p.spark=0.045+p.fuse*0.15
+            if p.target==0u32 {
+                for j in 0u64..8u64 {
+                    let angle=j.to_f32()*0.785398
+                    let r=p.radius*p.fuse/0.55
+                    spawn_particle(mut g,p.x+r*std.f32.cos(angle),p.y+r*std.f32.sin(angle),0.0,-22.0,4.0,0.18,7u8)
+                }
+            } else {spawn_particle(mut g,p.x,p.y,0.0,-30.0,9.0,0.13,5u8)}
+        }
+        g.fusions.pending[i]=p
+        i+=1u64
+    }
+}

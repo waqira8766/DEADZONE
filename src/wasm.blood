@@ -28,6 +28,10 @@ pub fn dz_step(h: u64, dt: f32, move_x: f32, move_y: f32, aim: f32, fire: u32, s
     // Input bit 0 fires manually. Bit 1 suppresses automatic attacks.
     let immersive=(fire & 4u32)!=0u32
     if s.game.immersive && !immersive { reset_motion(mut s.game); s.game.dash_t=0.0 }
+    s.game.kit.weather=(fire >> 3) & 3u32
+    s.game.kit.night=(fire & 32u32)!=0u32
+    s.game.kit.light=(fire & 64u32)!=0u32
+    s.game.kit.streetlight=(fire & 128u32)!=0u32
     s.game.immersive=immersive
     s.game.slope=if immersive && slope.is_finite() { std.f32.clamp(slope,-1.8,1.0) } else { 0.0 }
     s.game.auto_attack = (fire & 2u32) == 0u32
@@ -45,6 +49,7 @@ pub fn dz_step(h: u64, dt: f32, move_x: f32, move_y: f32, aim: f32, fire: u32, s
 /// 4 = hangar, 5 = extract, 7 = endless, 8 = restore unlocks, 9 = starter
 /// 6 = pick upgrade (arg1=0..2)
 /// 10 = special, 11 = reroll, 12 = workshop ranks and mode
+/// 33 = activate infection overdrive
 @export("dz_action")
 pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameView } {
     let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 0 }
@@ -53,6 +58,25 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
     s.game.sfx2 = 0u8
     if kind == 16u32 && arg1 >= 0i32 && arg2 >= 0i32 {
         open_arena(mut s.game,arg1.to_u32(),arg2.to_u32())
+    } else if kind==20u32 && s.game.phase==PHASE_MENU && arg1>=0i32 && arg2>=0i32 {
+        s.game.kit.options=arg1.to_u64() | (arg2.to_u64() << 28)
+    } else if kind>=22u32 && kind<=26u32 && arg1>=0i32 {
+        kit_action(mut s.game,kind,arg1.to_u64())
+    } else if kind==33u32 {
+        overdrive(mut s.game)
+    } else if kind==31u32 || kind==32u32 {
+        throw_action(mut s.game,kind==31u32)
+    } else if kind==30u32 {
+        toggle_prone(mut s.game)
+    } else if kind==29u32 {
+        recover_cargo(mut s.game)
+    } else if kind==28u32 {
+        guard_blade(mut s.game)
+    } else if kind==27u32 && s.game.phase==PHASE_PLAYING && arg1>=0i32 && arg1<20i32 {
+        let wi=arg1.to_u64()
+        if wi!=WEP_DRONE && wi!=WEP_CHAKRAM && s.game.wep_lv[wi]>0u16 {
+            equip_handheld(mut s.game,wi)
+        }
     } else if kind==19u32 && arg1>=0i32 && arg2>0i32 {
         arena_wave(mut s.game,arg1.to_u32(),arg2.to_u32())
     } else if kind==18u32 && arg1>0i32 && arg2>=0i32 {
@@ -61,6 +85,7 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
         change_stance(mut s.game)
     } else if kind == 1u32 {
         s.game.start_run()
+        refill_kit(mut s.game)
     } else if kind == 2u32 {
         if s.game.phase == PHASE_MENU && arg1 >= 0i32 && arg1 <= 5i32 { s.game.select_hero(arg1.to_u8()) }
     } else if kind == 3u32 {
@@ -70,6 +95,7 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
     } else if kind == 4u32 {
         s.game.hangar()
     } else if kind == 5u32 && s.game.phase == PHASE_EXTRACTION {
+        s.game.cargo=0u32
         s.game.phase = PHASE_EXTRACTED
         s.game.score += 10000u32
     } else if kind == 7u32 && s.game.phase == PHASE_EXTRACTION && !s.game.practice {
@@ -93,7 +119,7 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
         for n in 1u64..WEAPON_COUNT {
             let i=(s.game.active_gun.to_u64()+n)%WEAPON_COUNT
             if i!=WEP_DRONE && i!=WEP_CHAKRAM && s.game.wep_lv[i]>0u16 {
-                s.game.active_gun=i.to_u8()
+                equip_handheld(mut s.game,i)
                 break
             }
         }
