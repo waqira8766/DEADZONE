@@ -6,6 +6,8 @@
 
 Arena reset, four camera replays and synthetic frame scheduling were exercised in Chromium. The touch check passed after correcting canceled movement. The hardware checks remain open. Device access is required for sustained display targets, vibration, gyroscope calibration and Android recovery. Use the existing models for development. The owner handles new GLBs.
 
+**Build 1.7.1** · Native tests and Chromium checks passed for crouch, slide, stamina recovery, simultaneous twin sticks, rotation, zoom and target toggling. The layout test also covers touch cancellation, sprint lock and saved controls.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -83,10 +85,10 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 031 · Add optional gyroscope aiming with permission handling, calibration and a touch fallback.
 - [x] 032 · Add an in-combat shoulder swap with camera collision checks.
 - [x] 033 · Add adjustable field of view and customizable crosshairs.
-- [ ] 034 · Implement crouching with matching camera height, hitboxes and animation.
-- [ ] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
+- [x] 034 · Implement crouching with matching camera height, hitboxes and animation.
+- [x] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
 - [ ] 036 · Add prone movement and clearance checks before standing.
-- [ ] 037 · Add tactical stamina and tune sprint lock, rolls and recovery together.
+- [x] 037 · Add tactical stamina and tune sprint lock, rolls and recovery together.
 - [ ] 038 · Extend mantling to fences and windows with safe landing checks.
 - [ ] 039 · Add left and right cover leaning with muzzle obstruction checks.
 - [ ] 040 · Add controller support with remapping, dead zones and correct button prompts.
@@ -110,9 +112,9 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 
 ## 6. 2.5D controls and hordes
 
-- [ ] 051 · Add visible dual analog sticks with independent aiming and firing.
-- [ ] 052 · Add tap-to-mark targeting with clear lock and release feedback.
-- [ ] 053 · Add pinch zoom and two-finger rotation without stealing joystick touches.
+- [x] 051 · Add visible dual analog sticks with independent aiming and firing.
+- [x] 052 · Add tap-to-mark targeting with clear lock and release feedback.
+- [x] 053 · Add pinch zoom and two-finger rotation without stealing joystick touches.
 - [ ] 054 · Fade buildings that obscure the player and pull back during large encounters.
 - [ ] 055 · Add a radial weapon wheel, ability cooldown rings and quick item slots.
 - [ ] 056 · Add segmented health, armor, proximity arrows and a circular tactical radar.

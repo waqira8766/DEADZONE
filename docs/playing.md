@@ -10,12 +10,15 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 | --- | --- | --- |
 | Move | Use the stick in 3D or drag on the left | WASD or arrow keys |
 | Aim in Wide or Close | Drag on the right | Hold left mouse button |
+| Mark or release a target | Tap an enemy in the upper field | Click an enemy |
+| Rotate or zoom in Wide and Close | Twist or pinch above the sticks | — |
 | Dash in Wide or Close | DASH | Space or Shift |
 | Look in Third Person or First Person | Swipe on the right | Move the mouse or turn with J/L |
 | Sprint lock in 3D | Drag up past the chevrons, release when the lock appears. Touch the left movement area to stop. | Hold forward |
 | Manual fire in 3D | Drag FIRE to aim or hold the left trigger and swipe on the right | Left mouse button |
 | Focus in 3D | Tap or hold the reticle | Right mouse button or Z |
 | Jump or climb in 3D | JUMP near a ledge becomes CLIMB | Space |
+| Crouch or slide in 3D | Tap CROUCH, or SLIDE while sprinting | X |
 | Roll in 3D | ROLL | Shift |
 | Change held weapon | Tap the weapon strip | Q |
 | Use charged skill | Skill button | E |
@@ -28,6 +31,8 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 On touchscreens, open Settings → Edit 3D Touch Layout to drag and resize controls. Tap the double arrow to move the toolbar. Save stores separate portrait and landscape layouts on this device. Scope Mode switches between tap and hold. Scoped Speed adjusts sensitivity while zoomed. Sprint Lock is on by default.
 
 The camera cycles through Wide, Close, Third Person and First Person. The two ground views support climbing, rolling and jumping. Aim up or down with direct-fire weapons. A headshot deals 1.65× damage. Change shoulder position or look sensitivity under Settings. Multiple equipped weapons fire together. The weapon strip controls which one you hold.
+
+Slide finishes in a crouch. Tap again to stand. The gold bar tracks stamina. Sprinting, rolling and sliding drain it. Slow down to recover. In Wide and Close, Auto Attack prioritizes a marked target until it dies, you tap again or you aim manually.
 
 Feet follow movement while the upper body tracks aim. Walk with a short left-stick drag, then push farther to jog or sprint. The katana commits to a direction during the wind-up and releases as the edge crosses the target. Enemy swings can be dodged before contact. The camera setting is saved on this device.
 

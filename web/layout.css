@@ -7,7 +7,7 @@
 #layout-panel::backdrop{background:#0610139c}
 #layout-panel #hud{pointer-events:auto}
 #layout-panel #hud .hud-top,#layout-panel #mission{opacity:.4}
-#layout-panel #hud.ground :is(#move-pad,#shoot,#shoot-left,#jump,#focus-aim,#power,#btn-dash,#gun-info){
+#layout-panel #hud.ground :is(#move-pad,#stance,#shoot,#shoot-left,#jump,#focus-aim,#power,#btn-dash,#gun-info){
  pointer-events:auto;cursor:move;outline:1px dashed #d8f2e971;outline-offset:3px;touch-action:none;transition:none
 }
 #layout-panel #hud.ground .adjusting{outline:2px solid #ffd399!important;box-shadow:0 0 12px #ff934533;z-index:2}
@@ -27,7 +27,7 @@
 #dock-tools svg{height:21px}
 #toolbox #save-layout{background:var(--mint);color:#072322}
 @media(any-pointer:coarse){
- #hud.ground :is(#move-pad,#shoot,#shoot-left,#jump,#focus-aim,#power,#btn-dash,#gun-info){
+ #hud.ground :is(#move-pad,#stance,#shoot,#shoot-left,#jump,#focus-aim,#power,#btn-dash,#gun-info){
   translate:var(--hx,0px) var(--hy,0px);scale:var(--hs,1)
  }
 }

@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
 const names={'move-pad':'Move','shoot-left':'Left fire',shoot:'Fire','focus-aim':'Aim',
-  jump:'Jump',power:'Skill','btn-dash':'Roll','gun-info':'Swap'};
+  jump:'Jump',stance:'Crouch',power:'Skill','btn-dash':'Roll','gun-info':'Swap'};
 const items=Object.keys(names).map($);
 const axis=()=>innerWidth>innerHeight?'landscape':'portrait';
 const hud=$('hud'),size=$('key-size'),panel=$('layout-panel'),toolbar=$('toolbox');

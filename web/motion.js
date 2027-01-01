@@ -265,6 +265,21 @@ export function traversalPose(unit,st,held){
   const {node,bones:z}=unit;
   const floor=st.elevation*.05;
   node.position.y=floor;
+  if(st.stance&&!st.roll&&!st.mantle&&!st.lift){
+    const a=st.stance,slide=Math.sin(pi*st.slide/.55);
+    const axis=new V(1,0,0).applyQuaternion(node.quaternion);
+    node.position.y-=(.45+.12*slide)*a;
+    for(const leg of ['l','r']){
+      const frontLeg=leg==='l';
+      const bend=a*(1.84+(frontLeg?-1.29:.27)*slide);
+      twist(unit,z['thigh_'+leg],axis,-a*(1.08+(frontLeg?.58:-.04)*slide));
+      twist(unit,z['calf_'+leg],axis,bend);
+      twist(unit,z['foot_'+leg],axis,-.34*bend);
+    }
+    twist(unit,z.spine_01,axis,a*(.31-.59*slide));
+    twist(unit,z.neck_01,axis,-.15*a);
+    return;
+  }
   if(!st.land&&!st.roll&&!st.mantle&&!st.lift)return;
   const landing=Math.sin(pi*clamp(st.land/.17,0,1));
   const forward=front.clone().applyQuaternion(node.quaternion);

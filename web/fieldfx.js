@@ -65,8 +65,8 @@ export function fieldEffects(T,camera,ctx){
       if(d>405&&z.kind<5)continue;
       const p=project(z.x,z.y,1);
       if(p.z>1||p.x<10||p.y<68||p.x>w-10||p.y>h-30){
-        const a=Math.atan2((z.y-st.py)*.8,z.x-st.px);
-        const i=Math.floor((a+Math.PI)/tau*10)%10;
+        const a=Math.atan2(z.y-st.py,z.x-st.px)+(st.mapYaw||0);
+        const i=(Math.floor((a+Math.PI)/tau*10)%10+10)%10;
         if(!threats[i]||threats[i].d>d||z.kind===6)threats[i]={a,d,kind:z.kind};
       }else if(z.kind>=5||z.kind===4&&d<195){
         ground(z.x,z.y,z.r*1.25,z.kind===6?'#ff452f':z.kind===5?'#de93ff':'#ff9249',1,2);
@@ -128,7 +128,7 @@ export function fieldEffects(T,camera,ctx){
       if(value>0)ground(st.targetX,st.targetY,st.targetRadius*.85,color,value,5);
       let dest=project(st.targetX,st.targetY);
       if(dest.z>1||dest.x<30||dest.x>w-30||dest.y<88||dest.y>h-90){
-        const a=Math.atan2((st.targetY-st.py)*.8,st.targetX-st.px);
+        const a=Math.atan2(st.targetY-st.py,st.targetX-st.px)+(st.mapYaw||0);
         dest={x:cx+89*Math.cos(a),y:cy+89*Math.sin(a)};
       }
       ctx.textAlign='center';ctx.font='bold 11px Plex, monospace';

@@ -53,6 +53,8 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
     s.game.sfx2 = 0u8
     if kind == 16u32 && arg1 >= 0i32 && arg2 >= 0i32 {
         open_arena(mut s.game,arg1.to_u32(),arg2.to_u32())
+    } else if kind==17u32 {
+        change_stance(mut s.game)
     } else if kind == 1u32 {
         s.game.start_run()
     } else if kind == 2u32 {

@@ -172,7 +172,7 @@ export function perspective(scene,camera){
   const muzzle=new V(),targetPos=new V(),unit=new V();
   let impact=0,critical=false;
   function occluded(st,x,y,z){
-    muzzle.set(st.px,st.elevation+30,st.py);
+    muzzle.set(st.px,st.elevation+30-11.5*st.stance,st.py);
     targetPos.set(x,y,z);
     unit.subVectors(targetPos,muzzle);
     const len=unit.length();
@@ -191,7 +191,7 @@ export function perspective(scene,camera){
   function target(st,pressed,auto){
     const fx=cos(yaw),fz=sin(yaw),shoulder=mode===2?sideSign*(camera.aspect<.85?.64:.92)*20:0;
     const boom=mode===2?distance*20:0;
-    const barrel=30+st.elevation,eye=(mode===2?32.6:37)+st.elevation;
+    const barrel=30+st.elevation-11.5*st.stance,eye=(mode===2?32.6:37)+st.elevation-11.5*st.stance;
     const tangent=Math.tan(pitch);
     const pivot=260*cos(pitch);
     const answer={angle:yaw,slope:(eye-barrel)/pivot+tangent,fire:!!pressed};
@@ -241,14 +241,14 @@ export function perspective(scene,camera){
     const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;
     const roll=sin(pi*st.roll/.48),land=sin(pi*st.land/.17);
     const walk=st.reduced?0:sin(st.walkT*1.8)*min(1,Math.hypot(st.pvx,st.pvy)/205);
-    head.set(st.px*.05,h+(fp?1.85:1.63)-roll*(fp?.88:.29)-land*.11,st.py*.05);
+    head.set(st.px*.05,h+(fp?1.85:1.63)-.575*st.stance-roll*(fp?.88:.29)-land*.11,st.py*.05);
     side.set(-fz,0,fx);aim.set(fx*cos(pitch),sin(pitch),fz*cos(pitch));
     destination.copy(head).addScaledVector(aim,13);
     if(fp){
       camera.position.copy(head);
       camera.position.y+=.026*walk;
       camera.lookAt(destination);
-      if(!st.reduced)camera.rotateZ(.23*roll+.005*walk);
+      if(!st.reduced)camera.rotateZ(.23*roll+.005*walk+.074*sin(pi*st.slide/.55));
     }else{
       // Sweep the shoulder boom against solid scene footprints before extending it.
       const length=(camera.aspect<.85?4.25:3.95)-zoom*1.17;
@@ -293,7 +293,7 @@ export function perspective(scene,camera){
     const x=w/2,y=h/2,dir=Math.atan2(st.targetY-st.py,st.targetX-st.px);
     ctx.save();ctx.textAlign='center';ctx.lineCap='round';
     if(!st.roll&&!st.mantle&&!st.blending){
-      const gap=6+st.muzzleT*75-2*zoom;
+      const gap=6+st.muzzleT*75-2*zoom-1.5*st.stance;
       ctx.save();ctx.translate(x,y);ctx.shadowBlur=3;ctx.shadowColor='black';
       ctx.strokeStyle='#effffa';ctx.lineWidth=1.6;
       if(st.cross==='Open ring'){

@@ -73,6 +73,7 @@ await dispatch('Start',{id:0,x:270,y:177});
 await dispatch('Move',{id:0,x:317,y:177});
 assert.ok((await s()).x>.95);
 await dispatch('Cancel');
+await p.waitForFunction(()=>state().x===0,null,{timeout:2000});
 assert.equal((await s()).x,0);
 await tap('pause-btn');await tap('pause-settings');await tap('edit-layout');
 await tap('clear-layout');

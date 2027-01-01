@@ -617,14 +617,14 @@ export function createActors(T, scene) {
       const pull=st.mantle>0?Math.sin(PI*st.mantle/.62):0;
       const leap=st.lift?min(1,st.elevation/15):0;
       hero.rotation.set(0,0,0);
-      hero.position.set(x,.919-.105*sin(PI*st.land/.17)+st.elevation*.05-.23*tuck-.13*pull+(mov?.034*abs(cos(st.walkT)):.011*sin(t*2.63))-(dash?.114:0),z);
+      hero.position.set(x,.919-.41*st.stance-.105*sin(PI*st.land/.17)+st.elevation*.05-.23*tuck-.13*pull+(mov?.034*abs(cos(st.walkT)):.011*sin(t*2.63))-(dash?.114:0),z);
       const backwards=mov&&cos(travelYaw-yaw)<-.38&&!st.roll;
       lower.rotation.y=mov?travelYaw+(backwards?PI:0):yaw-(menu?.32:0);
       upper.rotation.set(dash?.45:menu?.008:.073,yaw+slash*1.18,mov?.032*sin(st.walkT):.012,'YXZ');
       head.rotation.set(menu?.045+.041*sin(t*1.71):-.041,menu?.159*sin(t*.623):0,.02);
       for(const {s,a,b} of current.legs){
         const u=(backwards?-step:step)+(s<0?PI:0), stride=sin(u)*walkBlend+s*.18*(1-walkBlend);
-        const knee=.2+.74*sin(PI*st.land/.17)+1.49*tuck+(pull+leap)*(s>0?1.25:.52)+(1-tuck)*walkBlend*(.15+1.14*max(0,cos(u+.47)));
+        const knee=.2+1.6*st.stance+.74*sin(PI*st.land/.17)+1.49*tuck+(pull+leap)*(s>0?1.25:.52)+(1-tuck)*walkBlend*(.15+1.14*max(0,cos(u+.47)));
         const thigh=-stride*.59-knee*.48;
         a.position.set(s*.111,0,0);a.rotation.set(thigh,0,s*.116);
         b.position.set(0,-.402,0).applyQuaternion(a.quaternion).add(a.position);

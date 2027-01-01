@@ -52,14 +52,14 @@ test "boss spawn activates laser cage arena and killing boss drops chest" {
     assert g.pickups.len() >= 1u64
 }
 
-test "encode_frame writes DZ10 header" {
+test "encode_frame writes DZ12 header" {
     let g = Game.new(99u32)
     g.start_run()
     let out = std.bytes.Bytes.new()
     g.encode_frame(mut out)
     let v = out.view_of()
     assert v.len() > 100u64
-    assert v[0] == 0x30u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
+    assert v[0] == 0x32u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
 }
 
 test "nine objectives and boss fights lead to extraction with earned kits" {
@@ -342,4 +342,33 @@ test "specialist weapons and their evolutions use matching upgrade cards" {
         g.step(0.05,0.0,0.0,0.0,true)
         assert g.bullets.len()>0u64 && g.bullets[0].kind==i.to_u8()
     }
+}
+
+test "crouch and slide obey camera, speed, energy and recovery" {
+    let g=Game.new(19u32)
+    g.start_run()
+    change_stance(mut g)
+    assert !g.crouched
+    g.immersive=true
+    g.step(0.05,1.0,0.0,0.0,false)
+    change_stance(mut g)
+    assert g.slide>0.0 && g.stamina<80.0
+    let x=g.px
+    g.step(0.1,-1.0,0.0,0.0,false)
+    assert g.px>x
+    for _ in 0u64..6u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    assert g.slide==0.0 && g.stance>0.9
+    change_stance(mut g)
+    g.step(0.15,0.0,0.0,0.0,false)
+    assert g.stance==0.0
+}
+
+test "arena resets without progression" {
+    let g=Game.new(14u32)
+    open_arena(mut g,1729u32,256u32)
+    assert g.zombies.len()==1u64 && g.zombies[0].kind==Z_WALKER
+    for _ in 0u64..22u64 {g.step(0.1,0.0,0.0,0.0,true)}
+    assert g.kills==1u32 && g.earned==0u32 && g.zombies.len()==0u64
+    open_arena(mut g,1729u32,256u32)
+    assert g.kills==0u32 && g.px==1500.0 && g.zombies.len()==1u64
 }

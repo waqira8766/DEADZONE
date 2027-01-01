@@ -285,6 +285,11 @@ pub struct Game {
     pub to_y: f32
     pub to_z: f32
     pub land: f32
+    pub crouched: bool
+    pub stance: f32
+    pub slide: f32
+    pub stamina: f32
+    pub winded: bool
     pub roll: f32
     pub auto_attack: bool
     pub active_gun: u8
@@ -505,7 +510,7 @@ pub fn Game.new(seed: u32) -> Game {
         drone_angle: 0.0
         muzzle_t: 0.0
         slash_t: 0.0
-        immersive: false, elevation: 0.0, lift: 0.0, mantle: 0.0, from_x: 0.0, from_y: 0.0, from_z: 0.0, to_x: 0.0, to_y: 0.0, to_z: 0.0, land: 0.0, roll: 0.0
+        immersive: false, elevation: 0.0, lift: 0.0, mantle: 0.0, from_x: 0.0, from_y: 0.0, from_z: 0.0, to_x: 0.0, to_y: 0.0, to_z: 0.0, land: 0.0, roll: 0.0, crouched: false, stance: 0.0, slide: 0.0, stamina: 100.0, winded: false
         auto_attack: true, active_gun: 0u8
         dash_cd: 0.0
         dash_max_cd: 1.75
@@ -682,6 +687,11 @@ pub fn Game.trigger_dash(mut g: Game, mx: f32, my: f32) {
     let len = std.f32.sqrt(mx * mx + my * my)
     let dx = if len > 0.05 { mx / len } else { std.f32.cos(g.p_aim) }
     let dy = if len > 0.05 { my / len } else { std.f32.sin(g.p_aim) }
+    if g.immersive {
+        if g.stamina < 19.0 || g.slide>0.0 { return }
+        g.stamina-=19.0
+        g.crouched=false
+    }
     let speed: f32 = if g.immersive { 319.0 } else { 820.0 }
     g.dash_vx = dx * speed
     g.dash_vy = dy * speed
@@ -1363,8 +1373,25 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     // Player Movement + Boss Laser Cage Constraint!
     g.land=std.f32.max(0.0,g.land-dt)
     g.roll=std.f32.max(0.0,g.roll-dt)
+    if g.immersive {
+        let target: f32=if g.crouched {1.0} else {0.0}
+        g.stance+=clamp_f32(target-g.stance,-dt*7.0,dt*7.0)
+        let running=move_x*move_x+move_y*move_y>0.78 && !g.crouched && !g.winded
+        if g.slide<=0.0 && g.roll<=0.0 && g.mantle<=0.0 && g.lift==0.0 {
+            g.stamina=clamp_f32(g.stamina+dt*(if running {-9.0} else {15.0}),0.0,100.0)
+        }
+        if g.stamina<=0.01 {g.winded=true}
+        if g.stamina>=42.0 {g.winded=false}
+    }
     if g.mantle>0.0 {
         mantle_tick(mut g,dt)
+    } else if g.slide > 0.0 {
+        let speed=0.17+0.83*g.slide/0.55
+        g.pvx=g.dash_vx*speed
+        g.pvy=g.dash_vy*speed
+        g.px+=g.pvx*dt
+        g.py+=g.pvy*dt
+        g.slide=std.f32.max(0.0,g.slide-dt)
     } else if g.dash_t > 0.0 {
         g.dash_t = std.f32.max(0.0,g.dash_t - dt)
         g.pvx = g.dash_vx; g.pvy = g.dash_vy
@@ -1375,7 +1402,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         let mlen = std.f32.sqrt(move_x * move_x + move_y * move_y)
         let mx = if mlen > 1.0 { move_x / mlen } else { move_x }
         let my = if mlen > 1.0 { move_y / mlen } else { move_y }
-        let spd = 258.0 * spd_mult(g)
+        let spd = 258.0 * spd_mult(g) * (if g.crouched {0.43} else if g.immersive && g.winded {0.68} else {1.0})
         g.pvx = mx * spd; g.pvy = my * spd
         g.px = g.px + g.pvx * dt
         g.py = g.py + g.pvy * dt
@@ -1410,7 +1437,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                     let x=b.x-g.px
                     let y=b.y-g.py
                     b.flight=true
-                    b.altitude=g.elevation+4.4+g.slope*std.f32.sqrt(x*x+y*y)
+                    b.altitude=g.elevation+4.4-11.5*g.stance+g.slope*std.f32.sqrt(x*x+y*y)
                     b.vz=std.f32.sqrt(b.vx*b.vx+b.vy*b.vy)*g.slope
                     g.bullets[i]=b
                 }
@@ -1562,7 +1589,8 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             let dx = b.x - g.px
             let dy = b.y - g.py
             let rr = b.radius + PLAYER_RADIUS
-            if dx * dx + dy * dy <= rr * rr && (g.lift==0.0 || g.elevation < 25.0) {
+            let overhead=g.immersive && g.stance>0.85 && g.elevation<1.0 && b.kind==4u8 && 25.6+b.altitude-b.radius > 18.0
+            if !overhead && dx * dx + dy * dy <= rr * rr && (g.lift==0.0 || g.elevation < 25.0) {
                 damage_player(mut g, b.dmg)
                 cue(mut g,5u8,b.kind,b.x,b.y,std.f32.atan2(b.vy,b.vx),1.0)
                 spawn_burst(mut g, b.x, b.y, b.vx, b.vy, 5u64, 2u8)
@@ -1953,7 +1981,7 @@ priv fn push_f32_le(mut out: std.bytes.Bytes, v: f32) {
 
 pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.clear()
-    out.push_u32_le(0x445A_3130u32) // DZ10 adds weapon ranks and district selection.
+    out.push_u32_le(0x445A_3132u32) // DZ12 includes stance and stamina.
     out.push_byte(g.phase)
     out.push_byte(g.hero_id)
     out.push_byte(g.active_gun)
@@ -2150,6 +2178,10 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     push_f32_le(mut out,g.to_z)
     out.push_byte(if g.practice { g.start_district } else { 255u8 })
     push_f32_le(mut out,g.spool)
+    push_f32_le(mut out,g.stance)
+    push_f32_le(mut out,g.slide)
+    push_f32_le(mut out,g.stamina)
+    out.push_byte(if g.crouched {1u8} else {0u8})
 }
 
 // The developer arena owns its own Game instance. Keep sector progression

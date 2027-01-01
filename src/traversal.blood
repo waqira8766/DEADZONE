@@ -41,12 +41,17 @@ priv fn reset_motion(mut g: Game) {
     g.lift = 0.0
     g.mantle = 0.0
     g.roll = 0.0
+    g.slide=0.0
+    g.crouched=false
+    g.stance=0.0
     g.land = 0.0
 }
 
 // One action either vaults a reachable lip or performs a free jump.
 pub fn Game.jump(mut g: Game, dx: f32, dy: f32) {
     if !g.immersive || g.phase!=PHASE_PLAYING || g.stage==2u8 || g.lift!=0.0 || g.mantle>0.0 || g.dash_t>0.0 || g.land>0.09 { return }
+    if g.slide>0.0 {return}
+    g.crouched=false
     let length = std.f32.sqrt(dx*dx+dy*dy)
     if length<0.01 { return }
     let fx=dx/length
@@ -109,5 +114,18 @@ priv fn terrain_tick(mut g: Game,dt:f32) {
     if g.elevation<=floor {
         if g.lift < -48.0 { g.land=0.17 }
         g.elevation=floor; g.lift=0.0
+    }
+}
+
+priv fn change_stance(mut g: Game) {
+    if !g.immersive || g.phase!=PHASE_PLAYING || g.stage==2u8 || g.roll>0.0 || g.lift!=0.0 || g.mantle>0.0 || g.slide>0.0 {return}
+    g.crouched=!g.crouched
+    let velocity=std.f32.sqrt(g.pvx*g.pvx+g.pvy*g.pvy)
+    if g.crouched && velocity>222.0 && g.stamina>=22.0 && g.dash_cd<=0.0 {
+        g.slide=0.55
+        g.stamina-=22.0
+        g.dash_cd=1.1
+        g.dash_vx=g.pvx/velocity*397.0
+        g.dash_vy=g.pvy/velocity*397.0
     }
 }
