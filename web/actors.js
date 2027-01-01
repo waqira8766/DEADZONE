@@ -448,7 +448,7 @@ export function createActors(T, scene) {
   const rigs=createRigs(root);
   const profiles=new Map(), guns=new Map();
   let current=null,held=null;
-  function gear(id,gun,evo) {
+  function fallbackProfile(id) {
     if(!profiles.has(id)){
       const t=torso(id),h=helmet(id);
       const pieces=[t.p.mount(upper),t.lit.mount(upper,signal),h.p.mount(head),h.lit.mount(head,signal)];
@@ -465,6 +465,8 @@ export function createActors(T, scene) {
       if(current)current.pieces.forEach(o=>o.visible=false);
       current=profiles.get(id);current.pieces.forEach(o=>o.visible=true);
     }
+  }
+  function gear(gun,evo){
     const key=gun+(evo?100:0)+kits[gun]*1000;
     if(!guns.has(key)){
       guns.set(key,weapon(gun,evo));
@@ -614,7 +616,7 @@ export function createActors(T, scene) {
     const menu=st.phase===0,id=clamp(st.heroId|0,0,5),levels=st.wepLv;
     const gun=menu?(st.starter>=254?[0,2,3,1,10,12][id]:st.starter):id===2&&st.activeGun===0&&!levels[0]?3:st.activeGun;
     st.kitMask=kits[gun]||0;
-    gear(id,gun,!menu&&levels[gun]>=6);
+    gear(gun,!menu&&levels[gun]>=6);
     if(menu)time+=dt;
     const t=menu?time:st.timeS;
     const x=st.px*S,z=st.py*S;
@@ -626,8 +628,12 @@ export function createActors(T, scene) {
     held.cycle?.(dt,!!cue&&cue!==held.lastCue,menu);
     held.lastCue=cue;
     if(!st.first)contact(x,z,1.45,1.26,st.lift||st.mantle?0:st.elevation*.05);
-    hero.visible=!rigs.survivor(st,held,dt,yaw,mov)&&!st.first;
+    const ready=rigs.survivor(st,held,dt,yaw,mov);
+    hero.visible=ready===false&&!st.first;
+    const label=document.getElementById('pedestal-lbl');
+    if(label)label.classList.toggle('pending-model',menu&&ready===null);
     if(hero.visible){
+      fallbackProfile(id);
       if(held.g.parent!==upper)upper.add(held.g);
       const cut=held.blade&&st.bladeTime>0?1-st.bladeTime/st.bladePeriod:0;
       const pose=held.blade?swordPose(cut,st.cut):null;
@@ -737,5 +743,5 @@ export function createActors(T, scene) {
     }
     shadow.instanceMatrix.needsUpdate=true;
   }
-  return {update,weapon,get held(){return held}};
+  return {update,weapon,available:rigs.available,prepare:rigs.prepare,get held(){return held}};
 }

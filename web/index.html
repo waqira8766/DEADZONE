@@ -198,6 +198,7 @@
     #menu-screen { background: linear-gradient(180deg, rgba(5,7,12,0.04) 0%, rgba(5,7,12,0.94) 40%); }
     .slots-panel { display: none; }
   }
+#pedestal-lbl.pending-model::after{content:" · LOADING";font-size:.7em;color:#eeb47a}
 </style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css"><link rel="stylesheet" href="./settings.css">
 <link rel="stylesheet" href="./record.css">
 <link rel="stylesheet" href="./fieldkit.css">
@@ -1186,10 +1187,21 @@ const routeMap=atlas({state:()=>lastState,names:sectors,goals,bosses,weapons:WEA
 const record=records(WEAPONS,HERO_PROFILES,sectors,prefs,getBest);
 const ops=operations((...args)=>{if(!paused)doAction(...args)});
 const pendingCues=[];
+let queuedDeploy=0;
 function doAction(kind, a1 = 0, a2 = 0) {
   if(lab?.running&&kind!==16)return;
   if (!wasm) return;
   if(kind===1&&lastState?.phase===0){
+    if(!actors.available(lastState.heroId)){
+      if(!queuedDeploy){
+        const hero=lastState.heroId;
+        queuedDeploy=setTimeout(()=>{
+          queuedDeploy=0;
+          if(lastState.phase===0&&lastState.heroId===hero&&!document.hidden&&!document.querySelector('dialog[open]'))doAction(1);
+        },80);
+      }
+      return;
+    }
     const [lo,hi]=configuration(prefs);
     wasm.dz_action(handle,20,lo,hi);
   }
@@ -1937,6 +1949,7 @@ loadWasm().then(async (exports) => {
     if(Number.isInteger(kit))doAction(9,kit);
   }catch{}
   // Prepare the hangar shaders while the loader still covers the canvas.
+  await Promise.race([actors.prepare(lastState.heroId),new Promise(resolve=>setTimeout(resolve,4000))]);
   performance.mark('shader-start');
   bay(true);city.visible=false;actors.update(lastState,1/60,low);
   await renderer.compileAsync(scene,camera);

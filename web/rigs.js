@@ -4,7 +4,7 @@ import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {clone} from './vendor/utils/SkeletonUtils.js';
 
-const heroes=['vanguard','ronin','volt','pyro'];
+const heroes=['vanguard','ronin','volt','pyro','medic','helper'];
 const infected=['zombie-walker','crimson-runner','riot-brute','bio-acid-spitter','volatile-boomer','elite-stalker','apex-boss'];
 const size=[1.18,1.13,1.29,1.14,1.25,1.33,1.72];
 const attacks=['Zombie_Scratch','Melee_Hook','Punch_Cross','Spell_Simple_Shoot','Punch_Cross','Melee_Hook','Punch_Jab'];
@@ -67,6 +67,7 @@ class Unit {
 export function createRigs(parent){
   const loader=new GLTFLoader(),templates=new Map(),heroesLoaded=new Map(),alive=new Map(),free=new Map();
   let player=null;
+  const failed=new Set(),retired=new Set();
   const safeMode=new URLSearchParams(globalThis.location?.search).has('safe');
   // Bound simultaneous GLB decoding on memory-constrained WebViews.
   let inflight=0;
@@ -74,7 +75,7 @@ export function createRigs(parent){
     if(!name||templates.has(name)||safeMode&&!heroes.includes(name))return;
     if(inflight>=budget.decode)return;
     inflight++;templates.set(name,null);
-    load(name);
+    return load(name);
   }
   async function load(name){
     try{
@@ -97,8 +98,10 @@ export function createRigs(parent){
           }catch{}
         }
       }
+      failed.delete(name);
       templates.set(name,{scene:gltf.scene,clips});
     }catch(error){
+      failed.add(name);
       console.warn('Using procedural rig for '+name,error);
       setTimeout(()=>templates.delete(name),30000);
     }finally{inflight--}
@@ -117,7 +120,8 @@ export function createRigs(parent){
     if(player!==chosen){
       player?.release();player=chosen;
     }
-    if(!player)return false;
+    // A pending download is not a failed model. Never flash a proxy in the hangar.
+    if(!player)return name&&!failed.has(name)?null:false;
     const p=player,menu=st.phase===0,blade=held.blade;
     p.node.visible=!st.first;
     // The dedicated first-person hands are already drawn in the camera scene.
@@ -175,7 +179,18 @@ export function createRigs(parent){
     for(const entry of near)wanted.add(entry.z.id);
     // Keep the same skeleton when a living unit falls. Walkers without a
     // death clip tip over from their current pose instead of swapping meshes.
-    const fallen=st.corpses.filter(c=>alive.has(c.id)).slice(0,Math.min(budget.dead,low?4:8));
+    // Corpse order changes on swap-remove. Keep fresh falls first and retire
+    // overflow permanently for this death, even when the quality tier changes.
+    const fallen=[];
+    for(const id of retired)if(!st.corpses.some(c=>c.id===id))retired.delete(id);
+    for(const c of st.corpses){
+      const u=alive.get(c.id);
+      if(u&&u.node.name===infected[c.kind]&&!wanted.has(c.id))fallen.push(c);
+    }
+    fallen.sort((a,b)=>b.a-a.a||a.id-b.id);
+    const cap=Math.min(budget.dead,low?4:8);
+    for(let i=cap;i<fallen.length;i++)retired.add(fallen[i].id);
+    fallen.length=Math.min(cap,fallen.length);
     for(const c of fallen){
       const u=alive.get(c.id);wanted.add(c.id);restore(u);
       if(!u.falling){
@@ -248,7 +263,14 @@ export function createRigs(parent){
       for(const pool of free.values())if(!largest||pool.length>largest.length)largest=pool;
       largest.pop().dispose();idle--;
     }
+    // Suppress the instanced corpse only after its GPU rig has been released.
+    for(const id of retired)wanted.add(id);
     return wanted;
   }
-  return {survivor,enemies};
+  function available(id){
+    const name=heroes[id];
+    request(name);
+    return !name||!!templates.get(name)||failed.has(name);
+  }
+  return {survivor,enemies,available,prepare:id=>request(heroes[id])};
 }
