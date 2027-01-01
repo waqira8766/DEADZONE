@@ -17,7 +17,7 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 | Sprint lock in 3D | Drag up past the chevrons, release when the lock appears. Touch the left movement area to stop. | Hold forward |
 | Manual fire in 3D | Drag FIRE to aim or hold the left trigger and swipe on the right | Left mouse button |
 | Focus in 3D | Tap or hold the reticle | Right mouse button or Z |
-| Jump or climb in 3D | JUMP near a ledge becomes CLIMB | Space |
+| Jump, climb or vault in 3D | JUMP changes to CLIMB or VAULT near cover | Space |
 | Crouch or slide in 3D | Tap CROUCH, or SLIDE while sprinting | X |
 | Roll in 3D | ROLL | Shift |
 | Crawl or rise | Hold the stance button | N |
@@ -40,6 +40,8 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 On touchscreens, open Settings → Edit 3D Touch Layout to drag and resize controls. Tap the double arrow to move the toolbar. Save stores separate portrait and landscape layouts on this device. Scope Mode switches between tap and hold. Scoped Speed adjusts sensitivity while zoomed. Sprint Lock is on by default.
 
 The camera cycles through Wide, Close, Third Person and First Person. The two ground views support climbing, rolling and jumping. Aim up or down with direct-fire weapons. A headshot deals 1.65× damage. Change shoulder position or look sensitivity under Settings. Multiple equipped weapons fire together. The weapon strip controls which one you hold.
+
+**Vaulting:** Approach the mint strip on a fence or window sill straight on. Move toward it or stand still and face it. When **VAULT** appears, tap it or press Space to land on the other side. If you see **BLOCKED**, line up with the center and check the landing for cover, fuel barrels, infected, red strike zones or the laser cage. If the landing becomes unsafe mid-vault, you return to where you started. In Wide and Close, walk around the obstacle.
 
 Slide finishes in a crouch. Tap again to stand. The gold bar tracks stamina. Sprinting, rolling and sliding drain it. Slow down to recover. In Wide and Close, Auto Attack prioritizes a marked target until it dies, you tap again or you aim manually.
 

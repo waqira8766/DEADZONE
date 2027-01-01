@@ -1,6 +1,6 @@
 # DEADZONE • Extraction
 
-**1.13.0** · Browser and Android · Single player
+**1.14.0** · Browser and Android · Single player
 
 **[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Download Android APK and web build](https://github.com/waqira8766/DEADZONE/releases/latest)
 
@@ -9,6 +9,8 @@ Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. F
 ![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
 
 Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Magazines are optional. Progress from 1.11 is supported.
+
+Look for mint strips on fences and window sills in each district. In first or third person, line up with the opening and tap **VAULT** or press **Space** to cross.
 
 Preview attachments in the Armory and compare them with your saved loadout before applying changes. In Settings, enlarge menu text, move the panel left or right and adjust music, ambience and effects independently.
 
@@ -58,6 +60,7 @@ The same arguments work with `tools/movement.cjs` for stance and gestures, `tool
 
 Additional checks use the same local URL.
 
+- `tools/vault.cjs` checks fence and window crossings on Overpass, including blocked approaches. Pass a screenshot directory after the URL to capture each crossing.
 - `tools/fieldkit.cjs` covers search, reloads, inventory, quick slots, the recipe catalog, Surge and portrait control clearance.
 - `tools/views.cjs` captures the working props, five districts and a skippable boss intro. The extraction menu uses a test frame.
 - `tools/offline.cjs` checks installation, offline reload and deployment. Regenerate the worker after editing web files.

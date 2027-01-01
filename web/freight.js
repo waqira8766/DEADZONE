@@ -59,7 +59,41 @@ export function freight(T,city,obstacles,district){
   for(const ob of obstacles){
     const x=(ob.x+ob.w/2)*.05,z=(ob.y+ob.h/2)*.05,w=ob.w*.05,l=ob.h*.05;
     const kind=ob.kind;
-    if(kind===7){
+    if(kind===10){
+      // Welded rail fence with two braced bays and reflective bands.
+      for(const s of [-1,0,1]){
+        const px=x+s*(w/2-.1);
+        box(px,.6,z,.16,1.2,.18,steel);
+        box(px,.08,z,.27,.16,l,iron);
+        box(px,1.07,z,.175,.19,.2,orange);
+      }
+      for(const h of [.25,1.14])box(x,h,z,w,.12,.14,steel);
+      for(let i=1;i<24;i++)box(x+(i/24-.5)*w,.69,z,.038,.86,.05,0x727e79);
+      for(const s of [-1,1]){
+        box(x+s*w*.245,.69,z,Math.hypot(w*.46,.79),.075,.08,orange,0,s*.28);
+        box(x,.66,z+s*.075,1.1,.34,.055,iron);
+        for(let i=-2;i<=2;i++)box(x+i*.2,.66,z+s*.111,.095,.31,.026,orange,0,-.48);
+        glow(x,1.206,z+s*.045,1.35,.02,.06,0x8bffda);
+      }
+    }else if(kind===11){
+      box(x,.95,z,w,.1,l+.12,steel);
+      for(const s of [-1,1]){
+        box(x+s*(w/2-.045),2.37,z,.095,2.76,l+.05,steel);
+        box(x+.01,3.8,z+s*l/2,w+.44,.14,.085,iron);
+        glow(x,.97,z+s*(l/2+.066),1.38,.06,.024,0x8bffda);
+        for(const edge of [-1,1]){
+          const px=x+edge*(w/2-.24);
+          for(const y of [.34,.5,.66])box(px,y,z+s*(l/2+.012),.48,.08,.036,steel);
+          box(px,.81,z+s*(l/2+.012),.48,.1,.036,orange);
+        }
+      }
+    }else if(kind===12){
+      for(const s of [-1,1]){
+        box(x,.19,z+s*l/2,w,.38,.05,steel);
+        box(x,.85,z+s*l/2,w,.19,.05,orange);
+        place(placards,x,1.87,z+s*(l/2+.015),1,.5,1,0xffffff,s<0?pi:0);
+      }
+    }else if(kind===7){
       // Reinforced highway blocks.
       box(x,.18,z,w,.36,l,0x60666a);
       box(x,.58,z,w-.06,.64,l-.32,0x8f9085);

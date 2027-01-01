@@ -329,7 +329,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.13.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">SETTINGS</button><button id="sound" aria-pressed="true"><span>SOUND ON</span></button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.14.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">SETTINGS</button><button id="sound" aria-pressed="true"><span>SOUND ON</span></button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -983,7 +983,16 @@ function buildRuinedCity(obstacles, barrels,district=0) {
     const cx = (ob.x + ob.w * 0.5) * S, cz = (ob.y + ob.h * 0.5) * S;
     const ow = ob.w * S, od = ob.h * S;
 
-    if (ob.kind === 5) {
+    if(ob.kind===11||ob.kind===12){
+      // The sill and the two wall sections share the pier's textured masonry.
+      const h=ob.kind===11?1:4;
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(ow,h,od),concMat);
+      wall.position.set(cx,h/2,cz);wall.castShadow=true;scene.add(wall);
+      if(ob.kind===11){
+        const lintel=new THREE.Mesh(new THREE.BoxGeometry(ow,.28,od),concMat);
+        lintel.position.set(cx,3.86,cz);lintel.castShadow=true;scene.add(lintel);
+      }
+    } else if (ob.kind === 5) {
       // Burned-Out City Evac Bus!
       const bus = new THREE.Group(); bus.position.set(cx, 0, cz); bus.rotation.y = idx % 2 === 0 ? 0.05 : -0.05;
       const busM = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.55, metalness: 0.4, bumpMap: BUMP_ARMOR, bumpScale: 0.025 });
@@ -1244,11 +1253,14 @@ function getMoveVec() {
   return pov.active?pov.move(mx,my):mapControls.transform(mx,my);
 }
 
-function traverse(jump){
-  if(paused||lastState?.phase!==1||jump&&!pov.active)return;
+function traversalDirection(){
   let [x,y]=getMoveVec();
   if(pov.active&&Math.hypot(x,y)<.08){x=Math.cos(pov.yaw);y=Math.sin(pov.yaw)}
-  doAction(jump?13:3,Math.round(x*1000),Math.round(y*1000));
+  return [Math.round(x*1000),Math.round(y*1000)];
+}
+function traverse(jump){
+  if(paused||lastState?.phase!==1||jump&&!pov.active)return;
+  doAction(jump?13:3,...traversalDirection());
 }
 window.addEventListener("keydown", (e) => {
   if(station.open)return;
@@ -1586,19 +1598,8 @@ function syncUI(st) {
   if(!lab)record.observe(st);
   if(audioCtx&&!muted&&st.phase===1)stageAudio.update(st,audioCtx,effectGain,ambientGain,noiseBuf,pov.active?pov.yaw:-Math.PI/2-mapControls.angle,wetness);
   if(pov.active&&st.phase===1){
-    const [mx,my]=getMoveVec(),length=Math.hypot(mx,my);
-    const dx=length>.08?mx/length:Math.cos(pov.yaw),dy=length>.08?my/length:Math.sin(pov.yaw);
-
-    const canClimb=st.obstacles.some(o=>{
-      const roof=[30,200,200,34,34,53,29,18,46,28][o.kind];
-      if(roof<=st.elevation+.1||roof>st.elevation+54)return false;
-      for(let distance=5;distance<=45;distance+=5){
-        const x=st.px+dx*distance,y=st.py+dy*distance;
-        if(x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)return true;
-      }
-      return false;
-    });
-    const actionText=st.mantle?'CLIMBING':st.lift?'AIR':canClimb?'CLIMB':'JUMP';
+    const route=st.mantle||st.lift?0:wasm.dz_traversal(handle,...traversalDirection());
+    const actionText=st.mantle?'CROSSING':st.lift?'AIR':['JUMP','CLIMB','VAULT','BLOCKED'][route];
     if($('jump').textContent!==actionText)$('jump').textContent=actionText;
     const noJump=!!(st.lift||st.mantle||st.dashT||st.slide);
     const canSlide=Math.hypot(st.pvx,st.pvy)>222&&st.stamina>=22&&!st.dashCd;
@@ -1608,7 +1609,7 @@ function syncUI(st) {
     if(control.ariaPressed!==String(st.crouched))control.setAttribute('aria-pressed',String(st.crouched));
     $('endurance').firstElementChild.style.transform='scaleX('+st.stamina/100+')';
     $('endurance').classList.toggle('empty',st.stamina<19);
-    const stopJump=noJump||!!st.prone;
+    const stopJump=noJump||!!st.prone||route===3;
     if($('jump').disabled!==stopJump)$('jump').disabled=stopJump;
     if(!st.dashCd&&$('dash-label').textContent!=='ROLL')$('dash-label').textContent='ROLL';
     const noRoll=!!(st.prone||st.dashCd||st.mantle||st.lift||st.slide||st.stamina<19);

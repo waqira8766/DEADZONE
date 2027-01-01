@@ -1,5 +1,9 @@
 namespace deadzone
 
+priv const FENCE:u8=10u8
+priv const SILL:u8=11u8
+priv const JAMB:u8=12u8
+
 // The collision field uses 20 units per metre. Tall columns and streetlights
 // remain solid even at the apex of a jump.
 priv fn roof(kind: u8) -> f32 {
@@ -10,7 +14,39 @@ priv fn roof(kind: u8) -> f32 {
     else if kind == 7u8 { 18.0 }
     else if kind == 8u8 { 46.0 }
     else if kind == 9u8 { 28.0 }
+    else if kind == FENCE { 24.0 }
+    else if kind == SILL { 20.0 }
+    else if kind == JAMB { 80.0 }
     else { 200.0 }
+}
+
+// Add shortcuts after the searchable slots. Leave the central road, objective
+// lanes and a full approach on either side clear, even on the waterfront.
+priv fn add_crossings(mut g:Game) {
+    for kind in [FENCE,SILL] {
+        for x in [1350.0f32,1650.0,1080.0,1920.0,990.0,2010.0,460.0,2540.0] {
+            // The waterfront reserves a wider area for the boss encounter.
+            let offset:f32=if g.district>=6u8 {150.0} else {100.0}
+            let y=if kind==FENCE {1100.0-offset} else {1100.0+offset}
+            let clear=for o in g.obstacles {
+                if o.x<x+99.0 && o.x+o.w>x-99.0 && o.y<y+68.0 && o.y+o.h>y-68.0 {break false}
+            } else {true}
+            if !clear {continue}
+            let fuel_clear=for b in g.barrels {
+                if std.f32.abs(b.x-x)<92.0 && std.f32.abs(b.y-y)<72.0 {break false}
+            } else {true}
+            if !fuel_clear {continue}
+            if kind==FENCE {
+                g.obstacles.push(Obstacle{x:x-60.0,y:y-5.0,w:120.0,h:10.0,kind})
+            } else {
+                g.obstacles.push(Obstacle{x:x-40.0,y:y-6.0,w:80.0,h:12.0,kind})
+                for offset in [-64.0f32,40.0] {
+                    g.obstacles.push(Obstacle{x:x+offset,y:y-6.0,w:24.0,h:12.0,kind:JAMB})
+                }
+            }
+            break
+        }
+    }
 }
 
 priv fn add_cover(mut g: Game) {
@@ -50,22 +86,64 @@ priv fn reset_motion(mut g: Game) {
     g.land = 0.0
 }
 
-// One action either vaults a reachable lip or performs a free jump.
-pub fn Game.jump(mut g: Game, dx: f32, dy: f32) {
-    if !g.immersive || g.phase!=PHASE_PLAYING || g.stage==2u8 || g.lift!=0.0 || g.mantle>0.0 || g.dash_t>0.0 || g.land>0.09 { return }
-    if g.slide>0.0 || g.down || g.prone>0.0 {return}
-    g.crouched=false
+priv fn safe_exit(g:Game,x:f32,y:f32) -> bool {
+    let edge=PLAYER_RADIUS+20.0
+    if x<edge || x>WORLD_W-edge || y<edge || y>WORLD_H-edge {return false}
+    if g.cage_active {
+        let limit=g.cage_r-PLAYER_RADIUS-6.0
+        if limit<=0.0 || (x-g.cage_x)*(x-g.cage_x)+(y-g.cage_y)*(y-g.cage_y)>limit*limit {return false}
+    }
+    for o in g.obstacles {
+        if point_in_rect(x,y,PLAYER_RADIUS,o) {return false}
+    }
+    for b in g.barrels {
+        if b.hp>0.0 && (b.x-x)*(b.x-x)+(b.y-y)*(b.y-y)<(PLAYER_RADIUS+11.0)*(PLAYER_RADIUS+11.0) {return false}
+    }
+    for z in g.zombies {
+        let r=PLAYER_RADIUS+z.radius
+        if z.hp>0.0 && (z.x-x)*(z.x-x)+(z.y-y)*(z.y-y)<r*r {return false}
+    }
+    for zone in g.zones {
+        let r=PLAYER_RADIUS+zone.radius
+        if zone.kind==3u8 && zone.life>0.0 && (zone.x-x)*(zone.x-x)+(zone.y-y)*(zone.y-y)<r*r {return false}
+    }
+    true
+}
+
+// Shared by the HUD probe and the actual input: jump, climb, vault, blocked.
+priv fn traversal_target(g:Game,dx:f32,dy:f32) -> (u32,f32,f32,f32) {
     let length = std.f32.sqrt(dx*dx+dy*dy)
-    if length<0.01 { return }
+    let blocked=(3u32,0.0f32,0.0f32,0.0f32)
+    if !length.is_finite() || length<0.01 {return blocked}
     let fx=dx/length
     let fy=dy/length
     for step in 1u64..10u64 {
         let distance=step.to_f32()*5.0
         let x=g.px+fx*distance
         let y=g.py+fy*distance
-        for o in g.obstacles {
+        for i in 0u64..g.obstacles.len() {
+            let o=g.obstacles[i]
+            if !point_in_rect(x,y,0.0,o) {continue}
+            if o.kind==JAMB {return blocked}
+            if o.kind==FENCE || o.kind==SILL {
+                // Approach across the short axis. Carry the full player width
+                // through the opening and never snap sideways around a post.
+                let margin=PLAYER_RADIUS+2.0
+                if g.elevation>0.0 || std.f32.abs(fy)<0.8 || g.px<o.x+margin || g.px>o.x+o.w-margin {return blocked}
+                let ty=if fy>0.0 {o.y+o.h+margin} else {o.y-margin}
+                let tx=g.px+fx*(ty-g.py)/fy
+                if tx<o.x+margin || tx>o.x+o.w-margin || !safe_exit(g,tx,ty) {return blocked}
+                for j in 0u64..g.obstacles.len() {
+                    if j==i {continue}
+                    let other=g.obstacles[j]
+                    if other.x<std.f32.max(g.px,tx)+PLAYER_RADIUS && other.x+other.w>std.f32.min(g.px,tx)-PLAYER_RADIUS &&
+                        other.y<std.f32.max(g.py,ty)+PLAYER_RADIUS && other.y+other.h>std.f32.min(g.py,ty)-PLAYER_RADIUS {return blocked}
+                }
+                return (2u32,tx,ty,0.0)
+            }
             let top=roof(o.kind)
-            if top<=g.elevation+0.1 || top>g.elevation+54.0 || !point_in_rect(x,y,0.0,o) { continue }
+            if top<=g.elevation+0.1 {continue}
+            if top>g.elevation+54.0 {return (0u32,0.0,0.0,0.0)}
             let tx=clamp_f32(x,o.x+14.0,o.x+o.w-14.0)
             let ty=clamp_f32(y,o.y+14.0,o.y+o.h-14.0)
             let safe=true
@@ -74,23 +152,43 @@ pub fn Game.jump(mut g: Game, dx: f32, dy: f32) {
                 if roof(other.kind)>top && point_in_rect(tx,ty,PLAYER_RADIUS,other) { safe=false }
             }
             if !safe { continue }
-            g.mantle=0.62
-            g.from_x=g.px; g.from_y=g.py; g.from_z=g.elevation
-            g.to_x=tx; g.to_y=ty; g.to_z=top
-            g.p_aim=std.f32.atan2(ty-g.py,tx-g.px)
-            return
+            return (1u32,tx,ty,top)
         }
     }
-    g.lift=169.0
+    (0u32,0.0,0.0,0.0)
+}
+
+pub fn Game.jump(mut g: Game, dx: f32, dy: f32) {
+    if !g.immersive || g.phase!=PHASE_PLAYING || g.stage==2u8 || g.lift!=0.0 || g.mantle>0.0 || g.dash_t>0.0 || g.land>0.09 { return }
+    if g.slide>0.0 || g.down || g.prone>0.0 {return}
+    let target=traversal_target(g,dx,dy)
+    if target.0==3u32 {return}
+    g.crouched=false
+    if target.0==0u32 {g.lift=169.0;return}
+    g.mantle=0.62
+    g.from_x=g.px; g.from_y=g.py; g.from_z=g.elevation
+    g.to_x=target.1; g.to_y=target.2; g.to_z=target.3
+    g.p_aim=std.f32.atan2(g.to_y-g.py,g.to_x-g.px)
 }
 
 priv fn mantle_tick(mut g: Game,dt:f32) {
     g.mantle=std.f32.max(0.0,g.mantle-dt)
     let u=1.0-g.mantle/0.62
-    let t=clamp_f32((u-0.25)/0.7,0.0,1.0)
+    let vault=g.to_z==0.0
+    let t=clamp_f32((u-0.25)/(if vault {0.5} else {0.7}),0.0,1.0)
     let forward=t*t*(3.0-2.0*t)
     let v=clamp_f32(u/0.77,0.0,1.0)
     g.elevation=g.from_z+(g.to_z-g.from_z)*v*v*(3.0-2.0*v)+std.f32.sin(3.14159*u)*5.0
+    if vault {
+        // Lift before moving across, then drop beyond the far edge.
+        let rise=clamp_f32(std.f32.min(u,1.0-u)*4.0,0.0,1.0)
+        g.elevation+=25.0*rise*rise*(3.0-2.0*rise)
+        if !safe_exit(g,g.to_x,g.to_y) {
+            g.px=g.from_x;g.py=g.from_y;g.elevation=g.from_z
+            g.pvx=0.0;g.pvy=0.0;g.mantle=0.0;g.land=0.12
+            return
+        }
+    }
     g.px=g.from_x+(g.to_x-g.from_x)*forward
     g.py=g.from_y+(g.to_y-g.from_y)*forward
     g.pvx=0.0; g.pvy=0.0
@@ -108,7 +206,7 @@ priv fn terrain_tick(mut g: Game,dt:f32) {
     for o in g.obstacles {
         if !point_in_rect(g.px,g.py,radius+0.1,o) { continue }
         let level=roof(o.kind)
-        if g.immersive && std.f32.max(old,g.elevation)+0.01>=level {
+        if g.immersive && o.kind!=FENCE && o.kind!=SILL && std.f32.max(old,g.elevation)+0.01>=level {
             if point_in_rect(g.px,g.py,2.0,o) { floor=std.f32.max(floor,level) }
         } else {
             let res=push_circle_out_of_rect(g.px,g.py,radius,o)

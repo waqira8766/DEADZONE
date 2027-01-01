@@ -42,6 +42,12 @@ Partial work includes 031 (gyro controls need hardware checks), 060 (server [sim
 
 All 92 native tests passed. The signed development APK and web ZIP contain identical game files (108, including the service worker). Physical Android checks remain open.
 
+## Build 1.14 · 80 of 120 complete
+
+038 · First- and third-person players can vault the marked fence and window in each district. The HUD and jump action use the same landing check. A blocked exit cancels the crossing, including when a strike appears during the vault.
+
+All 97 native tests passed, covering both directions in nine districts, occupied landings, world and cage bounds, window edges and shots through the opening. Chromium checked touch and Space on Overpass, including a blocked window approach. The development APK and web ZIP match across 108 files.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -123,7 +129,7 @@ Build 1.7 added five settings tabs, three layout slots with separate orientation
 - [x] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
 - [x] 036 · Add prone movement and clearance checks before standing.
 - [x] 037 · Add tactical stamina and tune sprint lock, rolls and recovery together.
-- [ ] 038 · Extend mantling to fences and windows with safe landing checks.
+- [x] 038 · Extend mantling to fences and windows with safe landing checks.
 - [ ] 039 · Add left and right cover leaning with muzzle obstruction checks.
 - [x] 040 · Add controller support with remapping, dead zones and correct button prompts.
 

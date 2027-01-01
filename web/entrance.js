@@ -1,3 +1,4 @@
+import {coverHeights} from './scenery.js';
 // Film the live boss during the existing Blood warning. This lens replaces the
 // gameplay lens for one draw only. The simulation and player's aim never move.
 export function bossLens(T,titles,places){
@@ -33,7 +34,7 @@ export function bossLens(T,titles,places){
         ray.set(look,to.subVectors(eye,look).normalize());
         for(const o of st.obstacles){
           box.min.set(o.x*.05-.14,0,o.y*.05-.14);
-          box.max.set((o.x+o.w)*.05+.14,[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4][o.kind],(o.y+o.h)*.05+.14);
+          box.max.set((o.x+o.w)*.05+.14,coverHeights[o.kind],(o.y+o.h)*.05+.14);
           if(ray.intersectBox(box,hit)&&look.distanceToSquared(hit)<distance*distance)return true;
         }
         return false;

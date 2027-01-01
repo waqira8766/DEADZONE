@@ -744,6 +744,7 @@ pub fn Game.start_run(mut g: Game) {
     } else {
         add_cover(mut g)
         place_depot(mut g)
+        add_crossings(mut g)
         for _ in 0u64..14u64 { spawn_zombie(mut g,0u8) }
     }
     if g.contract!=0u32 {begin_contract(mut g)}
@@ -1679,7 +1680,12 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         }
         if !dead && b.kind != 3u8 && b.kind != 5u8 && b.kind != 7u8 {
             for oi in 0u64..g.obstacles.len() {
-                if g.obstacles[oi].kind != 2u8 && point_in_rect(b.x, b.y, b.radius, g.obstacles[oi]) && ((!b.flight && b.altitude<=0.0) || b.altitude+25.6<roof(g.obstacles[oi].kind)) {
+                let o=g.obstacles[oi]
+                if o.kind==2u8 || !point_in_rect(b.x,b.y,b.radius,o) {continue}
+                let height=b.altitude+25.6
+                // The opening ends at the underside of the 28 cm lintel.
+                let lintel=o.kind==SILL && height>=74.4 && height<=80.0
+                if (!b.flight && b.altitude<=0.0) || height<roof(o.kind) || lintel {
                     if b.through==oi+1u64 {continue}
                     if penetrate(mut b,g.obstacles[oi],oi,dt) {
                         cue(mut g,9u8,3u8,b.x,b.y,std.f32.atan2(b.vy,b.vx),b.energy)

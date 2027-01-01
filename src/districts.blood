@@ -154,6 +154,7 @@ priv fn enter_sector(mut g: Game, d: u8) {
         original_district(mut g,d)
     }
     place_depot(mut g)
+    add_crossings(mut g)
     set_target(mut g)
     let count = if d == 0u8 { 14u64 } else { 12u64 }
     for _ in 0u64..count { spawn_zombie(mut g, 0u8) }

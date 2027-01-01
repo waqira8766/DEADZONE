@@ -1,0 +1,124 @@
+namespace deadzone
+
+test "window passes aimed fire through the opening but stops shots at the sill and lintel" {
+    let g=Game.new(881u32)
+    g.start_run()
+    g.immersive=true
+    g.auto_attack=false
+    g.zombies.clear()
+    g.obstacles.clear()
+    g.spawn_t=5.0
+    for _ in 0u64..4u64 {g.step(0.1,0.0,0.0,0.0,false)}
+    g.step(0.02,0.0,0.0,0.0,true)
+    assert !g.bullets.is_empty()
+    let shot=g.bullets[0]
+    shot.x=1500.0;shot.y=1066.0
+    shot.vx=0.0;shot.vy=-100.0;shot.vz=0.0
+    g.obstacles.push(Obstacle{x:1460.0,y:1060.0,w:80.0,h:12.0,kind:11u8})
+    for height in [14.0f32,32.0,77.0,90.0] {
+        g.bullets.clear()
+        shot.altitude=height-25.6
+        g.bullets.push(shot.clone())
+        g.step(1.0/60.0,0.0,0.0,0.0,false)
+        assert g.bullets.is_empty()==(height==14.0 || height==77.0)
+    }
+}
+
+test "vault crosses fences and window sills both ways without perching" {
+    let g=Game.new(63u32)
+    g.start_run()
+    g.immersive=true
+    g.zombies.clear()
+    g.spawn_t=10.0
+    for kind in [10u8,11u8] {
+        g.obstacles.clear()
+        g.obstacles.push(Obstacle{x:1450.0,y:1094.0,w:100.0,h:12.0,kind})
+        for dir in [-1.0f32,1.0] {
+            g.py=1100.0-dir*32.0
+            g.jump(0.0,dir)
+            assert g.mantle>0.0 && g.lift==0.0
+            for _ in 0u64..19u64 {g.step(1.0/60.0,0.0,0.0,0.0,false)}
+            assert std.f32.abs(g.py-1100.0)<6.0 && g.elevation>roof(kind)
+            for _ in 0u64..28u64 {g.step(1.0/60.0,0.0,0.0,0.0,false)}
+            assert (g.py-1100.0)*dir>6.0+PLAYER_RADIUS
+            assert g.elevation==0.0 && g.mantle==0.0 && g.lift==0.0
+        }
+    }
+}
+
+test "vault blocks occupied exits, oblique jumps, window edges and world boundaries" {
+    let g=Game.new(64u32)
+    g.start_run()
+    g.immersive=true
+    g.obstacles.clear()
+    g.obstacles.push(Obstacle{x:1460.0,y:1060.0,w:80.0,h:12.0,kind:11u8})
+    g.zombies[0].x=1500.0
+    g.zombies[0].y=1040.0
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.zombies.clear()
+    g.cage_active=true
+    g.cage_x=g.px;g.cage_y=g.py;g.cage_r=65.0
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.cage_active=false
+    g.jump(1.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.px=1472.0
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.px=1500.0
+    g.barrels.push(Barrel{x:1500.0,y:1040.0,hp:28.0,respawn_t:0.0})
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.barrels.clear()
+    g.obstacles.push(Obstacle{x:1515.0,y:1030.0,w:40.0,h:20.0,kind:0u8})
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+    g.py=90.0
+    g.obstacles[0].y=48.0
+    g.jump(0.0,-1.0)
+    assert g.mantle==0.0 && g.lift==0.0
+}
+
+test "vault aborts if a strike targets the landing during the crossing" {
+    let g=Game.new(65u32)
+    g.start_run()
+    g.immersive=true
+    g.obstacles.clear()
+    g.zombies.clear()
+    g.obstacles.push(Obstacle{x:1440.0,y:1060.0,w:120.0,h:10.0,kind:10u8})
+    g.jump(0.0,-1.0)
+    assert g.mantle>0.0
+    mantle_tick(mut g,0.31)
+    g.zones.push(HazardZone{source:20u64,x:g.to_x,y:g.to_y,radius:20.0,dmg:12.0,life:1.0,max_life:1.0,tick_t:1.0,kind:3u8})
+    mantle_tick(mut g,0.32)
+    assert g.py==1100.0 && g.mantle==0.0 && g.elevation==0.0
+}
+
+test "vault routes in each district have clear approaches from both sides" {
+    let g=Game.new(66u32)
+    g.start_run()
+    g.immersive=true
+    for d in 0u8..9u8 {
+        enter_sector(mut g,d)
+        g.zombies.clear()
+        let routes=0u32
+        for i in 0u64..g.obstacles.len() {
+            let o=g.obstacles[i]
+            if o.kind!=10u8 && o.kind!=11u8 {continue}
+            assert i>=32u64
+            routes |= if o.kind==10u8 {1u32} else {2u32}
+            for dir in [-1.0f32,1.0] {
+                reset_motion(mut g)
+                g.px=o.x+o.w*0.5
+                g.py=o.y+o.h*0.5-dir*32.0
+                g.jump(0.0,dir)
+                assert g.mantle>0.0 && g.to_z==0.0
+                mantle_tick(mut g,0.63)
+                assert (g.py-o.y-o.h*0.5)*dir>PLAYER_RADIUS+o.h*0.5
+            }
+        }
+        assert routes==3u32
+    }
+}

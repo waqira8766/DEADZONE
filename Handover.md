@@ -1,6 +1,6 @@
 # DEADZONE Extraction handover
 
-Local build 1.13.0 · 1 January 2027 · Android version code 19
+Local build 1.14.0 · 1 January 2027 · Android version code 20
 
 [Play](https://waqira8766.github.io/DEADZONE/) · [Latest published release](https://github.com/waqira8766/DEADZONE/releases/latest) · [Build guide](README.md) · [Controls](docs/playing.md) · [Roadmap](List.md) · [Image jobs](prompt.md)
 
@@ -10,7 +10,7 @@ Check the latest instructions, Git status and current files first. Work directly
 
 The project is an existing single-player mobile and browser survival game. Preserve progression, saves, controls and working releases. The goal is responsive combat, readable enemy intent, convincing human movement, grounded environments and reliable extraction under swarm load. The owner wants visible results, brief updates about every five minutes during long jobs, actual model renders or gameplay captures, and a stable phone-shareable Pages URL. Temporary tunnels have had DNS failures. Check the Pages run and published build before calling a change live.
 
-**79 of 120 upgrades complete, 41 open (65.8%).** Build 1.13 covers 011, 013, 017 and 026. The browser checks exercise the hangar, touch settings, audio mixer and Armory. All 92 native tests passed using a temporary local `XDG_CACHE_HOME`. Package verification matched 108 files across the workspace, web archive and signed development APK. No physical device was attached.
+**80 of 120 upgrades complete, 40 open (66.7%).** Build 1.14 adds 038: fence and window vaults, shared HUD and simulation checks, and landing checks throughout the crossing. Build 1.13 covers 011, 013, 017 and 026. All 97 native tests passed using a temporary local `XDG_CACHE_HOME`. Chromium verified the Overpass vaults with touch and Space. Package verification matched 108 files across the workspace, web archive and signed development APK. No physical device was attached.
 
 ## Most recent character batch
 
@@ -50,7 +50,7 @@ The incoming wide sheets were 2720×1530. Bloodlathe requires a 2:1 eight-view c
 1. If asked to continue the four characters, review the lineup and actual idle, walk, sprint, turn, hit and weapon poses in the game loader. Check for foot sliding, reversed movement, shoulder distortion, hands through weapons, floating caps and texture seams. Keep independent exports unless the owner requests runtime integration.
 2. For integration, decide whether Breacher and Engineer are skins or distinct roles. Engineer has carry and interact clips but lacks sprint, pistol, hit, roll and death clips. Breacher lacks roll and death. Define fallbacks or add compatible moves before use. Preserve existing IDs and saves. Check hero limits and unlock gates in src/game.blood, WASM serialization, UI profiles, rig arrays, selection, previews, scaling and offline caching together. Test loading during combat and corpse continuity.
 3. Reconcile [production manifest](docs/assets/production-manifest.json) and index with verified files when updating the asset ledger. Record standalone and integrated status separately. Reserve jobs 0001–0036 for the six existing characters.
-4. For general development, work one [roadmap](List.md) ID at a time. Prioritize the reported Android crash and sustained device checks when hardware is available. Without hardware, the next movement task is 038, fence and window mantling.
+4. For general development, work one [roadmap](List.md) ID at a time. Prioritize the reported Android crash and sustained device checks when hardware is available. Without hardware, the next movement task is 039, cover leaning with muzzle obstruction checks.
 
 ## Image and GLB workflow
 
@@ -107,6 +107,7 @@ node tools/compare.cjs "$url"
 node tools/rig-continuity.cjs "$url"
 node tools/touch.cjs "$url"
 node tools/movement.cjs "$url"
+node tools/vault.cjs "$url" dist/previews
 node tools/offline.cjs "$url"
 node tools/swarm.mjs
 bash tools/package-android.sh
@@ -129,7 +130,6 @@ The following entries are copied from [List.md](List.md) for continuity. Update 
 ### 4. 3D movement and aiming
 
 - 031 · Add optional gyroscope aiming with permission handling, calibration and a touch fallback.
-- 038 · Extend mantling to fences and windows with safe landing checks.
 - 039 · Add left and right cover leaning with muzzle obstruction checks.
 
 ### 5. Combat and weapon handling

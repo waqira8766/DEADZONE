@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import {swordPose,wrap} from './motion.js';
+import {coverHeights as heights} from './scenery.js';
 
 const V=T.Vector3,pi=Math.PI,{cos,sin,min,max,abs}=Math;
-const heights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4];
 const cap=(x,a,b)=>max(a,min(b,x));
 const sunlight=[0xff964e,0xffc68a,0xa6d5e6,0xff6b2c,0x91b3da,0xccbbf2,0xffb866,0xfe8395,0x85e4c5];
 const heavyGuns=new Set([4,7,8,9,13,15,18,19]);
@@ -202,6 +202,10 @@ export function perspective(scene,camera){
       if(o.kind===2||o.x>x1||o.y>z1||o.x+o.w<x0||o.y+o.h<z0)continue;
       bounds.min.set(o.x,0,o.y);bounds.max.set(o.x+o.w,heights[o.kind]*20,o.y+o.h);
       if(ray.intersectBox(bounds,point)&&muzzle.distanceToSquared(point)<limit)return true;
+      if(o.kind===11){
+        bounds.min.y=74.4;bounds.max.y=80;
+        if(ray.intersectBox(bounds,point)&&muzzle.distanceToSquared(point)<limit)return true;
+      }
     }
     return false;
   }
@@ -286,6 +290,10 @@ export function perspective(scene,camera){
         bounds.min.set(x-.22,-.3,z-.22);
         bounds.max.set(x+w+.22,heights[o.kind]+.18,z+l+.22);
         if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        if(o.kind===11){
+          bounds.min.y=3.72-.18;bounds.max.y=4.18;
+          if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        }
       }
       clear=max(.25,clear);
       distance=prev!==mode?clear:min(clear,distance+(clear-distance)*(1-Math.exp(-9*dt)));

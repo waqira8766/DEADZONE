@@ -1,3 +1,6 @@
+// Metres, in simulation obstacle order. The window opening uses the sill height.
+export const coverHeights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4,1.2,1,4];
+
 // One baked field for contact shade, storm water and feathered tire wear.
 // R = incident light, G = water height. Reuses the asphalt normal map for
 // breakup and the view vector for reflections, with no extra scene pass.
@@ -15,7 +18,7 @@ export function stormRoad(T,mat,obstacles,d){
   }
   // Wrap ambient occlusion around the entire footprint including corners.
   for(const [i,o] of obstacles.entries()){
-    const h=[1.5,4.2,5.8,1.7,1.7,2.7,1.5,.9,2.3,1.4][o.kind]||1.5;
+    const h=coverHeights[o.kind]||1.5;
     const w=o.w*.05,l=o.h*.05;
     c.save();c.translate(o.x*.05+w*.5,o.y*.05+l*.5);
     const vehicle=o.kind>=3&&o.kind<=5;

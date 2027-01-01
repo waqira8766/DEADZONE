@@ -33,5 +33,5 @@ function bind(id,label,resolve){
 }
 bind('shoot',null,()=> 'fire');
 bind('btn-dash',null,()=> 'roll');
-bind('jump',document.getElementById('jump'),text=>text?.startsWith('climb')?'climb':'jump');
+bind('jump',document.getElementById('jump'),text=>['climb','vault','crossing'].includes(text)?'climb':'jump');
 bind('power',document.getElementById('power-name'),text=>masks[text]?text:'overdrive');

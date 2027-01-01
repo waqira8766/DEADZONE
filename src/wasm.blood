@@ -22,6 +22,14 @@ pub fn dz_new(seed: u32) -> u64 {
     })
 }
 
+@export("dz_traversal")
+pub fn dz_traversal(h:u64,dx:i32,dy:i32) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 3u32 }
+    let action=traversal_target(s.game,dx.to_f32()/1000.0,dy.to_f32()/1000.0).0
+    std.hot.box_put(h, move s)
+    action
+}
+
 @export("dz_step")
 pub fn dz_step(h: u64, dt: f32, move_x: f32, move_y: f32, aim: f32, fire: u32, slope: f32) -> u64 needs { FrameView } {
     let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 0 }
