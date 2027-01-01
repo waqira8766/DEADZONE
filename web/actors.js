@@ -1,3 +1,4 @@
+import {kits} from './bench.js';
 import {budget} from './budget.js';
 import {fittings,autonomous,specialist} from './arsenal.js';
 import {swordPose,turn} from './motion.js';
@@ -308,7 +309,7 @@ export function createActors(T, scene) {
     }
     return p;
   }
-  function weapon(id,evo){
+  function weapon(id,evo,kit=kits[id]||0){
     const g=new T.Group(),p=new Parts(),l=new Parts(),m=new Parts();
     if(id===5||id===6)return autonomous(T,Parts,firearm,signal,id,evo);
     const paint=evo?0xcc8e3a:[0x74805e,0x944432,0x932331,0x347098,0xaf431d,0x728da0,0x738271,0x683998,0x176a6d,0x406899,0x756958,0x798064,0x65807c,0xbc6c28,0x9e4230,0xb03921,0xdf6b29,0x225494,0x66764a,0x2680a7][id];
@@ -385,6 +386,17 @@ export function createActors(T, scene) {
       if(evo)for(const s of [-1,1])l.box(light,s*.06,.049,.105,.011,.015,.096);
     }
     if(id<16)fittings(id,evo,p,l,m,len,paint,light);
+    if(kit&1){
+      p.box(black,0,.193,.174,.077,.07,.225);
+      p.pipe(gunmetal,0,.23,.068,0,.23,.291,.049,.052,16);
+      l.pipe(0x58dcd8,0,.23,.062,0,.23,.067,.035,.035,14);
+      for(let j=0;j<4;j++)p.pipe(edge,0,.23,.095+.014*j,0,.23,.1+.014*j,.052);
+    }
+    if(kit&2){
+      p.box(gunmetal,0,-.018,.355,.063,.045,.131);
+      p.box(black,0,-.08,.355,.062,.15,.063,-.14);
+      for(let j=0;j<5;j++)p.box(edge,0,-.053-j*.019,.35+j*.003,.066,.006,.069);
+    }
     p.mount(g,firearm);l.mount(g,signal);
     const moving=m.pos.length?m.mount(g,firearm):null;
     if(barrel||id===17)moving.position.y=.071;
@@ -443,7 +455,7 @@ export function createActors(T, scene) {
       if(current)current.pieces.forEach(o=>o.visible=false);
       current=profiles.get(id);current.pieces.forEach(o=>o.visible=true);
     }
-    const key=gun+(evo?100:0);
+    const key=gun+(evo?100:0)+kits[gun]*1000;
     if(!guns.has(key)){
       guns.set(key,weapon(gun,evo));
       // A run can hold six weapons. Retire older previews and superseded
@@ -589,6 +601,7 @@ export function createActors(T, scene) {
     shadow.count=0;
     const menu=st.phase===0,id=clamp(st.heroId|0,0,5),levels=st.wepLv;
     const gun=menu?(st.starter>=254?[0,2,3,1,10,12][id]:st.starter):id===2&&st.activeGun===0&&!levels[0]?3:st.activeGun;
+    st.kitMask=kits[gun]||0;
     gear(id,gun,!menu&&levels[gun]>=6);
     if(menu)time+=dt;
     const t=menu?time:st.timeS;

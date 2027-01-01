@@ -90,3 +90,8 @@
 #file .checkpoint{margin:10px 0 4px;text-align:left;width:100%}
 #file [role=status]{color:#ffce89;margin:8px 0}
 #file [role=status]+button{color:#f4b076}
+#bench{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;z-index:1}
+#bench button{color:#ade5db;background:#0c1a20ef;border:1px solid #94c6c779;font:14px Barlow;padding:7px 10px;min-height:36px}
+#bench [aria-pressed=true]{color:#092422;background:var(--mint)}
+#pathway{position:absolute;bottom:12px;left:4%;width:82%;text-align:center;font:14px Barlow;color:#9ee5cf;pointer-events:none;background:#07181ea6;padding:5px}
+@media(max-width:380px){#bench button{padding:5px;font-size:13px}}

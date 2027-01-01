@@ -14,6 +14,8 @@ Arena reset, four camera replays and synthetic frame scheduling were exercised i
 
 **Build 1.10** · The renderer memory check passed across five loops of all nine districts. See [device budgets](docs/performance.md). Chromium accepted a versioned profile, rejected unknown keys and restored the previous balance after undo. The checkpoint covers persistent progress before deployment. It cannot resume a fight in progress.
 
+**Build 1.11** · Chromium tested the carbine workbench, exploded assembly, optic and grip toggles, local persistence and evolution path. Ammunition, suppressors and extended magazines remain open.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -77,9 +79,9 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [x] 022 · Add an animated background with a low-power static fallback.
 - [x] 023 · Add profile, rank, experience, mission alerts and quick deployment.
 - [x] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
-- [ ] 025 · Add a workbench with exploded weapon views and attachment previews.
+- [x] 025 · Add a workbench with exploded weapon views and attachment previews.
 - [ ] 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
-- [ ] 027 · Show evolution paths, passive requirements and animated upgrade previews.
+- [x] 027 · Show evolution paths, passive requirements and animated upgrade previews.
 - [x] 028 · Add a skippable deployment transition and final-moment replay.
 - [x] 029 · Show a post-match timeline, damage by weapon, boss contribution, loot and grade.
 - [x] 030 · Save match history, achievements, personal records and mastery progress.

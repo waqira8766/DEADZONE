@@ -160,7 +160,7 @@ export function driveArms(unit,st,held,dt,moving,menu){
     unit.recoil=Math.min(1.5,(unit.recoil||0)+shot.size*impulse);
     unit.lastShot=shot;
   }else unit.recoil=(unit.recoil||0)*Math.exp(-18*dt);
-  const recoil=unit.recoil;
+  const recoil=unit.recoil*(st.kitMask&2?.72:1);
   const goal=menu?unit.heading:cutting?pi/2-st.bladeAngle:pi/2-st.aim;
   unit.aimYaw=turn(unit.aimYaw,goal,cutting?34:23,dt);
   let offset=wrap(unit.aimYaw-unit.heading);

@@ -84,7 +84,7 @@ export function arena({weapons,sectors,spawn,reset,step,pov,renderer,state}){
     if(ticks<3600)return;
     const ms=frames.map(f=>f[0]).sort((a,b)=>a-b);
     const peak=i=>Math.max(...frames.map(f=>f[i]));
-    const entry={build:'1.10.0',camera:views[config.view],config,width:innerWidth,height:innerHeight,ratio:renderer.getPixelRatio(),agent:navigator.userAgent,
+    const entry={build:'1.11.0',camera:views[config.view],config,width:innerWidth,height:innerHeight,ratio:renderer.getPixelRatio(),agent:navigator.userAgent,
       seconds:round((now-started)/1000),ticks,frames:frames.length,fps:round(1000*frames.length/(now-started)),
       medianMs:round(ms[Math.floor(ms.length/2)]),p95Ms:round(ms[Math.floor(ms.length*.95)]),
       slowestMs:ms.slice(-5).reverse().map(round),peakCalls:peak(1),peakEnemies:peak(2),peakGeometry:peak(3),peakTextures:peak(4),kills:st.kills};

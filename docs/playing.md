@@ -78,3 +78,9 @@ Open Pause → Photo Mode. Drag to look, use the stick or WASD to move and the a
 ## Move progress to another link
 
 Open Rank → Saves on the original link. Choose Export to download a JSON file, or Copy to use text. On the destination, open the same panel and open the file or paste the text and choose Check save. Check the date, salvage and run totals before replacing local progress. Undo last restore brings back the previous profile. The pre-deployment checkpoint captures progress before the last run. Transfers include the workshop, campaign unlocks, selected hero and starter, records and mastery. Active fights, replay frames and device controls stay out of the transfer.
+
+## Armory workbench
+
+Open Armory and tap Explode to separate the weapon components. Drag to rotate and pinch to inspect them. Tap Assemble to return the pieces. The path below the preview shows the level-five weapon, required passive and resulting evolution. Tap Standard to preview the evolved form.
+
+The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. Tap either option to equip it or remove it. Choices are stored locally per weapon. Arcade ammunition remains unlimited.

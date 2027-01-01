@@ -87,7 +87,7 @@ export function perspective(scene,camera){
     const narrow=cap(camera.aspect/.86,.54,1);
     const stride=min(1,Math.hypot(st.pvx,st.pvy)/245);
     const bob=sin(st.walkT)*stride*.014;
-    const kick=cap(st.muzzleT/.072,0,1);
+    const kick=cap(st.muzzleT/.072,0,1)*(st.kitMask&2?.72:1);
     const tuck=sin(pi*st.roll/.48);
     const climb=sin(pi*st.mantle/.62);
     const cut=st.bladeTime>0?swordPose(1-st.bladeTime/st.bladePeriod,st.cut):null;
@@ -98,6 +98,7 @@ export function perspective(scene,camera){
     weapon.rotation.set(-.098-.12*kick+.48*tuck,pi+.142,-.041-.46*tuck,'YXZ');
     if(!blade){
       weapon.position.x*=1-.85*zoom;
+      weapon.position.x+=sin(st.timeS*1.9)*.005*(1-.8*zoom)*(st.kitMask&2?.65:1);
       const heavy=heavyGuns.has(held.id);
       weapon.position.z-=(heavy?.15:.03)+zoom*.104;
       weapon.position.y-=(heavy?.087:.032)+zoom*.032;
@@ -235,7 +236,7 @@ export function perspective(scene,camera){
     }
     zoom+=(Number(active&&focus&&!st.roll&&!st.mantle)-zoom)*(1-Math.exp(-14*dt));
     if(Math.abs(zoom-Math.round(zoom))<.001)zoom=Math.round(zoom);
-    const fov=active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*.31):33;
+    const fov=active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*(st.kitMask&1?.43:.31)):33;
     if(camera.fov!==fov||camera.near!==(active?.064:1)){camera.fov=fov;camera.near=active?.064:1;camera.updateProjectionMatrix()}
     if(!active){prev=0;finish();sky.position.copy(camera.position);return st.first?firstPerson(st,held):held}
     const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;

@@ -1,3 +1,4 @@
+import {diagram,kits} from './bench.js';
 export function armory(T,renderer,actors,guns,passives,icons,card){
  const $=id=>document.getElementById(id);
  const wrap=$('armory'),stage=$('turntable');
@@ -26,14 +27,22 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
    $('weapon-strip').appendChild(b);
    return b;
  });
+ let split=null,exploded=false,expansion=0,formT=0;
  function select(i){
+   split?.(0);expansion=0;
    index=(i+guns.length)%guns.length;
-   const w=guns[index],key=index+guns.length*Number(evo);
+   const w=guns[index],key=index+guns.length*Number(evo)+100*kits[index];
    // The inspection models own their geometry. Retain nearby selections only
    // and leave the shared materials and cloth texture in the renderer cache.
    model=cache.get(key)||actors.weapon(index,evo);
    cache.delete(key);cache.set(key,model);
-   pivot.clear();pivot.add(model.g);
+   pivot.clear();pivot.add(model.g);split=diagram(model.g);
+   for(const btn of stage.querySelectorAll('[data-bit]')){
+     btn.hidden=[2,4,5,6].includes(index);
+     btn.setAttribute('aria-pressed',String(!!(kits[index]&Number(btn.dataset.bit))));
+   }
+   $('pathway').textContent=w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
+
    if(cache.size>5){
      const first=cache.keys().next().value;
      cache.get(first).g.traverse(o=>o.geometry?.dispose());
@@ -57,11 +66,21 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
    $('form').setAttribute('aria-pressed',String(evo));
    $('armory').classList.toggle('evolved',evo);
  }
+ $('explode').onclick=()=>{
+   exploded=!exploded;
+   $('explode').textContent=exploded?'ASSEMBLE':'EXPLODE';
+   $('explode').setAttribute('aria-pressed',String(exploded));
+ };
+ for(const btn of stage.querySelectorAll('[data-bit]'))btn.onclick=()=>{
+   kits[index]^=Number(btn.dataset.bit);
+   try{localStorage.dzOptics=JSON.stringify(kits)}catch{}
+   select(index);
+ };
  $('inspect').onclick=()=>{wrap.classList.add('show');select(index)};
  $('close-armory').onclick=()=>{wrap.classList.remove('show');touches.clear()};
  $('prev-arm').onclick=()=>select(index-1);
  $('next-arm').onclick=()=>select(index+1);
- $('form').onclick=()=>{evo=!evo;select(index)};
+ $('form').onclick=()=>{evo=!evo;formT=1;select(index)};
  zoomButton.onclick=()=>zoomTo(targetZoom>1.02?1:1.58);
  stage.onpointerdown=e=>{
    if(e.target!==stage||touches.size>=2)return;
@@ -96,6 +115,11 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
  });
  return {get open(){return wrap.classList.contains('show')},draw(dt){
     const prev=clock;clock+=dt;
+    const target=Number(exploded);
+    expansion+=(target-expansion)*(1-Math.exp(-13*dt));
+    if(Math.abs(target-expansion)<.002)expansion=target;
+    split(expansion);
+    formT=Math.max(0,formT-dt*2.3);
     zoom+=(targetZoom-zoom)*(1-Math.exp(-18*dt));
     const b=stage.getBoundingClientRect();
     const height=Math.max(1,b.height),width=Math.max(1,b.width);
@@ -109,8 +133,9 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
       const heightFit=(size.y+upright*size.z)*.58/Math.tan(Math.PI/12)/zoom;
       cam.position.z=Math.max(cam.position.z,size.z*.76,heightFit);
     }
+    cam.position.z*=1+expansion*.55;
     cam.updateProjectionMatrix();
-    base.rotation.set(tilt,yaw+(spin?.19*Math.sin(clock*.74):0),-.075,'XYZ');
+    base.rotation.set(tilt,yaw+Math.sin(formT*Math.PI)*.45+(spin?.19*Math.sin(clock*.74):0),-.075,'XYZ');
     if(model.rotors)model.rotors.forEach((r,i)=>r.rotation.y=clock*15*(i%2?1:-1));
     model.cycle?.(dt,Math.floor(prev/.94)!==Math.floor(clock/.94),true);
     renderer.setViewport(0,0,innerWidth,innerHeight);

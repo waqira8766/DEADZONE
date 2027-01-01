@@ -1,6 +1,6 @@
 # DEADZONE • Extraction
 
-**1.10** · Browser and Android · Single player
+**1.11** · Browser and Android · Single player
 
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 
