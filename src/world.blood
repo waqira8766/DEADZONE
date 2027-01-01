@@ -8,6 +8,110 @@ priv const WEST_Y:f32=890.0
 priv const EAST_X:f32=2220.0
 priv const EAST_Y:f32=1470.0
 priv const EXIT_RADIUS:f32=78.0
+priv const CITY_EDGE:f32=6000.0
+priv const LOT_SIZE:f32=1000.0
+priv const LAYOUT_SEED:u32=1729u32
+priv const LAYOUT_VERSION:u32=1u32
+
+// The small prototype keeps the static footprint table resident for long
+// shots, distant actors and the pause map. Local collision gets a 3x3 window.
+pub struct Blocks {
+    pub focus:u8
+    pub starts:Vec<u64>
+    pub nearby:Vec<Obstacle>
+    pub searched:u32
+}
+
+priv fn world_w(g:Game) -> f32 {if g.city {CITY_EDGE} else {WORLD_W}}
+priv fn world_h(g:Game) -> f32 {if g.city {CITY_EDGE} else {WORLD_H}}
+
+priv fn city_chunk(x:f32,y:f32) -> u8 {
+    if !x.is_finite() || !y.is_finite() || x<0.0 || y<0.0 || x>=CITY_EDGE || y>=CITY_EDGE {return 255u8}
+    (y/LOT_SIZE).to_u8()*6u8+(x/LOT_SIZE).to_u8()
+}
+
+// The six original north-west blocks retain all 32 legacy interaction IDs.
+// Each of the other 30 blocks owns one bit, independent of streaming order.
+priv fn city_slot(key:u64) -> u64 {
+    if key>=36u64 || (key<9u64 && key%6u64<3u64) {return 255u64}
+    if key<9u64 {key-3u64} else {key-6u64}
+}
+
+// Service courts: two open approaches to each locker. Leave the block edges
+// clear as footpaths and keep the south edge of the original streets intact.
+priv fn city_lot(key:u64) -> Vec<Obstacle> {
+    let lot:Vec<Obstacle>=[]
+    if city_slot(key)==255u64 {return lot}
+    let left=(key%6u64).to_f32()*LOT_SIZE
+    let top=(key/6u64).to_f32()*LOT_SIZE
+    let variant=(LAYOUT_SEED.to_u64()+key*17u64+key/6u64)%5u64
+    let flip=(key+key/6u64)%2u64==0u64
+    let back=if flip {left+165.0} else {left+805.0}
+    let bay=if flip {left+100.0} else {left+610.0}
+    let opposite=if flip {left+610.0} else {left+100.0}
+    lot.push(Obstacle{x:back,y:top+746.0,w:30.0,h:34.0,kind:9u8})
+    lot.push(Obstacle{x:bay,y:top+843.0,w:290.0,h:22.0,kind:15u8})
+    if variant==0u64 || variant==2u64 {
+        lot.push(Obstacle{x:bay+75.0,y:top+606.0,w:147.0,h:48.0,kind:8u8})
+        lot.push(Obstacle{x:opposite+90.0,y:top+684.0,w:52.0,h:190.0,kind:8u8})
+    } else {
+        lot.push(Obstacle{x:bay+40.0,y:top+623.0,w:160.0,h:34.0,kind:7u8})
+        lot.push(Obstacle{x:opposite,y:top+738.0,w:214.0,h:30.0,kind:7u8})
+    }
+    // The first 10 m of row C overlap the authored 150 x 110 m core.
+    let front=top+(if key>=12u64 && key<=14u64 {299.0} else {110.0})
+    if variant==1u64 || variant==4u64 {
+        lot.push(Obstacle{x:opposite,y:front,w:267.0,h:25.0,kind:15u8})
+        lot.push(Obstacle{x:opposite+133.0,y:top+392.0,w:123.0,h:48.0,kind:8u8})
+        lot.push(Obstacle{x:bay+110.0,y:top+325.0,w:39.0,h:119.0,kind:7u8})
+    } else {
+        lot.push(Obstacle{x:bay,y:front,w:225.0,h:52.0,kind:8u8})
+        lot.push(Obstacle{x:opposite+40.0,y:front,w:51.0,h:143.0,kind:8u8})
+        lot.push(Obstacle{x:bay+50.0,y:top+417.0,w:187.0,h:28.0,kind:7u8})
+    }
+    // One barrier straddles the two eastern service lanes. Its owner is B4.
+    if key==9u64 {lot.push(Obstacle{x:3930.0,y:1500.0,w:140.0,h:35.0,kind:7u8})}
+    lot
+}
+
+priv fn stream_city(mut g:Game) {
+    let focus=city_chunk(g.px,g.py)
+    if focus==g.blocks.focus || focus==255u8 {return}
+    let x=(focus%6u8).to_f32()*LOT_SIZE
+    let y=(focus/6u8).to_f32()*LOT_SIZE
+    g.blocks.nearby.clear()
+    for o in g.obstacles {
+        // Intersect the whole rectangle, including a gate crossing a seam.
+        if o.x+o.w>=x-LOT_SIZE && o.y+o.h>=y-LOT_SIZE && o.x<x+2.0*LOT_SIZE && o.y<y+2.0*LOT_SIZE {
+            g.blocks.nearby.push(o)
+        }
+    }
+    g.blocks.focus=focus
+}
+
+priv fn cover_at(g:Game,x:f32,y:f32) -> [Obstacle] {
+    if g.city && g.blocks.focus!=255u8 && std.f32.abs(x-g.px)<830.0 && std.f32.abs(y-g.py)<830.0 {
+        return g.blocks.nearby.view_of()
+    }
+    g.obstacles.view_of()
+}
+
+priv fn lot_supply(key:u64) -> u64 {
+    if key%5u64==0u64 {1u64} else if key%3u64==0u64 {0u64} else {2u64}
+}
+
+priv fn search_lot(mut g:Game,slot:u64) {
+    if !g.city || slot>=30u64 {return}
+    let key=slot+(if slot<3u64 {3u64} else {6u64})
+    let mask=1u32 << slot.to_u32()
+    if (g.blocks.searched & mask)!=0u32 {return}
+    let locker=g.obstacles[g.blocks.starts[key]]
+    if !point_in_rect(g.px,g.py,68.0,locker) {return}
+    // Amber ammunition, red dressings, blue ballistic plates.
+    if !stow(mut g,lot_supply(key)) {return}
+    g.blocks.searched=g.blocks.searched | mask
+    g.sfx1=g.sfx1 | 128u8
+}
 
 priv fn select_route(mut g:Game,route:u8) {
     if g.phase!=PHASE_MENU || (route>=9u8 && route<CITY_ROUTE) {return}
@@ -30,6 +134,13 @@ priv fn begin_city(mut g:Game) {
     g.target_y=1278.0
     g.target_r=48.0
     g.objective_goal=2u8
+    g.director.cells=Vec.filled(65u64*65u64,0u64)
+    for key in 0u64..36u64 {
+        g.blocks.starts.push(g.obstacles.len())
+        for o in city_lot(key) {g.obstacles.push(o)}
+    }
+    g.blocks.starts.push(g.obstacles.len())
+    stream_city(mut g)
 }
 
 // Only the first successful shelf interaction secures the mission parcel.

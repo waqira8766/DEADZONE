@@ -307,8 +307,8 @@ export function perspective(scene,camera){
       clear=max(.25,clear);
       distance=prev!==mode?clear:min(clear,distance+(clear-distance)*(1-Math.exp(-9*dt)));
       camera.position.copy(head).addScaledVector(ray.direction,distance);
-      camera.position.x=cap(camera.position.x,.6,149.4);
-      camera.position.z=cap(camera.position.z,.6,109.4);
+      camera.position.x=cap(camera.position.x,.6,st.worldW*.05-.6);
+      camera.position.z=cap(camera.position.z,.6,st.worldH*.05-.6);
       camera.position.y=max(h+.39,camera.position.y);
       camera.lookAt(destination);
     }

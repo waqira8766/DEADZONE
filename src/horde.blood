@@ -15,8 +15,8 @@ priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
     let sx=vx
     let sy=vy
     let bias: f32=if z.id%2u32==0u32 { 15.0 } else { -15.0 }
-    for i in 0u64..g.obstacles.len() {
-        let o=g.obstacles[i]
+    for rect in cover_at(g,z.x,z.y) {
+        let o=rect
         // A rail, shutter or window isn't a separate route for infected.
         // Steer around the joined frontage, including both corner returns.
         if o.kind==GATEHOUSE || o.kind==JAMB {continue}
@@ -175,13 +175,13 @@ priv fn investigate(g:Game,mut z:Zombie,dist:f32,dt:f32) {
 // adjacent headings or a turn back towards the centre when near an edge.
 priv fn escape_lane(mut g:Game) {
     let moving=g.pvx*g.pvx+g.pvy*g.pvy>36.0
-    let a=if moving {std.f32.atan2(g.pvy,g.pvx)} else {std.f32.atan2(1100.0-g.py,1500.0-g.px)}
+    let a=if moving {std.f32.atan2(g.pvy,g.pvx)} else {std.f32.atan2(world_h(g)*0.5-g.py,world_w(g)*0.5-g.px)}
     for offset in [0.0f32,0.7854,-0.7854,1.5708,-1.5708,2.3562,-2.3562,3.1416] {
         let x=std.f32.cos(a+offset)
         let y=std.f32.sin(a+offset)
         let tx=g.px+x*186.0
         let ty=g.py+y*186.0
-        if tx<45.0 || ty<45.0 || tx>WORLD_W-45.0 || ty>WORLD_H-45.0 {continue}
+        if tx<45.0 || ty<45.0 || tx>world_w(g)-45.0 || ty>world_h(g)-45.0 {continue}
         if !clear_sight(g,g.px,g.py,tx,ty,0.0) {continue}
         g.director.exit_x=x
         g.director.exit_y=y
@@ -273,7 +273,7 @@ priv fn pack_motion(g:Game,mut z:Zombie,dt:f32,dist:f32) -> (f32,f32) {
     (fx*speed,fy*speed)
 }
 
-// 32 x 24 cells with a one-cell sentinel border. A 96-unit cell is
+// 32 x 24 (City 63 x 63) with a one-cell sentinel border. A 96-unit cell is
 // wider than the largest pair of radii. Build the lists in index order,
 // then examine each neighboring pair once against the same snapshot.
 @derive(Copy)
@@ -287,21 +287,24 @@ pub struct PackEntry {
 priv fn separate_pack(mut g:Game) {
     let n=g.zombies.len()
     if n<2u64 {return}
+    let stride=if g.city {65u64} else {34u64}
+    let max_x:f32=if g.city {62.0} else {31.0}
+    let max_y:f32=if g.city {62.0} else {23.0}
     g.director.neighbors.clear()
     for a in 0u64..n {
-        let x=clamp_f32(g.zombies[a].x/96.0,0.0,31.0).to_u64()
-        let y=clamp_f32(g.zombies[a].y/96.0,0.0,23.0).to_u64()
-        let cell=35u64+y*34u64+x
+        let x=clamp_f32(g.zombies[a].x/96.0,0.0,max_x).to_u64()
+        let y=clamp_f32(g.zombies[a].y/96.0,0.0,max_y).to_u64()
+        let cell=stride+1u64+y*stride+x
         let next=g.director.cells[cell]
         g.director.neighbors.push(PackEntry{cell,next,dx:0.0,dy:0.0})
         g.director.cells[cell]=a+1u64
     }
     for a in 0u64..n {
-        let base=g.director.neighbors[a].cell-35u64
+        let base=g.director.neighbors[a].cell-stride-1u64
         let x=g.zombies[a].x
         let y=g.zombies[a].y
         let radius=g.zombies[a].radius
-        for offset in [0u64,1u64,2u64,34u64,35u64,36u64,68u64,69u64,70u64] {
+        for offset in [0u64,1u64,2u64,stride,stride+1u64,stride+2u64,2u64*stride,2u64*stride+1u64,2u64*stride+2u64] {
             let link=g.director.cells[base+offset]
             while link>a+1u64 {
                 let b=link-1u64
@@ -331,7 +334,7 @@ priv fn separate_pack(mut g:Game) {
         if z.mind.rush>0.0 || z.mind.mutation.windup>0.0 || (z.kind==Z_BOSS && z.phase_t<=1.52) {continue}
         z.x+=clamp_f32(p.dx,-9.0,9.0)
         z.y+=clamp_f32(p.dy,-9.0,9.0)
-        for o in g.obstacles {
+        for o in cover_at(g,z.x,z.y) {
             if !point_in_rect(z.x,z.y,z.radius,o) {continue}
             let resolved=push_circle_out_of_rect(z.x,z.y,z.radius,o)
             z.x=resolved.0

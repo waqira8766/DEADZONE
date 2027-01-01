@@ -84,11 +84,13 @@ Har checkbox ek independently reviewable deliverable hai. Pehle failing test ya 
 ### Phase B — Connected city aur accessible interiors
 
 - [x] **B1. Separate City entry:** `src/game.blood`, `src/wasm.blood`, `web/atlas.js`. New mode ko opt-in rakho. Existing district reset ko chunk transition se alag karo. Street cross karte waqt health, ammo, chase aur mission unchanged rahen.
-- [ ] **B2. Streaming:** `src/world.blood`, `web/stream.js`, `web/district.js`. Pehle do adjacent chunks, phir 36. Proposed `src/world_tests.blood` mein shuffled load order par same IDs, negative coordinates aur seam collision test karo. `tools/memory.cjs` mein 20 round trips ke baad duplicate meshes aur growing resource counts check karo.
+- [x] **B2. Streaming:** `src/world.blood`, `web/stream.js`, `web/district.js`. 36 chunks, stable IDs, negative coordinates, seam collision aur repeated visits verify karo.
 - [ ] **B3. Interior kit:** `src/traversal.blood`, `web/scenery.js`, `web/perspective.js`, `web/tactical.js`. Shop, apartment, clinic aur safehouse banao. Doors, windows, stairs, roof aur basement connect karo. Overhead mein current floor ke upar ka roof fade karo. Every accessible room se return path aur camera clearance verify karo.
 - [ ] **B4. Exploration audit:** Har structure ko map manifest mein enterable, unlockable ya explicitly sealed mark karo. Goal: playable boundary mein har intact building ka accessible interior. Locked building ka unlock route ho. Scenic boundary aur inaccessible rubble visually obvious hon. Har major objective tak do routes aur ek non-vault route verify karo.
 
 **B1 evidence:** Build `48794ef79e255c598727` par 105/105 native tests. Chromium City trial mein limited ammo, Night Mart shelf search, map, East exit ka 12-second hold, success, retry, death aur campaign profile isolation pass hue (`dist/phase-b/city.jpg`). Atlas, contracts, records, fieldkit, smoke, movement, vault, touch aur offline regressions bhi pass hue. Is trial mein stash aur permanent rewards disabled hain.
+
+**B2 evidence:** Offline build `9d62be9dea9ae75e55d3` par 110/110 Blood tests aur 12 Chromium suites pass hue (`dist/phase-b/b2/`). 300 × 300 m City mein 36 chunks aur 30 lockers hain. Full footprint table resident hai; 3 × 3 window local collision aur detailed geometry update karti hai. B3/B4 block boundary par 20 live trips mein 142 meshes reuse hue. Same population ke saath 20 repeat trips par 115 geometries, 85 textures aur 1,245,184 WASM bytes stable rahe. Ek actor ki common skin ab sirf ek bone texture use karti hai. `approach.jpg`, `return-first.jpg` aur `exit.jpg` gameplay frames hain.
 
 ### Phase C — Survival aur persistence
 

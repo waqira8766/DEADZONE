@@ -1,5 +1,129 @@
 namespace deadzone
 
+test "Overpass 50 m chunk keys are bounded and independent of visit order" {
+    assert city_chunk(-0.1,500.0)==255u8 && city_chunk(0.0,-0.1)==255u8
+    assert city_chunk(6000.0,2000.0)==255u8 && city_chunk(500.0,6000.0)==255u8
+    assert city_chunk(999.9,499.9)==0u8 && city_chunk(1000.0,499.9)==1u8
+    assert city_chunk(5999.9,5999.9)==35u8
+    let g=Game.new(1729u32)
+    select_route(mut g,254u8);g.start_run()
+    assert world_w(g)==6000.0 && world_h(g)==6000.0
+    let rng=g.rng
+    let total=g.obstacles.len()
+    let seen=0u32
+    for i in 0u64..36u64 {
+        let key=(i*17u64+9u64)%36u64
+        g.px=(key%6u64).to_f32()*1000.0+500.0
+        g.py=(key/6u64).to_f32()*1000.0+500.0
+        stream_city(mut g)
+        assert g.blocks.focus==key.to_u8() && g.blocks.nearby.len()<total
+        let lot=city_lot(key)
+        if lot.is_empty() {assert key%6u64<3u64 && key<9u64;continue}
+        let slot=city_slot(key)
+        assert slot<30u64
+        let mask=1u32 << slot.to_u32()
+        assert (seen & mask)==0u32
+        seen=seen | mask
+        for j in 0u64..lot.len() {
+            let o=lot[j]
+            let installed=g.obstacles[g.blocks.starts[key]+j]
+            assert installed.kind==o.kind && installed.x==o.x && installed.y==o.y
+            assert o.x>=20.0 && o.x+o.w<=5980.0 && o.y>=20.0 && o.y+o.h<=5980.0
+            let found=for candidate in g.blocks.nearby {
+                if candidate.x==o.x && candidate.y==o.y {break true}
+            } else {false}
+            assert found
+        }
+    }
+    assert seen==1073741823u32 && g.rng==rng && g.obstacles.len()==total
+}
+
+test "City keeps collision at both sides of a seam and loot after unloading" {
+    let g=Game.new(37u32)
+    select_route(mut g,254u8);g.start_run()
+    g.zombies.clear();g.spawn_t=100.0;g.auto_attack=false
+    g.px=3995.0;g.py=1450.0
+    for _ in 0u64..25u64 {g.step(1.0/60.0,0.0,1.0,0.0,false)}
+    assert g.py>1480.0 && g.py<1500.0 && g.blocks.focus==9u8
+    for _ in 0u64..4u64 {g.step(1.0/60.0,1.0,0.0,0.0,false)}
+    assert g.px>4000.0 && g.blocks.focus==10u8
+    for _ in 0u64..12u64 {g.step(1.0/60.0,0.0,1.0,0.0,false)}
+    assert g.py<1500.0
+    let slot=city_slot(10u64)
+    let locker=g.obstacles[g.blocks.starts[10]]
+    kit_action(mut g,23u32,32u64+slot)
+    assert g.blocks.searched==0u32
+    g.px=locker.x+locker.w/2.0;g.py=locker.y-30.0
+    stream_city(mut g)
+    kit_action(mut g,23u32,32u64+slot)
+    let mass=load_mass(g)
+    assert g.blocks.searched==1u32 << slot.to_u32() && mass>0u32
+    g.px=5850.0;g.py=5900.0;stream_city(mut g)
+    assert g.blocks.focus==35u8
+    g.px=locker.x+locker.w/2.0;g.py=locker.y-30.0;stream_city(mut g)
+    kit_action(mut g,23u32,32u64+slot)
+    assert load_mass(g)==mass && g.objective_done==0u8
+    g.hangar();select_route(mut g,255u8);g.start_run()
+    assert world_w(g)==WORLD_W && world_h(g)==WORLD_H && g.blocks.nearby.is_empty()
+}
+
+test "City pack separates in the far corner without aliasing the old perimeter" {
+    let g=Game.new(41u32)
+    select_route(mut g,254u8);g.start_run()
+    g.px=5910.0;g.py=5890.0;stream_city(mut g)
+    for i in 0u64..2u64 {g.zombies[i].x=5948.0;g.zombies[i].y=5948.0}
+    separate_pack(mut g)
+    assert g.director.neighbors[0].cell>4000u64
+    assert g.zombies[0].x<g.zombies[1].x
+    for link in g.director.cells {assert link==0u64}
+}
+
+test "City lockers refuse a full stack and keep their contents for a return visit" {
+    let g=Game.new(1729u32)
+    select_route(mut g,254u8);g.start_run()
+    for key in 0u64..36u64 {
+        let slot=city_slot(key)
+        if slot==255u64 {continue}
+        let locker=g.obstacles[g.blocks.starts[key]]
+        let item=lot_supply(key)
+        let previously=g.blocks.searched
+        g.px=locker.x+locker.w*0.5;g.py=locker.y-28.0
+        stream_city(mut g)
+        assert g.blocks.focus==key.to_u8()
+        for o in g.blocks.nearby {assert !point_in_rect(g.px,g.py,PLAYER_RADIUS,o)}
+        g.kit.count[item]=if item==0u64 {4u8} else {3u8}
+        kit_action(mut g,23u32,32u64+slot)
+        assert g.blocks.searched==previously
+        g.kit.count[item]=0u8
+        kit_action(mut g,23u32,32u64+slot)
+        assert g.kit.count[item]==1u8 && g.blocks.searched!=previously
+        g.kit.count[item]=0u8
+    }
+    assert g.blocks.searched==1073741823u32 && g.kit.opened==0u32
+    g.start_run()
+    assert g.blocks.searched==0u32 && g.blocks.starts.len()==37u64
+}
+
+test "twenty City returns keep the same chase and never replenish the player" {
+    let g=Game.new(123u32)
+    select_route(mut g,254u8);g.start_run();refill_kit(mut g)
+    g.spawn_t=20.0;g.auto_attack=false
+    g.px=2999.0;g.py=1760.0;stream_city(mut g)
+    g.p_hp=87.0;g.kit.rounds[0]=5u32;g.objective_done=1u8
+    let id=g.zombies[0].id
+    g.zombies[0].x=3200.0;g.zombies[0].y=1760.0
+    let count=g.zombies.len()
+    for _ in 0u64..20u64 {
+        for sign in [1.0f32,-1.0] {
+            g.step(1.0/60.0,sign,0.0,0.0,false)
+            let expected=if sign>0.0 {9u8} else {8u8}
+            assert g.blocks.focus==expected && g.p_hp==87.0 && g.kit.rounds[0]==5u32
+            assert g.objective_done==1u8 && g.zombies.len()==count
+            assert g.zombies[0].id==id && g.zombies[0].mind.memory>0.0
+        }
+    }
+}
+
 test "City is opt-in and never carries a borrowed kit or a contract to the street" {
     let g=Game.new(1729u32)
     assert !g.city

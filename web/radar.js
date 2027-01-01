@@ -1,3 +1,4 @@
+import {supplyMark} from './stream.js';
 // Show the next few seconds of danger. The full district remains available
 // from the pause map. Transform the world once instead of rotating each blip.
 export function radar(ctx,st,w,h,angle){
@@ -13,7 +14,17 @@ export function radar(ctx,st,w,h,angle){
   ctx.rotate(angle);
   ctx.fillStyle='#80decd24';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,st.aim-.55,st.aim+.55);ctx.closePath();ctx.fill();
   ctx.fillStyle='#536669';
-  for(const o of st.obstacles)ctx.fillRect((o.x-st.px)*scale,(o.y-st.py)*scale,Math.max(1,o.w*scale),Math.max(1,o.h*scale));
+  const range=r/scale;
+  for(const o of st.obstacles){
+    const dx=o.x-st.px,dy=o.y-st.py;
+    if(dx>range||dy>range||dx+o.w<-range||dy+o.h<-range)continue;
+    ctx.fillRect(dx*scale,dy*scale,Math.max(1,o.w*scale),Math.max(1,o.h*scale));
+  }
+  if(st.layout)for(const [slot,o] of st.layout.lockers.entries()){
+    if(st.field.searched>>>slot&1)continue;
+    const x=(o.x+o.w/2-st.px)*scale,y=(o.y+o.h/2-st.py)*scale;
+    if(x*x+y*y<(r-2)**2)supplyMark(ctx,x,y,o.supply,3.2);
+  }
   for(const p of st.pickups)if(p.kind>=3){
     ctx.fillStyle=p.kind===3?'#ffc1b2':'#efdb79';dot((p.x-st.px)*scale,(p.y-st.py)*scale,3);
   }

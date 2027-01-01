@@ -71,6 +71,7 @@ pub const PICK_MAGNET: u8 = 4
 pub const PICK_NUKE: u8 = 5
 pub const PICK_CHEST: u8 = 6
 
+@derive(Copy)
 pub struct Obstacle {
     pub x: f32
     pub y: f32
@@ -364,6 +365,7 @@ pub struct Game {
     pub sfx2: u8
 
     pub obstacles: Vec<Obstacle>
+    pub blocks: Blocks
     pub barrels: Vec<Barrel>
     pub zombies: Vec<Zombie>
     pub corpses: Vec<Corpse>
@@ -587,6 +589,7 @@ pub fn Game.new(seed: u32) -> Game {
         sfx1: 0u8
         sfx2: 0u8
         obstacles: make_obstacles()
+        blocks: Blocks{focus:255u8,starts:[],nearby:[],searched:0u32}
         barrels: make_barrels()
         zombies: []
         corpses: []
@@ -1029,13 +1032,13 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
     let opening = g.run_time_s < 0.05
     if opening && g.zombies.len() < 4u64 { ang = 1.24 + g.zombies.len().to_f32() * 1.79 }
     let dist = if g.cage_active { rand_range(mut g, 340.0, 460.0) } else if opening && g.zombies.len() < 4u64 { rand_range(mut g,198.0,276.0) } else { rand_range(mut g, 362.0, 535.0) }
-    let sx = clamp_f32(g.px + std.f32.cos(ang) * dist, 55.0, WORLD_W - 55.0)
-    let sy = clamp_f32(g.py + std.f32.sin(ang) * dist, 55.0, WORLD_H - 55.0)
+    let sx = clamp_f32(g.px + std.f32.cos(ang) * dist, 55.0, world_w(g) - 55.0)
+    let sy = clamp_f32(g.py + std.f32.sin(ang) * dist, 55.0, world_h(g) - 55.0)
 
     // Mirror edge spawns so the horde cannot appear on top of a cornered survivor.
     if (sx-g.px)*(sx-g.px)+(sy-g.py)*(sy-g.py) < 180.0*180.0 {
-        sx = clamp_f32(g.px - std.f32.cos(ang)*dist,55.0,WORLD_W-55.0)
-        sy = clamp_f32(g.py - std.f32.sin(ang)*dist,55.0,WORLD_H-55.0)
+        sx = clamp_f32(g.px - std.f32.cos(ang)*dist,55.0,world_w(g)-55.0)
+        sy = clamp_f32(g.py - std.f32.sin(ang)*dist,55.0,world_h(g)-55.0)
     }
     let w = 1.0 + g.cleared.to_f32() * 1.55 + std.f32.min(1.0, g.district_t / 100.0)
     // Harder scaling! Enemies ramp HP, speed, and damage aggressively each wave
@@ -1073,8 +1076,8 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
         hp = (3800.0 + 2050.0 * g.cleared.to_f32()) * hp_scale; speed = 92.0 * spd_scale; radius = 38.0; dmg = 36.0 * dmg_scale
         g.boss_warn_t = 1.4
         g.cage_active = true
-        g.cage_x = clamp_f32(g.px, 310.0, WORLD_W - 310.0)
-        g.cage_y = clamp_f32(g.py, 310.0, WORLD_H - 310.0)
+        g.cage_x = clamp_f32(g.px, 310.0, world_w(g) - 310.0)
+        g.cage_y = clamp_f32(g.py, 310.0, world_h(g) - 310.0)
         g.cage_r = 560.0
         let side: f32 = if g.px <= g.cage_x { 1.0 } else { -1.0 }
         sx = g.cage_x + side * 360.0
@@ -1544,9 +1547,11 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         }
     }
 
-    g.px = clamp_f32(g.px, PLAYER_RADIUS + 20.0, WORLD_W - PLAYER_RADIUS - 20.0)
-    g.py = clamp_f32(g.py, PLAYER_RADIUS + 20.0, WORLD_H - PLAYER_RADIUS - 20.0)
+    g.px = clamp_f32(g.px, PLAYER_RADIUS + 20.0, world_w(g) - PLAYER_RADIUS - 20.0)
+    g.py = clamp_f32(g.py, PLAYER_RADIUS + 20.0, world_h(g) - PLAYER_RADIUS - 20.0)
+    if g.city {stream_city(mut g)}
     if g.mantle<=0.0 { terrain_tick(mut g,dt) }
+    if g.city {stream_city(mut g)}
     kit_tick(mut g,dt)
     sword_tick(mut g,dt)
     fusion_tick(mut g,dt)
@@ -1693,11 +1698,11 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
 
         // Quantum Sphere bounces off arena borders!
         if b.kind == 8u8 {
-            if b.x < 30.0 || b.x > WORLD_W - 30.0 { b.vx = -b.vx }
-            if b.y < 30.0 || b.y > WORLD_H - 30.0 { b.vy = -b.vy }
+            if b.x < 30.0 || b.x > world_w(g) - 30.0 { b.vx = -b.vx }
+            if b.y < 30.0 || b.y > world_h(g) - 30.0 { b.vy = -b.vy }
         }
 
-        let dead = b.life <= 0.0 || b.x < 0.0 || b.x > WORLD_W || b.y < 0.0 || b.y > WORLD_H
+        let dead = b.life <= 0.0 || b.x < 0.0 || b.x > world_w(g) || b.y < 0.0 || b.y > world_h(g)
         if b.flight && b.altitude < -25.6 {
             dead=true
             cue(mut g,4u8,b.kind,b.x,b.y,std.f32.atan2(-b.vy,-b.vx),0.0)
@@ -2000,9 +2005,9 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             z.x = z.x + z.vx * dt
             z.y = z.y + z.vy * dt
 
-            for oi in 0u64..g.obstacles.len() {
-                if !point_in_rect(z.x,z.y,z.radius,g.obstacles[oi]) { continue }
-                let res = push_circle_out_of_rect(z.x, z.y, z.radius, g.obstacles[oi])
+            for cover in cover_at(g,z.x,z.y) {
+                if !point_in_rect(z.x,z.y,z.radius,cover) { continue }
+                let res = push_circle_out_of_rect(z.x, z.y, z.radius, cover)
                 z.x = res.0; z.y = res.1
             }
 
@@ -2165,6 +2170,15 @@ priv fn push_f32_le(mut out: std.bytes.Bytes, v: f32) {
     out.push_u32_le(v.to_bits())
 }
 
+priv fn write_cover(g:Game,mut out:std.bytes.Bytes) {
+    out.push_u16_le(g.obstacles.len().to_u16())
+    for o in g.obstacles {
+        push_f32_le(mut out, o.x); push_f32_le(mut out, o.y)
+        push_f32_le(mut out, o.w); push_f32_le(mut out, o.h)
+        out.push_byte(o.kind)
+    }
+}
+
 pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.clear()
     out.push_u32_le(0x445A_3135u32) // DZ15 appends field kit state.
@@ -2181,8 +2195,8 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     for wi in 0u64..10u64 { out.push_u16_le(g.wep_lv[wi]) }
     for pi in 0u64..6u64 { out.push_byte(g.pas_lv[pi]) }
 
-    push_f32_le(mut out, WORLD_W)
-    push_f32_le(mut out, WORLD_H)
+    push_f32_le(mut out, world_w(g))
+    push_f32_le(mut out, world_h(g))
     push_f32_le(mut out, g.px)
     push_f32_le(mut out, g.py)
     push_f32_le(mut out, g.pvx)
@@ -2219,13 +2233,7 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     out.push_u32_le(g.kills)
     out.push_u32_le(g.combo)
 
-    out.push_u16_le(g.obstacles.len().to_u16())
-    for i in 0u64..g.obstacles.len() {
-        let o = g.obstacles[i]
-        push_f32_le(mut out, o.x); push_f32_le(mut out, o.y)
-        push_f32_le(mut out, o.w); push_f32_le(mut out, o.h)
-        out.push_byte(o.kind)
-    }
+    if g.city {out.push_u16_le(0u16)} else {write_cover(g,mut out)}
 
     out.push_u16_le(g.barrels.len().to_u16())
     for i in 0u64..g.barrels.len() {
@@ -2388,9 +2396,10 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     for i in 0u64..8u64 {push_f32_le(mut out,g.fusions.damage[i])}
     write_infection(g,mut out)
     if g.city {
-        push_f32_le(mut out,WEST_X);push_f32_le(mut out,WEST_Y)
-        push_f32_le(mut out,EAST_X);push_f32_le(mut out,EAST_Y)
-        push_f32_le(mut out,EXIT_RADIUS)
+        out.push_u32_le(LAYOUT_VERSION)
+        out.push_u32_le(LAYOUT_SEED)
+        out.push_byte(g.blocks.focus)
+        out.push_u32_le(g.blocks.searched)
     }
 }
 

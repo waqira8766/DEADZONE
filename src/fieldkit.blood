@@ -216,7 +216,9 @@ priv fn search_box(mut g:Game,index:u64) {
 priv fn kit_action(mut g:Game,action:u32,value:u64) {
     if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.arena {return}
     if action==22u32 {start_reload(mut g,g.active_gun.to_u64())}
-    if action==23u32 {search_box(mut g,value)}
+    if action==23u32 {
+        if value>=32u64 {search_lot(mut g,value-32u64)} else {search_box(mut g,value)}
+    }
     if value>=8u64 {return}
     if action==24u32 {treat(mut g,value)}
     if action==25u32 {assemble(mut g,value)}

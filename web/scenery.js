@@ -1,20 +1,20 @@
 // Metres, in simulation obstacle order. The window opening uses the sill height.
-export const coverHeights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4,1.2,1,4,4,4];
+export const coverHeights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4,1.2,1,4,4,4,3.2];
 
 // One baked field for contact shade, storm water and feathered tire wear.
 // R = incident light, G = water height. Reuses the asphalt normal map for
 // breakup and the view vector for reflections, with no extra scene pass.
-export function stormRoad(T,mat,obstacles,d){
+export function stormRoad(T,mat,obstacles,d,width=150,depth=110){
   const cv=document.createElement('canvas');
   cv.width=1024; cv.height=768;
   const c=cv.getContext('2d'),pi=Math.PI;
   let seed=7443+d;
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  c.scale(cv.width/150,cv.height/110);
-  c.fillStyle='#ff0000';c.fillRect(0,0,150,110);
+  c.scale(cv.width/width,cv.height/depth);
+  c.fillStyle='#ff0000';c.fillRect(0,0,width,depth);
   for(const [size,opacity] of [[9,.11],[4,.23],[1.1,.38]]){
     c.strokeStyle='rgba(0,0,0,'+opacity+')';c.lineWidth=size;
-    c.strokeRect(0,0,150,110);
+    c.strokeRect(0,0,width,depth);
   }
   // Wrap ambient occlusion around the entire footprint including corners.
   for(const [i,o] of obstacles.entries()){
@@ -55,8 +55,8 @@ export function stormRoad(T,mat,obstacles,d){
     c.closePath();c.fill();c.restore();
   }
   const wet=d===4||d===8;
-  for(let i=0;i<(wet?345:d===3?110:225);i++){
-    const x=rnd()*150,z=rnd()*110,w=1.4+rnd()*3.8,l=.4+rnd()*1.44;
+  for(let i=0;i<(width>150?990:wet?345:d===3?110:225);i++){
+    const x=rnd()*width,z=rnd()*depth,w=1.4+rnd()*3.8,l=.4+rnd()*1.44;
     pool(x,z,w,l);
     if(i%2===0)pool(x+w*.77,z+l*.34,w*.54,l*.74);
   }
@@ -71,10 +71,11 @@ export function stormRoad(T,mat,obstacles,d){
   const reflectedSky=sky.clone(),weather=new T.Vector3();
   mat.onBeforeCompile=s=>{
     s.uniforms.rainField={value:relief};
+    s.uniforms.roadSize={value:new T.Vector2(width,depth)};
     s.uniforms.horizon={value:reflectedSky};s.uniforms.weather={value:weather};
     s.vertexShader='varying vec2 pavement;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\npavement=vec2(uv.x,1.-uv.y);');
-    s.fragmentShader='varying vec2 pavement;uniform sampler2D rainField;uniform vec3 horizon,weather;\n'+s.fragmentShader
+    s.fragmentShader='varying vec2 pavement;uniform sampler2D rainField;uniform vec2 roadSize;uniform vec3 horizon,weather;\n'+s.fragmentShader
     .replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec2 wetData=texture2D(rainField,pavement).rg;
@@ -88,8 +89,8 @@ export function stormRoad(T,mat,obstacles,d){
       vec3 waterN=inverseTransformDirection(normal,viewMatrix);
       normal=normalize(mix(normal,nonPerturbedNormal,.92*runoff));
       if(weather.z>0. && runoff>.12){
-        vec2 uv=mod(pavement*vec2(150.,110.)*1.6,1.)-.5;
-        float t=fract(weather.z+fract(dot(floor(pavement*vec2(240.,176.)),vec2(.3183,.6179))));
+        vec2 uv=mod(pavement*roadSize*1.6,1.)-.5;
+        float t=fract(weather.z+fract(dot(floor(pavement*roadSize*1.6),vec2(.3183,.6179))));
         float edge=1.-smoothstep(.0,.092,abs(length(uv)-t*.49));
         waterN.xz+=uv*edge*(1.-t)*weather.x;
       }

@@ -23,8 +23,16 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
    state.zombies=Array.from({length:7},(_,id)=>({id,x:id*5,y:10,kind:0,flags:0,atkAnim:0}));
    const draw=()=>rigs.enemies(state,.016,true,()=>{});
    for(let i=0;i<300&&draw().size<7;i++)await wait();
-   const before=new Set(visible());
-   if(before.size!==7)throw Error('live rigs');
+    const before=new Set(visible());
+    if(before.size!==7)throw Error('live rigs');
+    const skeletons=new Set();
+    for(const actor of before){
+      const local=new Set();
+      actor.traverse(node=>{if(node.isSkinnedMesh)local.add(node.skeleton)});
+      if(local.size!==1)throw Error('Walker has '+local.size+' skeletons for one skin');
+      skeletons.add([...local][0]);
+    }
+    if(skeletons.size!==7)throw Error('Actors must animate independently');
    state.corpses=state.zombies.map(z=>({...z,a:1,fallT:0}));state.zombies=[];
    for(let i=0;i<100;i++){
     state.corpses.reverse();

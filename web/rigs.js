@@ -15,8 +15,16 @@ class Unit {
     this.mixer=new T.AnimationMixer(this.node);
     this.clips=source.clips;
     this.mats=[];
+    // SkeletonUtils clones per mesh. Parts of one skin share identical bones
+    // and inverse bind matrices, so only upload that unit's pose once.
+    this.skeletons=[];
     this.node.traverse(o=>{
       if(!o.isSkinnedMesh)return;
+      const {bones,boneInverses}=o.skeleton;
+      const skin=this.skeletons.find(s=>s.bones.length===bones.length&&
+        bones.every((b,i)=>s.bones[i]===b&&s.boneInverses[i].equals(boneInverses[i])));
+      if(skin)o.skeleton=skin;
+      else this.skeletons.push(o.skeleton);
       o.frustumCulled=false;o.castShadow=true;
       o.material=o.material.clone();
       o.material.roughness=Math.max(.76,o.material.roughness);
@@ -53,7 +61,7 @@ class Unit {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.node);
     this.node.removeFromParent();
-    this.node.traverse(o=>o.skeleton?.dispose());
+    for(const skeleton of this.skeletons)skeleton.dispose();
     for(const material of this.mats)material.dispose();
   }
   release(){

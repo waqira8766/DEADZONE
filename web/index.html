@@ -482,6 +482,7 @@ import {createActors} from './actors.js';
 import {perspective} from './perspective.js';
 import {createDrops} from './drops.js';
 import {detailWorld} from './district.js';
+import {cityLayout,blockCode} from './stream.js';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import * as THREE from './vendor/three.module.min.js';
 
@@ -653,7 +654,7 @@ async function loadWasm() {
   return instance.exports;
 }
 
-function decodeFrame(memBuf, spanBig) {
+function decodeFrame(memBuf, spanBig, source) {
   const span = BigInt.asUintN(64, spanBig);
   if (span === 0n) return null;
   const ptr = Number(span & 0xffffffffn), len = Number(span >> 32n);
@@ -709,7 +710,7 @@ function decodeFrame(memBuf, spanBig) {
   const combo = dv.getUint32(o, true); o += 4;
 
   const nObs = dv.getUint16(o, true); o += 2;
-  const obstacles = new Array(nObs);
+  let obstacles = new Array(nObs);
   for (let i = 0; i < nObs; i++) {
     obstacles[i] = { x: dv.getFloat32(o, true), y: dv.getFloat32(o+4, true), w: dv.getFloat32(o+8, true), h: dv.getFloat32(o+12, true), kind: dv.getUint8(o+16) };
     o += 17;
@@ -778,7 +779,7 @@ function decodeFrame(memBuf, spanBig) {
   }
 
   let exits,exposure=0,drive=0,cooldown=0,canDrive=false,fusionMask=0,fusionDamage=[],cargo=0,prone=0,probe=0,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ;
-  let energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
+  let layout,chunk,energy,powerT,rerolls,blitz,earned,relay,bladeTime,bladePeriod,bladeAngle,cut,cues;
   let district=0,stage=0,objectiveDone=0,objectiveGoal=0,districtTime=0,targetX=0,targetY=0,targetRadius=0,targetProgress=0,cleared=0,banked=0,starter=255,endless=0;
   {
     const byte=()=>dv.getUint8(o++),num=()=>{o+=4;return dv.getFloat32(o-4,true)},u32=()=>{o+=4;return dv.getUint32(o-4,true)};
@@ -800,12 +801,20 @@ function decodeFrame(memBuf, spanBig) {
     cargo=u32();probe=byte();prone=num();
     fusionMask=u32();fusionDamage=Array.from({length:8},num);
     exposure=num();drive=num();cooldown=num();canDrive=!!byte();
-    if(startDistrict===254)exits={points:[[num(),num()],[num(),num()]],radius:num()};
+    if(startDistrict===254){
+      const version=u32(),seed=u32();chunk=byte();field.searched=u32();
+      // The WASM slot reuses its byte buffer; read static data last.
+      if(phase){
+        layout=cityLayout(wasm,source??handle,version,seed);
+        obstacles=layout.cover;
+        exits=layout.exits;
+      }
+    }
     if(o!==len)throw Error("Invalid game frame");
   }
   return {city:startDistrict===254,exposure,drive,cooldown,canDrive,fusionMask,fusionDamage,prone,probe,cargo,field,contract,day,damage,bossDamage,loot,stance,slide,stamina,crouched,startDistrict,spool,elevation,lift,mantle,land,roll,toX,toY,toZ,bladeTime,bladePeriod,bladeAngle,cut,cues,energy,powerT,relay,rerolls,blitz,earned,district,stage,objectiveDone,objectiveGoal,districtTime,targetX,targetY,targetRadius,targetProgress,cleared,banked,starter,endless,
     phase, heroId, activeGun, cageActive, sfx1, sfx2, upgOpts, wepLv, pasLv,
-    exits, worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
+    layout, chunk, exits, worldW, worldH, px, py, pvx, pvy, aim, walkT, hp, maxHp, dashCd, dashMaxCd, dashT,
     hurtT, muzzleT, slashT, shakeT, comboT, orbitAng, droneAng, cageX, cageY, cageR,
     bossHp, bossMaxHp, bossWarnT, swarmWarnT, runTimeS, timeS,
     level, xp, xpNext, wave, score, kills, combo,
@@ -928,8 +937,10 @@ function batchRoadFurniture(city){
   }
   city.userData.statics=null;
 }
-function buildRuinedCity(obstacles, barrels,district=0) {
-  if(prevDistrict!==district||city.userData.count!==obstacles.length){
+function buildRuinedCity(st) {
+  const {district,barrels,layout}=st,obstacles=layout?.core??st.obstacles;
+  if(prevDistrict!==district||city.userData.count!==obstacles.length||city.userData.layout!==layout){
+    city.userData.layout=layout;
     city.userData.count=obstacles.length;
     const geometry=new Set(),materials=new Set();
     city.traverse(o=>{if(o.geometry)geometry.add(o.geometry);if(o.material)materials.add(o.material);if(o.isInstancedMesh)o.dispose()});
@@ -942,8 +953,8 @@ function buildRuinedCity(obstacles, barrels,district=0) {
   if (worldBuilt) return;
   worldBuilt = true;
 
-  const W3 = 150, H3 = 110;
-  decor=detailWorld(THREE,city,district,obstacles);
+  const W3=st.worldW*S,H3=st.worldH*S;
+  decor=detailWorld(THREE,city,district,obstacles,layout,W3,H3);
   const staticStart=city.children.length;
   moonLight.color.setHex([0xffcd9f,0xffc696,0xc1e2e4,0xffa267,0xb6d9fb,0xbcd3f5,0xffb277,0xf6bad1,0x9ededb][district]);
   //   // Highway Markings & Crosswalks
@@ -963,7 +974,7 @@ function buildRuinedCity(obstacles, barrels,district=0) {
   const redNeon = new THREE.MeshStandardMaterial({color:0x992e20,roughness:.31,emissive:0x541c10});
   const edgeIron = new THREE.MeshStandardMaterial({color:0x4c4c42,roughness:.71,metalness:.45});
   const amberBulb = new THREE.MeshBasicMaterial({ color: 0xffc672 });
-  for (const [bx, bz, bw, bd] of [[75, 0, 150, 0.8], [75, 110, 150, 0.8], [0, 55, 0.8, 110], [150, 55, 0.8, 110]]) {
+  for (const [bx, bz, bw, bd] of [[W3/2,0,W3,.8],[W3/2,H3,W3,.8],[0,H3/2,.8,H3],[W3,H3/2,.8,H3]]) {
     const w = new THREE.Mesh(new THREE.BoxGeometry(bw, 1.4, bd), wallMat); w.position.set(bx, 0.7, bz); scene.add(w);
     const r = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.13, bd + 0.06), edgeIron); r.position.set(bx, 1.42, bz); scene.add(r);
   }
@@ -1069,6 +1080,15 @@ function buildRuinedCity(obstacles, barrels,district=0) {
   // outside the static batches. Vehicles finish assembly on the first tick.
   city.userData.statics=city.children.slice(staticStart);
   city.userData.lamps=lamps;
+  city.userData.reliefStart=lamps.length;
+  if(layout)for(const lot of layout.lots){
+    if(lot.slot===255)continue;
+    const wall=layout.cover[lot.start+1],locker=layout.lockers[lot.slot];
+    const near=locker.x<wall.x+wall.w/2?-.36:.36;
+    const lamp=new THREE.Vector3((wall.x+wall.w*(.5+near))/20,2.94,wall.y/20-.3);
+    lamp.fixtureY=2.94;
+    lamps.push(lamp);
+  }
   city.userData.lights=lamps.slice(0,2).map(()=>{
     const light=new THREE.PointLight(district===2?0x87edff:0xffaf59,0,13,1.56);
     scene.add(light);return light;
@@ -1206,7 +1226,7 @@ const routeMap=atlas({state:()=>lastState,names:sectors,goals,bosses,weapons:WEA
     wasm.dz_action(previewHandle,4,0,0);
     wasm.dz_action(previewHandle,14,i,0);
     const span=wasm.dz_action(previewHandle,1,0,0);
-    return decodeFrame(wasm.memory.buffer,span);
+    return decodeFrame(wasm.memory.buffer,span,previewHandle);
   }
 });
 const record=records(WEAPONS,HERO_PROFILES,sectors,prefs,getBest);
@@ -1631,7 +1651,7 @@ function syncUI(st) {
     st.stage===1?(st.bossHp<st.bossMaxHp*.5?'Enraged  /  ':'Defeat the ')+bosses[sector]:
     complete?'Hold relay '+(st.relay>0?Math.floor(100*st.relay)+'%':'to call boss')+' or wait '+fmtClock(Math.ceil(Math.max(0,(st.blitz?42:100)-st.districtTime))):
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
-  const title=st.city?'CITY   /   OVERPASS':recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
+  const title=st.city?blockCode(st.chunk)+'   /   OVERPASS':recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
   if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
@@ -1790,7 +1810,7 @@ function render3DFrame(st, dt) {
   if(gallery.open){gallery.draw(dt);return}
   // The hangar is its own scene. Avoid decoding the full district twice on startup.
   city.visible=st.phase!==0;
-  if(city.visible)buildRuinedCity(st.obstacles, st.barrels,st.district);
+  if(city.visible)buildRuinedCity(st);
 
   for (let i = 0; i < st.barrels.length && i < barrelMeshes.length; i++) {
     barrelMeshes[i].visible = st.barrels[i].alive;

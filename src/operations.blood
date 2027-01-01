@@ -77,7 +77,7 @@ priv fn reroll(mut g: Game) {
 // Telegraph delayed impacts using the same world-space data as the damage test.
 priv fn strike(mut g: Game, x: f32, y: f32, radius:f32, dmg:f32, delay:f32) {
     // Discard offshore impacts. Clamping piles several warnings on one edge.
-    if x < 20.0 || y < 20.0 || x > WORLD_W-20.0 || y > WORLD_H-20.0 { return }
+    if x < 20.0 || y < 20.0 || x > world_w(g)-20.0 || y > world_h(g)-20.0 { return }
     g.zones.push(HazardZone {source:20u64,x,y,radius,dmg,life:delay,max_life:delay,tick_t:delay,kind:3u8})
 }
 

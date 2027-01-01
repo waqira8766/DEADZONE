@@ -34,7 +34,7 @@ priv fn plan_throw(mut g:Game) {
         let x=t.x+t.dx*f
         let y=t.y+t.dy*f
         let h=(1.0-f)*(t.z+172.0*f)
-        let collision=x<5.0 || y<5.0 || x>WORLD_W-5.0 || y>WORLD_H-5.0
+        let collision=x<5.0 || y<5.0 || x>world_w(g)-5.0 || y>world_h(g)-5.0
         for o in g.obstacles {
             if h<roof(o.kind) && point_in_rect(x,y,2.0,o) {collision=true;break}
             if o.kind>=FENCE && crossing_hit(o,x-t.dx/24.0,y-t.dy/24.0,prev,t.dx/24.0,t.dy/24.0,h-prev)<=1.0 {collision=true;break}

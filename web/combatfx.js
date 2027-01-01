@@ -441,7 +441,7 @@ export function createCombatFX(scene,camera,light){
       if(st.outages.has(i))continue;
       const r2=(lamp.x-p.x)**2+(lamp.z-p.z)**2;
       if(r2>32**2)continue;
-      const origin=new V(lamp.x,5.62,lamp.z),base=new V(lamp.x,.08,lamp.z);
+      const origin=new V(lamp.x,lamp.fixtureY??5.62,lamp.z),base=new V(lamp.x,.08,lamp.z);
       const opacity=(1-r2/1024)*(.14+.11*st.mist+.05*st.rain-.045*st.daylight);
       sprite(origin,1.88,st.lampColor,opacity*3.8);
       lightFX.quad(offset(origin,right,-.24),offset(origin,right,.24),

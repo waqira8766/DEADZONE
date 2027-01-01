@@ -143,3 +143,25 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
 pub fn dz_free(h: u64) {
     let _ = std.hot.try_box_drop<Slot>(h)
 }
+
+// Read only after decoding a City frame: the next call reuses the slot's
+// output buffer. The layout is immutable for a given (version, seed).
+@export("dz_city_layout")
+pub fn dz_city_layout(h:u64) -> u64 needs { FrameView } {
+    let .Some(s)=std.hot.try_box_take<Slot>(h) else {return 0u64}
+    if !s.game.city || s.game.blocks.focus==255u8 {
+        std.hot.box_put(h,move s)
+        return 0u64
+    }
+    s.out.clear()
+    for v in [WEST_X,WEST_Y,EAST_X,EAST_Y,EXIT_RADIUS,LOT_SIZE] {push_f32_le(mut s.out,v)}
+    for key in 0u64..36u64 {
+        s.out.push_u16_le(s.game.blocks.starts[key].to_u16())
+        s.out.push_byte(city_slot(key).to_u8())
+        s.out.push_byte(lot_supply(key).to_u8())
+    }
+    write_cover(s.game,mut s.out)
+    let span=FrameView.bytes(s.out.view_of())
+    std.hot.box_put(h,move s)
+    span
+}

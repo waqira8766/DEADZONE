@@ -24,6 +24,10 @@ const glyph=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${catalog[i
 const $=id=>document.getElementById(id);
 function label(node,s){if(node.textContent!==s)node.textContent=s}
 const roofs=[30,200,200,34,34,53,29,18,46,28,24,20,80,80,80];
+// City interaction IDs 32–61 index persistent supply slots, not the current
+// render window or the global obstacle array.
+const source=(st,i)=>i<32?st.obstacles[i]:st.layout.lockers[i-32];
+const searched=(field,i)=>i<32?field.opened>>>i&1:field.searched>>>(i-32)&1;
 export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,icon,pause,ready}){
   const pack=$('pack'),dialog=document.createElement('dialog'),point=new T.Vector3();
   dialog.id='satchel';
@@ -145,7 +149,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     const i=nearby,old=state().field.bag;
     action(23,i);
     const f=state().field;
-    say((f.opened>>>i)&1?items.filter(k=>f.bag[k]>old[k]).map(k=>'+'+(f.bag[k]-old[k])+' '+catalog[k][0]).join('  ·  '):'No space for this supply');
+    say(searched(f,i)?items.filter(k=>f.bag[k]>old[k]).map(k=>'+'+(f.bag[k]-old[k])+' '+catalog[k][0]).join('  ·  '):'No space for this supply');
   }
   $('release').onclick=()=>action(31);
   $('stow').onclick=()=>action(32);
@@ -215,9 +219,10 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     active.length=0;nearby=-1;
     if(!enabled||lab)return;
     let best=Infinity;
-    for(let i=0;i<Math.min(st.obstacles.length,32);i++){
-      const o=st.obstacles[i];
-      if(o.kind===1||o.kind===2||o.kind===6||((st.field.opened>>>i)&1))continue;
+    const count=Math.min(st.obstacles.length,32)+(st.layout?.lockers.length??0);
+    for(let i=0;i<count;i++){
+      const o=source(st,i);
+      if(o.kind===1||o.kind===2||o.kind===6||searched(st.field,i))continue;
       if(o.kind===14&&(st.py>=o.y||st.px<o.x+12||st.px>o.x+o.w-12||st.py<=o.y-120))continue;
       const dx=Math.max(o.x-st.px,st.px-o.x-o.w,0),dy=Math.max(o.y-st.py,st.py-o.y-o.h,0),d=dx*dx+dy*dy;
       if(d>340**2)continue;
@@ -226,8 +231,8 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     }
     near.hidden=st.field.toss.state===1||nearby<0&&!st.nearSwitch;
     if(!near.hidden){
-      const kind=st.obstacles[nearby]?.kind;
-      const name=nearby===29?'trauma kit':kind===14?'shelves':['crate','','','car','patrol','bus','','cache','crate','locker'][kind]||'cache';
+      const o=source(st,nearby),kind=o?.kind;
+      const name=nearby>=32?['medical kit','armor','ammo'][o.supply]:nearby===29?'trauma kit':kind===14?'shelves':['crate','','','car','patrol','bus','','cache','crate','locker'][kind]||'cache';
       label(near,nearby>=0?'Search '+name:(st.lampPower?'Cut power':'Restore power'));
     }
   }
@@ -235,7 +240,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     if(!enabled)return;
     c.save();c.lineWidth=1.6;c.shadowBlur=3;c.shadowColor='#000';
     for(const i of active){
-      const o=st.obstacles[i];
+      const o=source(st,i);
       if(o.kind===14)point.set((o.x+o.w/2)*.05,1.96,o.y*.05-.2);
       else point.set((o.x+o.w/2)*.05,roofs[o.kind]*.05+.58,(o.y+o.h/2)*.05);
       point.project(camera);

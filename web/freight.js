@@ -2,7 +2,8 @@ import {roadside} from './roadside.js';
 
 // A reusable set of freight, skyline and overhead sign batches. All ground
 // details follow collision footprints supplied by the simulation.
-export function freight(T,city,obstacles,district){
+export function freight(T,city,obstacles,district,width=150,depth=110){
+  const expanded=width>150;
   const tool=new T.Object3D(),color=new T.Color(),pi=Math.PI;
   const steel=0x313b42,iron=0x141f24,orange=0xc88f45,lip=0xabc8ac;
   let seed=423+district;
@@ -167,8 +168,8 @@ export function freight(T,city,obstacles,district){
   const stock=roadside(T,city,high,obstacles,district,{box,canvas,
     upper:(...args)=>place(bridge,...args),light:(...args)=>place(leds,...args)});
   // Separate outer architecture so tactical cameras can skip it entirely.
-  boxes=batch(new T.BoxGeometry(),opaque,2350,rim);
-  lit=batch(new T.BoxGeometry(),signal,390,rim);
+  boxes=batch(new T.BoxGeometry(),opaque,expanded?4400:2350,rim);
+  lit=batch(new T.BoxGeometry(),signal,expanded?640:390,rim);
   // Apartments are lit by the same dusk environment, with varied blinds,
   // emergency stairwells and dark window bays, all from one facade texture.
   const facade=canvas(512,1024,(g,w,h)=>{
@@ -193,9 +194,9 @@ export function freight(T,city,obstacles,district){
   });
   const towers=batch(new T.BoxGeometry(),new T.MeshLambertMaterial({map:facade,emissiveMap:facade,emissive:0x454039}),128,rim);
   for(let edge=0;edge<4;edge++){
-    const alongX=edge<2,length=alongX?150:110;
+    const alongX=edge<2,length=alongX?width:depth;
     for(let i=-2;i<=Math.ceil(length/12)+2;i++){
-      const a=i*12+3,b=(edge%2?1:-1)*(11+15*r())+(edge%2?(alongX?110:150):0);
+      const a=i*12+3,b=(edge%2?1:-1)*(11+15*r())+(edge%2?(alongX?depth:width):0);
       const x=alongX?a:b,z=alongX?b:a,h=12+r()**2*28,w=9+r()*3;
       const front=edge%2?-1:1;
       place(towers,x,h/2,z,w,h,w,[0xcad0d5,0xe8e3d5,0xa9c1c7][Math.floor(3*r())]);
@@ -285,13 +286,13 @@ export function freight(T,city,obstacles,district){
   const caution=d===2?0xa4d8c7:drains?0x79a598:0xc38742;
   const beam=d===2?0x99fff2:ocean?0xffdb90:drains?0x74facb:0xffac57;
   for(let i=0;i<4;i++){
-    const along=i<2,length=along?150:110,s=i%2?1:-1,base=i%2?(along?110:150):0;
+    const along=i<2,length=along?width:depth,s=i%2?1:-1,base=i%2?(along?depth:width):0;
     const yaw=along?(s>0?pi:0):(-s*pi/2);
     function local(mesh,u,y,depth,w,h,l,c){
       const a=base+s*depth;
       place(mesh,along?u:a,y,along?a:u,w,h,l,c,yaw);
     }
-    const n=along?15:11;
+    const n=length/10;
     for(let j=0;j<n;j++){
       const u=5+10*j;
       local(boxes,u,1.8,.93,9.96,.14,.15,steel);
@@ -341,7 +342,7 @@ export function freight(T,city,obstacles,district){
   // Each sector gets a distinct navigational silhouette. Near-field elements
   // use existing walls, light poles or support columns for their foundations.
   if(d===0||d===1){
-    for(const z of [-.72,112.6]){
+    for(const z of [-.72,depth+2.6]){
       box(75,6.05,z,156,1.19,2.05,0x555e62);
       box(75,5.32,z,156,.31,2.78,iron);
       box(75,6.82,z,156,.28,2.67,0x858984);
@@ -460,7 +461,7 @@ export function freight(T,city,obstacles,district){
   return (st,low)=>{
     high.visible=!!st.immersive;
     stock(st);
-    rim.visible=high.visible||st.px<700||st.px>2300||st.py<580||st.py>1830;
+    rim.visible=high.visible||st.px<700||st.px>st.worldW-700||st.py<580||st.py>st.worldH-370;
     if(high.visible)animateAir(st.timeS,low);
   };
 }

@@ -1,7 +1,8 @@
 import {stormRoad,dressVehicles} from './scenery.js';
 import {freight} from './freight.js';
 import {street} from './street.js';
-export function detailWorld(T,city,district,obstacles){
+import {streamBlocks,reliefSigns} from './stream.js';
+export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110){
  const d=district%9,loader=new T.TextureLoader();
  const spans=obstacles.filter(o=>o.kind===10||o.kind===11).map(o=>{
    const shop=o.kind===11;
@@ -15,14 +16,16 @@ export function detailWorld(T,city,district,obstacles){
    return false;
  }
  function texture(name,c=false){
-  const t=loader.load('./world/'+name+'.jpg');t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(13.7,10.04);t.rotation=.146;
+  const t=loader.load('./world/'+name+'.jpg');t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(13.7*width/150,10.04*depth/110);t.rotation=.146;
   if(c)t.colorSpace=T.SRGBColorSpace;
   t.anisotropy=c?2:1;return t
  }
  const base=(d===0||d===6)?'asphalt_02':'concrete_floor_damaged_01',arm=texture(base+'_arm');
  const mat=new T.MeshStandardMaterial({map:texture([base,'gravel_road','dirty_tiles',base,base,base,base,base,base][d]+'_Diffuse',true),color:[0xc0c8cc,0x99938a,0x9baaaa,0xb79582,0x849b9b,0x949baa,0xc6ad93,0x808b8f,0x8aa39e][d],normalMap:texture(base+'_nor_gl'),normalScale:new T.Vector2(.6,.6),roughnessMap:arm,roughness:.81});
- const roadSurface=stormRoad(T,mat,obstacles,d);
- const road=new T.Mesh(new T.PlaneGeometry(150,110),mat);road.rotation.x=-Math.PI/2;road.position.set(75,0,55);road.receiveShadow=true;city.add(road);
+ const roadSurface=stormRoad(T,mat,layout?.cover??obstacles,d,width,depth);
+ const road=new T.Mesh(new T.PlaneGeometry(width,depth),mat);road.rotation.x=-Math.PI/2;road.position.set(width/2,0,depth/2);road.receiveShadow=true;city.add(road);
+  const stream=layout&&streamBlocks(T,city,layout);
+  if(layout)reliefSigns(T,city,layout);
  let seed=328+d;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const m=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.78}),1600),a=new T.Object3D(),col=new T.Color();m.count=0;
@@ -49,7 +52,7 @@ export function detailWorld(T,city,district,obstacles){
  city.add(m);
  const animateStreet=street(T,city,d,obstacles,rand,sheltered);
  // Switchable lamp halos are emitted with combat lighting, not the permanent signage.
- const animateFreight=freight(T,city,obstacles.filter(o=>o.kind!==2),d);
+  const animateFreight=freight(T,city,obstacles.filter(o=>o.kind!==2),d,width,depth);
  // Faded stencils on the asphalt and a broken diagonal safety stripe.
  const paint=document.createElement('canvas');paint.width=1024;paint.height=320;
  const ctx=paint.getContext('2d');
@@ -117,8 +120,9 @@ export function detailWorld(T,city,district,obstacles){
  return {update(st,dt,low){
    if(!dressed){dressVehicles(T,city,obstacles);dressed=true}
    roadSurface(st,low);weather(st,low);animateStreet(st,low);animateFreight(st,low);
+   stream?.(st);
    marker.visible=st.phase!==0&&st.stage===0;
-    mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
+   mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
    if(marker.visible){
      mast.position.set(st.targetX*.05,0,(st.targetY-st.targetRadius*.88)*.05);
      stripe.color.setHex(st.objectiveDone===st.objectiveGoal?0xffba53:0x79ffd2);

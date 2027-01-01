@@ -1,3 +1,4 @@
+import {blockCode,supplyMark} from './stream.js';
 // The preview uses a separate Blood slot. Opening the map never advances a run.
 export function atlas({state,preview,select,names,goals,bosses,weapons}){
   const $=id=>document.getElementById(id),panel=$('atlas'),map=$('chart');
@@ -16,7 +17,23 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
     ctx.fillStyle='#173036';
     for(let x=0;x<w;x+=100)ctx.fillRect(x,0,2/zoom,h);
     for(let y=0;y<h;y+=100)ctx.fillRect(0,y,w,2/zoom);
-    const r=1/zoom;
+    const r=w/3000/zoom;
+    if(st.layout){
+      const size=st.layout.size;
+      ctx.strokeStyle='#39565c';ctx.lineWidth=2*r;
+      for(const {key} of st.layout.lots){
+        const x=key%6*size,y=Math.floor(key/6)*size;
+        ctx.strokeRect(x,y,size,size);
+        if(key===st.chunk){
+          ctx.fillStyle='#80eddd13';ctx.fillRect(x,y,size,size);
+        }
+        if(zoom>1||key===st.chunk){
+          ctx.font=`bold ${w*18/map.width/zoom}px monospace`;
+          ctx.textAlign='left';ctx.fillStyle=key===st.chunk?'#a9f6dc':'#7c9f9f';
+          ctx.fillText(blockCode(key),x+24*r,y+64*r);
+        }
+      }
+    }
     ctx.lineWidth=4*r;
     for(const o of st.obstacles){
       ctx.fillStyle=o.kind===1||o.kind===2?'#435959':'#657977';
@@ -28,12 +45,16 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
     for(const b of st.barrels)if(b.alive)dot(b.x,b.y,'#e17e48',14);
     if(live)for(const z of st.zombies)dot(z.x,z.y,'#ff625a',z.kind>=5?32:14);
     if(st.city){
+      for(const [slot,o] of st.layout.lockers.entries()){
+        if(st.field.searched>>>slot&1)continue;
+        supplyMark(ctx,o.x+o.w/2,o.y+o.h/2,o.supply,29*r);
+      }
       ctx.lineWidth=7*r;ctx.strokeStyle='#ffbe68';
       for(const [i,[x,y]] of st.exits.points.entries()){
         ctx.beginPath();ctx.arc(x,y,st.exits.radius,0,Math.PI*2);ctx.stroke();
-        ctx.font=`bold ${w*16/map.width*r}px monospace`;
+        ctx.font=`bold ${w*16/map.width/zoom}px monospace`;
         ctx.textAlign='center';ctx.fillStyle='#ffbe68';
-        ctx.fillText(i?'E':'C',x,y-st.exits.radius-w*7/map.width*r);
+        ctx.fillText(i?'E':'C',x,y-st.exits.radius-w*7/map.width/zoom);
       }
     }
     if(st.stage===0){
@@ -62,7 +83,7 @@ export function atlas({state,preview,select,names,goals,bosses,weapons}){
     if(st.city){
       $('chart-goal').textContent=st.objectiveDone?'Hold either exit for 12s':'Search the shelves inside Night Mart';
       $('chart-risk').textContent='C · Checkpoint   /   E · East exit   /   Limited ammo';
-      $('chart-hint').textContent='Blue is you. Mint marks your target. Tap to pin a waypoint.';
+      $('chart-hint').textContent='Mint target · Gold ammo · Red dressings · Blue plates. Tap to pin a waypoint.';
       center();return;
     }
     const i=st.district;
