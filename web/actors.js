@@ -1,3 +1,4 @@
+import {budget} from './budget.js';
 import {fittings,autonomous,specialist} from './arsenal.js';
 import {swordPose,turn} from './motion.js';
 import {createRigs} from './rigs.js';
@@ -679,7 +680,8 @@ export function createActors(T, scene) {
     }
     headings=next;
     const animated=rigs.enemies(st,dt,low,contact);
-    if(!menu)for(const dead of [false,true])for(const unit of (dead?st.corpses:st.zombies)){
+    const fallen=st.corpses.length>budget.bodies?st.corpses.slice(-budget.bodies):st.corpses;
+    if(!menu)for(const dead of [false,true])for(const unit of (dead?fallen:st.zombies)){
       if(abs(unit.x-st.px)>880||abs(unit.y-st.py)>620)continue;
       if(!animated.has(unit.id))drawEnemy(unit,st,dead,district);
     }

@@ -1,3 +1,4 @@
+import {budget} from './budget.js';
 import {traversalPose,restore,initPose,travel,gait,plant,driveArms,infectedStrike,turn} from './motion.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
@@ -48,6 +49,13 @@ class Unit {
       m.emissiveIntensity=flags&1?.37:.38;
     }
   }
+  dispose(){
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.node);
+    this.node.removeFromParent();
+    this.node.traverse(o=>o.skeleton?.dispose());
+    for(const material of this.mats)material.dispose();
+  }
   release(){
     this.node.visible=false;
     restore(this);this.x=this.z=NaN;this.upperTurn=0;this.recoil=0;this.menu=null;
@@ -59,14 +67,12 @@ class Unit {
 export function createRigs(parent){
   const loader=new GLTFLoader(),templates=new Map(),heroesLoaded=new Map(),alive=new Map(),free=new Map();
   let player=null;
-  const small=globalThis.matchMedia?.('(pointer:coarse)').matches||globalThis.innerWidth<750;
   const safeMode=new URLSearchParams(globalThis.location?.search).has('safe');
-  const android=globalThis.location?.hostname==='appassets.androidplatform.net';
   // Bound simultaneous GLB decoding on memory-constrained WebViews.
   let inflight=0;
   function request(name){
     if(!name||templates.has(name)||safeMode&&!heroes.includes(name))return;
-    if(inflight>=(android?1:small?2:4))return;
+    if(inflight>=budget.decode)return;
     inflight++;templates.set(name,null);
     load(name);
   }
@@ -77,7 +83,7 @@ export function createRigs(parent){
       const hero=heroes.includes(name);
 
       // Bound GPU texture memory on phones. Keep the source GLB intact.
-      const limit=safeMode?512:android?(hero?768:384):hero?(small?1024:2048):(small?512:1024);
+      const limit=hero?budget.hero:budget.enemy;
       const textures=new Set();
       gltf.scene.traverse(o=>{
         if(o.material)for(const t of Object.values(o.material))if(t?.isTexture)textures.add(t);
@@ -144,11 +150,19 @@ export function createRigs(parent){
       if(templates.get(name))near.push({z,name,dist:dx*dx+dy*dy+(st.immersive&&dx*Math.cos(st.viewYaw)+dy*Math.sin(st.viewYaw)<-36?300000:0)-(z.kind>=5?500000:0)-(alive.has(z.id)?8500:0)});
     }
     near.sort((a,b)=>a.dist-b.dist);
-    near.length=Math.min(near.length,android?7:low?10:20);
+    near.length=Math.min(near.length,budget.live,low?10:20);
+    // A retry or sandbox reset can recycle the same numeric ID for a
+    // different species. Never attach the previous skeleton to that unit.
+    for(const {z,name} of near){
+      const u=alive.get(z.id);
+      if(u&&(u.node.name!==name||u.falling)){
+        alive.delete(z.id);u.release();free.get(u.node.name).push(u);
+      }
+    }
     const wanted=new Set(near.map(o=>o.z.id));
     // Keep the same skeleton when a living unit falls. Walkers without a
     // death clip tip over from their current pose instead of swapping meshes.
-    const fallen=st.corpses.filter(c=>alive.has(c.id)).slice(0,low?4:8);
+    const fallen=st.corpses.filter(c=>alive.has(c.id)).slice(0,Math.min(budget.dead,low?4:8));
     for(const c of fallen){
       const u=alive.get(c.id);wanted.add(c.id);restore(u);
       if(!u.falling){
@@ -211,6 +225,14 @@ export function createRigs(parent){
       if(!(z.flags&1))u.node.rotation.x=0;
       u.tint(z.flags);
       contact(z.x*.05,z.y*.05,size[k]*1.54,size[k]*1.34);
+    }
+    // Bound idle skeleton textures across all seven types combined.
+    let idle=0;
+    for(const pool of free.values())idle+=pool.length;
+    while(idle>budget.idle){
+      let largest=null;
+      for(const pool of free.values())if(!largest||pool.length>largest.length)largest=pool;
+      largest.pop().dispose();idle--;
     }
     return wanted;
   }

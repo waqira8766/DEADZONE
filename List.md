@@ -12,6 +12,8 @@ Arena reset, four camera replays and synthetic frame scheduling were exercised i
 
 **Build 1.9** · 37 native tests passed, including all three Boss Rush rounds, daily waves, modifier rewards and sandbox caps. Chromium verified mission selection, Hardcore accounting, sandbox configuration, paused camera movement, JPEG capture and return to combat. Physical Android photo downloads still need a device check.
 
+**Build 1.10** · The renderer memory check passed across five loops of all nine districts. See [device budgets](docs/performance.md). Chromium accepted a versioned profile, rejected unknown keys and restored the previous balance after undo. The checkpoint covers persistent progress before deployment. It cannot resume a fight in progress.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -46,7 +48,7 @@ Version 1.6 already has nine districts, twenty weapon families, four camera view
 - [x] 005 · Benchmark the same 60-second fight in Wide, Close, Third Person and First Person.
 - [ ] 006 · Test sustained 30, 45 and 60 FPS targets on compatible displays. Keep simulation speed constant.
 - [x] 007 · Profile loading and prewarm expensive shaders before deployment.
-- [ ] 008 · Set device memory budgets and test repeated district changes for leaks.
+- [x] 008 · Set device memory budgets and test repeated district changes for leaks.
 - [ ] 009 · Test Android backgrounding, rotation, renderer recovery and offline startup on a phone.
 - [x] 010 · Save a versioned baseline report with device, settings and reproducible steps.
 
@@ -170,7 +172,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 087 · Add destructible furniture, movable barrels, spreading fires and breakable crossings.
 - [ ] 088 · Add terrain-aware footsteps, foot placement, landing reactions and camera bob.
 - [ ] 089 · Add spatial audio, indoor reverb and transitions between rooms and streets.
-- [ ] 090 · Budget persistent blood, debris, ragdolls and impact marks by device.
+- [x] 090 · Budget persistent blood, debris, ragdolls and impact marks by device.
 
 **Phase check** — Explore one complete indoor and outdoor district before applying the design elsewhere.
 
@@ -184,7 +186,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 096 · Add a skill tree, mastery rewards, earned skins and survivor outfits.
 - [x] 097 · Add daily and optional challenges with selectable difficulty modifiers.
 - [ ] 098 · Prototype an infection meter with temporary powers, risk and treatment.
-- [ ] 099 · Add versioned autosaves, recovery checkpoints, export and import.
+- [x] 099 · Add versioned autosaves, recovery checkpoints, export and import.
 - [x] 100 · Add a separate hardcore ruleset with clearly explained loss conditions.
 
 **Phase check** — Loot a building, survive extraction and restore the inventory after relaunch.

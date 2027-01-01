@@ -32,3 +32,16 @@ A separate 390 × 844 Chromium session measured 37 ms for loading the simulation
 ## Resource checks
 
 Two consecutive passes through all nine districts completed. The second pass peaked at 135 geometry objects and 113 textures, followed by 117 textures in the first-person check. The first pass loaded fewer animated units. These counts include models still streaming during the run. They cannot establish a long-term memory plateau. Use the current limits of seven nearby animated enemies in Android, ten on low and twenty on high. Track cold and warm runs separately on the target device before raising those limits.
+
+## Device budgets and repeated district loads in 1.10
+
+`web/budget.js` sets ceilings for rendering. The lowest eligible tier wins. Small displays and touch input use Touch unless a lower tier applies. Android WebView uses Mobile or Compact. The safe URL option also skips loading infected rigs.
+
+| Tier | Hero / enemy texture width | Parallel unit loads | Animated live / fallen | Idle skeletons | Bodies / marks / particles |
+|---|---|---|---|---|---|
+| Compact (safe mode or ≤2 GB) | 512 / 256 | 1 | 4 / 2 | 5 | 10 / 24 / 160 |
+| Mobile (APK or ≤4 GB) | 768 / 384 | 1 | 7 / 3 | 8 | 16 / 42 / 270 |
+| Touch | 1024 / 512 | 2 | 12 / 4 | 14 | 24 / 70 / 430 |
+| Full | 2048 / 1024 | 4 | 20 / 8 | 22 | 42 / 110 / 760 |
+
+Use `node tools/memory.cjs http://127.0.0.1:8765/` with the browser setup in the README. The test loads all nine districts five times with a fixed six-walker setup. On Chromium with SwiftShader at 640 × 360, passes three through five returned the same counts for each district. Geometries ranged from 79 to 91, textures from 57 to 58, and WebAssembly memory stayed at 1,179,648 bytes. This checks renderer resources and linear memory. It does not measure native Android heap usage or total GPU memory.

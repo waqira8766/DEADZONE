@@ -1,3 +1,4 @@
+import {budget} from './budget.js';
 // World-space effects. Two streamed geometry batches share one tileable noise map.
 // All sizes are metres, times are seconds. Event coordinates come from the simulation.
 import * as T from './vendor/three.module.min.js';
@@ -139,7 +140,7 @@ export function createCombatFX(scene,camera,light){
     }
   }
   function emit(kind,p,v,life,r,col,gravity=0,drag=0){
-    if(motes.length>=(low?380:760))return;
+    if(motes.length>=Math.min(budget.motes,low?380:760))return;
     motes.push({kind,p:p.clone(),v,life,r,col,gravity,drag,age:0,seed:random()*48});
   }
   function sparks(p,n,col,speed,angle=null){
@@ -452,7 +453,7 @@ export function createCombatFX(scene,camera,light){
       }
       for(const b of st.bullets)bullet(b);
       for(const z of st.zones)zone(z);
-      for(const d of st.decals)sprite(at(d,.034),d.r*.072,d.kind===2?0x110f10:d.kind===1?0x456710:0x550e14,.78,5,d.x,1,d.y,true);
+      for(const d of st.decals.length>budget.marks?st.decals.slice(-budget.marks):st.decals)sprite(at(d,.034),d.r*.072,d.kind===2?0x110f10:d.kind===1?0x456710:0x550e14,.78,5,d.x,1,d.y,true);
       drawMotes(dt);
     }
     light.intensity=flash;

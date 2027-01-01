@@ -1,3 +1,4 @@
+import {checkpoint,transfers} from './saves.js';
 import {missions} from './contracts.js';
 import {blackBox} from './replay.js';
 
@@ -79,6 +80,7 @@ export function records(weapons,heroes,sectors,prefs,best){
     last=st;
     if(!st.phase){run=null;dismiss();return}
     if(!run&&st.phase===1){
+      checkpoint();
       run={events:[],combo:0,district:-1,level:1,stage:-1,kills:0,objective:0,samples:[],next:0};
       box.reset();session=false;
     }
@@ -189,6 +191,7 @@ export function records(weapons,heroes,sectors,prefs,best){
     $('file-title').textContent=tab==='Report'?'Grade '+grades[m.grade]+'  /  '+sectors[m.district]:tab;
     $('file-tag').textContent=tab==='Report'?m.mode+'  ·  '+(m.won?'EXTRACTED':'FALLEN'):stored?'DEADZONE   /   SERVICE RECORD':'LOCAL STORAGE UNAVAILABLE';
     const pages={Profile:profile,History:history,Mastery:mastery};
+    if(!last?.phase)pages.Saves=()=>transfers(body);
     if(m)pages.Report=()=>report(m);
     if(session&&m===p.log[0])pages.Replay=()=>box.play(body);
     for(const label in pages){

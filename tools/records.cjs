@@ -50,6 +50,26 @@ const assert=require('node:assert/strict');
  assert.equal(await p.locator('#file nav button:text-is("Replay")').count(),0);
  await tap('#file nav button:text-is("Mastery")');
  assert.equal(await p.locator('#file progress').count(),20);
+ await tap('#file nav button:text-is("Saves")');
+ const payload=await p.evaluate(async()=>{
+   const download=document.querySelector('#file .save-tools button');download.click();
+   return document.querySelector('#file textarea').value;
+ });
+ const save=JSON.parse(payload);
+ assert.equal(save.version,1);assert.equal(save.data.dzRecord1.runs,1);
+ const check='#file button:text-is("Check save")',apply='#file [role=status]+button';
+ await p.locator('#file textarea').fill(JSON.stringify({...save,data:{bad:123}}));
+ await tap(check);assert.equal(await p.locator(apply).isVisible(),false);
+ save.data.dzWorkshop={balance:53,blitz:false,ranks:[0,0,0,0]};
+ await p.locator('#file textarea').fill(JSON.stringify(save));await tap(check);
+ assert.ok(await p.locator(apply).isVisible());
+ await Promise.all([p.waitForEvent('load'),tap(apply)]);await wait();
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.dzWorkshop).balance),53);
+ assert.ok(await p.evaluate(()=>!!localStorage.dzAutoSave1));
+ await tap('#dossier');await tap('#file nav button:text-is("Saves")');
+ await tap('#file button:text-is("Undo last restore")');
+ await Promise.all([p.waitForEvent('load'),tap(apply)]);await wait();
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.dzWorkshop||'{}').balance),JSON.parse(payload).data.dzWorkshop?.balance);
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await b.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

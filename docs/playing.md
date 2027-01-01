@@ -74,3 +74,7 @@ Add elite reinforcements, reduce starting health, remove rerolls or switch on Ha
 In Districts, open Practice Sandbox. Set district, weapon, level, enemy count, weather, seed and view, then apply. Add Wave and Add Boss work mid-fight. The cap is 500 infected. Large groups can slow the game. Sandbox runs do not bank rewards or affect your service record.
 
 Open Pause → Photo Mode. Drag to look, use the stick or WASD to move and the arrows or E and Q to change height. Reset returns to the paused viewpoint. Hide clears the controls until you tap again. Capture renders the world without the HUD. Save JPEG uses browser download support. Escape returns to Pause.
+
+## Move progress to another link
+
+Open Rank → Saves on the original link. Choose Export to download a JSON file, or Copy to use text. On the destination, open the same panel and open the file or paste the text and choose Check save. Check the date, salvage and run totals before replacing local progress. Undo last restore brings back the previous profile. The pre-deployment checkpoint captures progress before the last run. Transfers include the workshop, campaign unlocks, selected hero and starter, records and mastery. Active fights, replay frames and device controls stay out of the transfer.

@@ -85,3 +85,8 @@
 #photo-preview div{bottom:12px;left:0;right:0}
 @media(max-width:480px){#photo button,#photo select{font-size:14px;padding:6px 9px}}
 #ov-pause .modal-card{max-height:94dvh;overflow:auto;touch-action:pan-y}
+#file .save-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#file textarea{width:100%;background:#0b1719;color:var(--mint);font:12px Plex;padding:8px;border:1px solid #526b68;resize:vertical;touch-action:pan-y;user-select:text;-webkit-user-select:text;margin-top:8px}
+#file .checkpoint{margin:10px 0 4px;text-align:left;width:100%}
+#file [role=status]{color:#ffce89;margin:8px 0}
+#file [role=status]+button{color:#f4b076}
