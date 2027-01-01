@@ -63,6 +63,8 @@ export function detailWorld(T,city,district,obstacles){
  let weatherTime=0,dressed=false;
  function weather(st,dt,low){
    const menu=st.phase===0,scale=menu?11:44,embers=d===3;
+   rain.visible=!st.weather;
+   if(!rain.visible)return;
    weatherTime+=dt;
    const n=low?380:count;
    rainGeo.setDrawRange(0,2*n);

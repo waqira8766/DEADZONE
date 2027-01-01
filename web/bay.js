@@ -117,10 +117,10 @@ export function createBay(T,scene){
   }
   const light=new T.PointLight(0xff7b38,0,7,1.5);
   light.position.set(76.36,1.92,53.6);scene.add(light);
-  return menu=>{
+  return (menu,still)=>{
     bay.visible=menu;light.intensity=menu?17:0;
     if(menu){
-      const t=performance.now()*.00021;
+      const t=still?0:performance.now()*.00021;
       dust.position.set(.34*Math.sin(t),.41*Math.cos(t*.62),0);
       pad.rotation.z=.22*Math.sin(t);
     }

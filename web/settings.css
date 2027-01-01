@@ -1,0 +1,52 @@
+#options{width:min(470px,96vw);max-height:94dvh;padding:0 17px 14px;border-radius:6px;background:linear-gradient(120deg,#213337,#0b141a 80%);overscroll-behavior:contain}
+#options .kicker{margin-top:16px;font-size:10px}
+#options h2{margin:2px 0 9px;font:28px Anton}
+#options nav{position:sticky;top:0;z-index:2;display:flex;background:#0e1a1f;box-shadow:0 1px #9bc9c134}
+#options nav button{display:grid;place-items:center;flex:1;gap:5px;background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;color:#adc5ca;text-transform:uppercase;font:11px Plex}
+#options nav svg{width:20px;height:20px}
+#options nav button[aria-pressed=true]{background:#203831;color:var(--mint);border-color:currentColor}
+#options .settings-body{padding:14px 0 6px}
+#options .adjust{padding:9px 2px;display:grid;grid-template-columns:1fr auto;align-items:center;min-height:48px;gap:2px;border-bottom:1px solid #c2eede20;font:17px Barlow}
+#options .adjust output{font:12px Plex;color:var(--mint)}
+#options .adjust input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--mint);touch-action:pan-y}
+#options .adjust select{min-height:34px;max-width:43vw;padding:4px 6px;border:1px solid #466361;background:#112125;font:13px Plex;color:var(--mint)}
+#options .adjust input[type=checkbox]{appearance:none;width:42px;height:23px;background:#33494e;border-radius:20px;margin:0;cursor:pointer}
+#options .adjust input[type=checkbox]:before{content:'';display:block;width:17px;height:17px;margin:3px;background:#fff;border-radius:50%}
+#options .adjust input:checked{background:var(--mint)}
+#options .adjust input:checked:before{transform:translateX(19px);background:#153632}
+#options .option{margin:5px 0}
+#options p{font:16px/1.24 Barlow;color:#bccfcc;margin:7px 0 13px}
+#options #save-options{position:sticky;bottom:0;box-shadow:0 12px 0 #101d22;z-index:2}
+#notice,#lesson{position:fixed;left:50%;transform:translateX(-50%);max-width:88vw;padding:10px 14px;color:white;background:#0a1b20f5;border:1px solid #69968a;border-left:3px solid var(--mint);font:16px Barlow;z-index:39}
+#notice{top:20%;pointer-events:none}
+#lesson{top:26%;width:max-content}
+#lesson button{background:transparent;border:0;padding:6px 9px;font:12px Plex;color:var(--mint)}
+#lesson progress{height:4px;display:block;width:100%;accent-color:var(--mint)}
+#frame-chart{position:fixed;left:max(10px,env(safe-area-inset-left));top:38%;pointer-events:none;z-index:14;width:130px}
+body:has(#options[open]) #frame-chart,body:has(.modal.show) #lesson{display:none}
+#hud{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+body>#hud{opacity:var(--hud-opacity,1)}
+#hud :is(.hp-card,.wave-card,#mission,.slots-panel){zoom:var(--hud-size,1)}
+:root:is([data-density=Compact],[data-density=Minimal]) #hud :is(.slots-panel,.fps-tag,.kills-sub),[data-density=Minimal] #hud :is(#combo-tag,.wave-card){display:none}
+.contrast #hud :is(.glass,#mission,button){background-color:#030b0f!important;border:1px solid white;color:#fff}
+.contrast #hud #hp-val{background:#fff}
+.quiet *,.quiet *:before,.quiet *:after{animation:none!important;transition:none!important}
+#swap-side{display:none}
+#hud.ground[data-view=third] #swap-side{display:grid;place-items:center;position:absolute;right:max(17px,env(safe-area-inset-right));top:calc(65px + 8px);width:44px;height:40px;pointer-events:auto;background:#101d23df;color:#ebfffb;border:1px solid #ddf7ff66;border-radius:6px}
+#swap-side svg{width:25px;height:25px}
+#hud.ground[data-view=third] #swap-side{right:max(130px,calc(120px + env(safe-area-inset-right)))}
+#hud #swap-side.reversed svg{transform:scaleX(-1)}
+#hud.ground[data-view=third] #swap-side:active{background:#35655c}
+@media(max-width:599px){
+ #hud.ground[data-view=third] #swap-side{top:146px;right:max(15px,env(safe-area-inset-right))}
+ #options{padding-inline:12px}
+}
+@media(max-height:480px){
+ #options h2,#options .kicker{display:none}
+ #options nav button{display:flex;justify-content:center;padding:11px 0}
+ #options nav svg{width:16px;height:16px}
+ #options .settings-body{padding-top:6px}
+ #frame-chart{top:32%;width:102px}
+ #lesson{max-width:48vw;top:20%}
+}
+@media(max-width:370px){#hud .wave-card .kills-sub{display:none}#hud .hp-card{max-width:29vw}}

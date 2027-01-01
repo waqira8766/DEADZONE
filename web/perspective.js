@@ -235,12 +235,12 @@ export function perspective(scene,camera){
     }
     zoom+=(Number(active&&focus&&!st.roll&&!st.mantle)-zoom)*(1-Math.exp(-14*dt));
     if(Math.abs(zoom-Math.round(zoom))<.001)zoom=Math.round(zoom);
-    const fov=active?cap(70/camera.aspect**.38,59,92)*(1-zoom*.31):33;
+    const fov=active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*.31):33;
     if(camera.fov!==fov||camera.near!==(active?.064:1)){camera.fov=fov;camera.near=active?.064:1;camera.updateProjectionMatrix()}
     if(!active){prev=0;finish();sky.position.copy(camera.position);return st.first?firstPerson(st,held):held}
     const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;
     const roll=sin(pi*st.roll/.48),land=sin(pi*st.land/.17);
-    const walk=sin(st.walkT*1.8)*min(1,Math.hypot(st.pvx,st.pvy)/205);
+    const walk=st.reduced?0:sin(st.walkT*1.8)*min(1,Math.hypot(st.pvx,st.pvy)/205);
     head.set(st.px*.05,h+(fp?1.85:1.63)-roll*(fp?.88:.29)-land*.11,st.py*.05);
     side.set(-fz,0,fx);aim.set(fx*cos(pitch),sin(pitch),fz*cos(pitch));
     destination.copy(head).addScaledVector(aim,13);
@@ -248,7 +248,7 @@ export function perspective(scene,camera){
       camera.position.copy(head);
       camera.position.y+=.026*walk;
       camera.lookAt(destination);
-      camera.rotateZ(.23*roll+.005*walk);
+      if(!st.reduced)camera.rotateZ(.23*roll+.005*walk);
     }else{
       // Sweep the shoulder boom against solid scene footprints before extending it.
       const length=(camera.aspect<.85?4.25:3.95)-zoom*1.17;
@@ -295,8 +295,11 @@ export function perspective(scene,camera){
     if(!st.roll&&!st.mantle&&!st.blending){
       const gap=6+st.muzzleT*75-2*zoom;
       ctx.save();ctx.translate(x,y);ctx.shadowBlur=3;ctx.shadowColor='black';
-      for(let i=0;i<4;i++){
-        ctx.rotate(pi/2);ctx.strokeStyle='#effffa';ctx.lineWidth=1.6;
+      ctx.strokeStyle='#effffa';ctx.lineWidth=1.6;
+      if(st.cross==='Open ring'){
+        ctx.beginPath();ctx.arc(0,0,gap+3,0,pi*2);ctx.stroke();
+      }else if(st.cross!=='Dot')for(let i=0;i<4;i++){
+        ctx.rotate(pi/2);
         ctx.beginPath();ctx.moveTo(gap,0);ctx.lineTo(gap+5,0);ctx.stroke();
       }
       if(impact>0){
@@ -306,7 +309,7 @@ export function perspective(scene,camera){
         }
         if(critical){ctx.font='bold 11px monospace';ctx.fillStyle='#ffb476';ctx.fillText('HEADSHOT',0,-23)}
       }
-      ctx.fillStyle='#afffe6';ctx.fillRect(-1.5,-1.5,3,3);ctx.restore();
+      ctx.fillStyle=({White:'#fff',Amber:'#ffb947',Pink:'#ff85d2'})[st.reticle]||'#afffe6';ctx.fillRect(-1.5,-1.5,3,3);ctx.restore();
     }
     if(st.stage===0){
       const a=wrap(dir-yaw),mx=x+cap(a*92,-w*.28,w*.28),my=h<500?126:158;
@@ -324,13 +327,13 @@ export function perspective(scene,camera){
       const a=wrap(Math.atan2(dz,dx)-yaw);
       if(abs(a)<halfAngle)continue;
       ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.translate(0,-min(w,h)*.33);
-      ctx.fillStyle=dist2<80*80?'#ff4939':'#ffac62ce';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(6,3);ctx.lineTo(-6,3);ctx.fill();ctx.restore();
+      ctx.fillStyle=dist2<80*80?st.danger:'#ffac62ce';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(6,3);ctx.lineTo(-6,3);ctx.fill();ctx.restore();
     }
     for(const zone of st.zones){
       if(zone.kind!==3)continue;
       const p=point.set(zone.x*.05,.11,zone.y*.05).project(camera);
       if(p.z<1&&p.z>-1){
-        ctx.fillStyle='#ff502a';ctx.font='bold 22px sans-serif';ctx.fillText('!',x*(1+p.x),y*(1-p.y));
+        ctx.fillStyle=st.danger;ctx.font='bold 22px sans-serif';ctx.fillText('!',x*(1+p.x),y*(1-p.y));
       }
       if(Math.hypot(st.px-zone.x,st.py-zone.y)<zone.r){
         ctx.fillStyle='#ff5c32';ctx.font='bold 15px monospace';ctx.fillText('MOVE OUT',x,y+49);
@@ -343,5 +346,7 @@ export function perspective(scene,camera){
     set adsSpeed(value){adsSpeed=cap(value,.2,1)},
     set sensitivity(value){sensitivity=cap(value,.4,1.8)},get side(){return sideSign},set side(v){sideSign=v<0?-1:1},
     get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return mode>=2},
+    restart(i){mode=i;yaw=0;pitch=-.06;zoom=0;lastMode=-1;blend=1;impact=0;prev=0;distance=4},
+    face(a){yaw=a;pitch=-.06},
     begin,target,next(){setMode((mode+1)%4)},move,look,update,renderWeapon,overlay};
 }

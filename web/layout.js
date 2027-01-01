@@ -7,8 +7,9 @@ const items=Object.keys(names).map($);
 const axis=()=>innerWidth>innerHeight?'landscape':'portrait';
 const hud=$('hud'),size=$('key-size'),panel=$('layout-panel'),toolbar=$('toolbox');
 const coarse=matchMedia('(any-pointer:coarse)');
+let slot='dzLayouts';
 let selected,drag,before,store={},pending=null;
-try{store=JSON.parse(localStorage.dzLayouts)||{}}catch{}
+try{store=JSON.parse(localStorage[slot])||{}}catch{}
 const current=()=> (pending||store)[axis()]||{};
 const rect=el=>el.getBoundingClientRect();
 function paint(el,entry){
@@ -59,7 +60,7 @@ function close(save){
   if(!pending)return;
   if(save){
     store=pending;
-    try{localStorage.dzLayouts=JSON.stringify(store)}catch{}
+    try{localStorage[slot]=JSON.stringify(store)}catch{}
   }
   pending=drag=null;
   selected.classList.remove('adjusting');
@@ -127,4 +128,10 @@ for(const button of toolbar.querySelectorAll('button')){
     const t=e.changedTouches[0];
     if(button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
   },{passive:false});
+}
+
+export function switchLayout(name){
+  slot=name==='Standard'?'dzLayouts':'dzLayout'+name;
+  try{store=JSON.parse(localStorage[slot]||'{}')}catch{store={}}
+  refresh();
 }

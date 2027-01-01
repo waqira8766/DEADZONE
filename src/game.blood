@@ -230,6 +230,7 @@ pub struct Game {
     pub relay: f32
     pub fixed_debt: f32
     pub next_id: u32
+    pub arena: bool
     pub practice: bool
     pub start_district: u8
     pub slope: f32
@@ -479,7 +480,7 @@ pub fn Game.new(seed: u32) -> Game {
         mods: 0u32, energy: 65.0, power_t: 0.0, rerolls: 2u8
         blitz: false, earned: 0u32, relay: 0.0
         fixed_debt: 0.0, next_id: 1u32
-        practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
+        arena: false, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
         district: 0u8, stage: 0u8, objective_done: 0u8, objective_goal: 2u8
         district_t: 0.0, transition_t: 0.0, target_x: 760.0, target_y: 770.0
         target_r: 104.0, target_progress: 0.0, cleared: 0u32, unlocks: 0u32
@@ -933,7 +934,7 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
     let spd_scale = (if g.blitz { 1.22 } else { 1.055 }) + clamp_f32((w - 1.0) * 0.055, 0.0, 0.65)
     let dmg_scale = 1.0 + (w - 1.0) * 0.14
 
-    let kind: u8 = if mode == 2u8 { Z_BOSS }
+    let kind: u8 = if mode >= 10u8 { mode - 10u8 } else if mode == 2u8 { Z_BOSS }
         else if mode == 1u8 { Z_ELITE }
         else {
             let roll = rand_f32(mut g)
@@ -1288,7 +1289,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
 }
 
 priv fn damage_player(mut g: Game, raw_amount: f32) {
-    if g.invuln_t > 0.0 || g.phase != PHASE_PLAYING { return }
+    if g.arena || g.invuln_t > 0.0 || g.phase != PHASE_PLAYING { return }
     let mit = clamp_f32(1.0 - g.pas_lv[PAS_ARMOR].to_f32() * 0.08, 0.5, 1.0)
     g.p_hp = g.p_hp - raw_amount * mit
     g.hurt_t = 0.30
@@ -1303,6 +1304,7 @@ priv fn damage_player(mut g: Game, raw_amount: f32) {
 }
 
 priv fn gain_xp(mut g: Game, amt: u32) {
+    if g.arena { return }
     g.xp = std.num.min(g.xp + amt, g.xp_next * 2u32)
 }
 
@@ -1346,7 +1348,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         }
     }
 
-    sector_tick(mut g, dt)
+    if !g.arena { sector_tick(mut g, dt) }
     if g.stage == 2u8 { return }
     g.power_t = std.f32.max(0.0,g.power_t-dt)
     charge(mut g,dt * 2.8)
@@ -1420,7 +1422,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     g.spawn_t = g.spawn_t - dt
     let max_z = 39u64 + g.wave.to_u64() * 8u64
     let cap_z = if max_z > 88u64 { 88u64 } else { max_z }
-    if g.spawn_t <= 0.0 && g.zombies.len() < cap_z {
+    if !g.arena && g.spawn_t <= 0.0 && g.zombies.len() < cap_z {
         spawn_zombie(mut g, 0u8)
         let floor: f32 = if g.stage == 1u8 { 0.44 } else { 0.20 }
         g.spawn_t = clamp_f32(0.54 - g.cleared.to_f32() * 0.073 - g.wave_t * 0.007, floor, 0.54) * (if g.blitz { 0.73 } else { 1.0 })
@@ -1643,7 +1645,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             g.kills = g.kills + 1u32
             charge(mut g,if z.kind >= Z_ELITE { 22.0 } else { 3.5 })
             let reward = if z.kind == Z_BOSS { 45u32 } else if z.kind == Z_ELITE { 10u32 } else { 1u32 }
-            g.earned += if g.blitz { reward * 2u32 } else { reward }
+            if !g.arena { g.earned += if g.blitz { reward * 2u32 } else { reward } }
             g.combo = g.combo + 1u32
             g.combo_t = 3.5
             let pts: u32 = if z.kind == Z_BOSS { 2500u32 } else if z.kind == Z_ELITE { 600u32 } else if z.kind == Z_BRUTE { 190u32 } else { 55u32 }
@@ -2148,4 +2150,22 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     push_f32_le(mut out,g.to_z)
     out.push_byte(if g.practice { g.start_district } else { 255u8 })
     push_f32_le(mut out,g.spool)
+}
+
+// The developer arena owns its own Game instance. Keep sector progression
+// and rewards disabled even when an elite drops a chest.
+priv fn open_arena(mut g: Game, seed: u32, settings: u32) {
+    g = Game.new(seed)
+    g.practice = true
+    g.choose_starter((settings & 31u32).to_u8())
+    g.start_run()
+    g.arena = true
+    g.zombies.clear()
+    let kind = std.num.min(5u32,(settings >> 5) & 7u32).to_u8()
+    let count = std.num.clamp(settings >> 8,1u32,500u32)
+    for _ in 0u32..count { spawn_zombie(mut g, 10u8 + kind) }
+    if count == 1u32 {
+        g.zombies[0].x = g.px + 165.0
+        g.zombies[0].y = g.py
+    }
 }

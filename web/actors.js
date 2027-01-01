@@ -594,7 +594,7 @@ export function createActors(T, scene) {
     const x=st.px*S,z=st.py*S;
     const mov=!menu&&st.phase===1&&st.pvx**2+st.pvy**2>70;
     const dash=!menu&&st.dashT>0, firing=!menu&&st.muzzleT>0;
-    const yaw=menu?.21+.135*sin(t*.74):PI/2-st.aim;
+    const yaw=menu?.21+(st.lookOffset||0)+(st.reduced?0:.135*sin(t*.74)):PI/2-st.aim;
     if(held.fire)held.fire.visible=false;
     const cue=!menu&&st.cues.find(e=>e.kind===2&&e.source===gun);
     held.cycle?.(dt,!!cue&&cue!==held.lastCue,menu);

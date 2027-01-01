@@ -2,7 +2,9 @@
 
 **120 planned upgrades across 12 phases** · Starting build 1.6 · 2027-01-01
 
-**Start with 001.** Open Overpass in a developer-only test arena. Spawn one walker, fire the carbine and reset the encounter. Confirm that reset restores the player, enemy and weapon without changing campaign progress. This gives every later upgrade a repeatable test.
+**Build 1.7** · [Performance report and reproduction steps](docs/performance.md)
+
+Arena reset, four camera replays and synthetic frame scheduling were exercised in Chromium. The touch check passed after correcting canceled movement. The hardware checks remain open. Device access is required for sustained display targets, vibration, gyroscope calibration and Android recovery. Use the existing models for development. The owner handles new GLBs.
 
 ## How to use this list
 
@@ -31,38 +33,40 @@ Version 1.6 already has nine districts, twenty weapon families, four camera view
 
 ## 1. Foundation and test arena
 
-- [ ] 001 · Create a developer-only arena using Overpass, one carbine and one walker. Add a one-tap reset.
-- [ ] 002 · Add a seed and a replayable movement and firing script so every run starts the same way.
-- [ ] 003 · Add a developer console to select weapons, enemies, weather and spawn counts.
-- [ ] 004 · Record frame time, slowest frames, draw calls, active enemies and loaded resources.
-- [ ] 005 · Benchmark the same 60-second fight in Wide, Close, Third Person and First Person.
+- [x] 001 · Create a developer-only arena using Overpass, one carbine and one walker. Add a one-tap reset.
+- [x] 002 · Add a seed and a replayable movement and firing script so every run starts the same way.
+- [x] 003 · Add a developer console to select weapons, enemies, weather and spawn counts.
+- [x] 004 · Record frame time, slowest frames, draw calls, active enemies and loaded resources.
+- [x] 005 · Benchmark the same 60-second fight in Wide, Close, Third Person and First Person.
 - [ ] 006 · Test sustained 30, 45 and 60 FPS targets on compatible displays. Keep simulation speed constant.
-- [ ] 007 · Profile loading and prewarm expensive shaders before deployment.
+- [x] 007 · Profile loading and prewarm expensive shaders before deployment.
 - [ ] 008 · Set device memory budgets and test repeated district changes for leaks.
 - [ ] 009 · Test Android backgrounding, rotation, renderer recovery and offline startup on a phone.
-- [ ] 010 · Save a versioned baseline report with device, settings and reproducible steps.
+- [x] 010 · Save a versioned baseline report with device, settings and reproducible steps.
 
 **Phase check** — Repeat a fixed encounter on the web and Android and compare frame times.
 
 ## 2. Shared UI and accessibility
 
 - [ ] 011 · Standardize type, spacing, restrained amber and mint accents, panel textures and SVG icons.
-- [ ] 012 · Build reusable button, dialog, tab, notification and progress components.
+- [x] 012 · Build reusable button, dialog, tab, notification and progress components.
 - [ ] 013 · Check safe areas, landscape orientation, large text and one-handed reach.
-- [ ] 014 · Add shared HUD opacity, size, visibility and named control presets.
-- [ ] 015 · Add colorblind palettes, high contrast and non-color danger cues.
-- [ ] 016 · Add adjustable shake, reduced motion and optional haptics.
+- [x] 014 · Add shared HUD opacity, size, visibility and named control presets.
+- [x] 015 · Add colorblind palettes, high contrast and non-color danger cues.
+- [x] 016 · Add adjustable shake, reduced motion and optional haptics.
 - [ ] 017 · Split audio into music, ambience, effects and master controls.
-- [ ] 018 · Expose resolution, shadow, effects, quality and battery-saver preferences.
-- [ ] 019 · Add a performance monitor with frame-time history and a benchmark shortcut.
-- [ ] 020 · Add skippable, camera-specific tutorials that teach one action at a time.
+- [x] 018 · Expose resolution, shadow, effects, quality and battery-saver preferences.
+- [x] 019 · Add a performance monitor with frame-time history and a benchmark shortcut.
+- [x] 020 · Add skippable, camera-specific tutorials that teach one action at a time.
+
+Build 1.7 adds five settings tabs, three layout slots with separate orientations, camera tutorials, graphics and motion preferences, and a frame history graph. Master, weather and combat volume are independent. A music channel is pending. The lobby supports dragging to rotate, a static background and reduced updates in battery mode. Try V in third person to switch shoulders. Gyroscope support is opt-in and awaits a phone check.
 
 **Phase check** — Complete a run on a small phone with readable controls and no blocked actions.
 
 ## 3. Lobby, armory and rewards
 
-- [ ] 021 · Make the lobby survivor rotatable and preview the held kit and outfit.
-- [ ] 022 · Add an animated background with a low-power static fallback.
+- [x] 021 · Make the lobby survivor rotatable and preview the held kit and outfit.
+- [x] 022 · Add an animated background with a low-power static fallback.
 - [ ] 023 · Add profile, rank, experience, mission alerts and quick deployment.
 - [ ] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
 - [ ] 025 · Add a workbench with exploded weapon views and attachment previews.
@@ -77,8 +81,8 @@ Version 1.6 already has nine districts, twenty weapon families, four camera view
 ## 4. 3D movement and aiming
 
 - [ ] 031 · Add optional gyroscope aiming with permission handling, calibration and a touch fallback.
-- [ ] 032 · Add an in-combat shoulder swap with camera collision checks.
-- [ ] 033 · Add adjustable field of view and customizable crosshairs.
+- [x] 032 · Add an in-combat shoulder swap with camera collision checks.
+- [x] 033 · Add adjustable field of view and customizable crosshairs.
 - [ ] 034 · Implement crouching with matching camera height, hitboxes and animation.
 - [ ] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
 - [ ] 036 · Add prone movement and clearance checks before standing.

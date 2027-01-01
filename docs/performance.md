@@ -1,0 +1,34 @@
+# DEADZONE 1.7 performance baseline
+
+The [raw recording](baseline-1.7.json) covers one 60-second run per camera on a shared Linux server. Chromium 161 used SwiftShader software rendering at 640 × 360 with pixel ratio 1. These numbers measure the server's software renderer. Phone frame rates and thermal behavior remain unmeasured.
+
+| Camera | Frames | Average FPS | Median frame time | 95th percentile |
+|---|---:|---:|---:|---:|
+| Wide | 212 | 3.53 | 250 ms | 599.9 ms |
+| Close | 207 | 3.45 | 250.1 ms | 566.7 ms |
+| Third person | 185 | 3.07 | 283.4 ms | 849.9 ms |
+| First person | 180 | 3.00 | 266.7 ms | 833.2 ms |
+
+## Reproduce the recording
+
+Serve the web directory, then run the following command with the browser dependencies in the [build guide](../README.md).
+
+```sh
+node tools/benchmark.cjs http://127.0.0.1:8765/ benchmark.json
+```
+
+The script selects Overpass, seed 1729, 12 walkers, the Assault Carbine and rain. Each camera receives the same 3,600 simulation ticks of movement and fire. The character survives without taking damage or earning salvage. All four recordings ended with 12 kills. Avoid switching windows during a run. Losing focus interrupts the replay.
+
+For a manual session open **Settings → Video → Open benchmark** or append `?arena=1` to the game URL. Open **Arena** to configure a run. **Reset** restores the configured encounter. **All views** records all four passes. Use **Export JSON** before exiting. Results include the five longest frames and peak draw, geometry, texture and enemy counts. The starting configuration has one walker. Changing the count to eight and resetting to one restored player position (1500, 1100), 48 walker HP, the carbine and zero salvage.
+
+## Frame scheduling
+
+A separate synthetic clock supplied 7,200 callbacks at 120 Hz to the browser loop for each cap. Rendering was stubbed for this measurement. The scheduler requested 1,800, 2,700 and 3,600 draws at the 30, 45 and 60 FPS limits respectively. The simulation advanced 59.9993 seconds in each case. Sustained display rates require a device that can render at those speeds.
+
+## Loading
+
+A separate 390 × 844 Chromium session measured 37 ms for loading the simulation, 100 ms for shader preparation and 1,848 ms from navigation to the first hangar render. These measurements overlap. Inspect the browser performance entries named `simulation-load`, `shader-warmup` and `hangar-ready` on another device.
+
+## Resource checks
+
+Two consecutive passes through all nine districts completed. The second pass peaked at 135 geometry objects and 113 textures, followed by 117 textures in the first-person check. The first pass loaded fewer animated units. These counts include models still streaming during the run. They cannot establish a long-term memory plateau. Use the current limits of seven nearby animated enemies in Android, ten on low and twenty on high. Track cold and warm runs separately on the target device before raising those limits.

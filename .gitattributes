@@ -1,0 +1,10 @@
+*.glb binary
+*.wasm binary
+*.woff2 binary
+*.efkefc binary
+*.wav binary
+*.mp3 binary
+*.sh text eol=lf
+web/vendor/** linguist-vendored
+web/sw.js linguist-generated
+web/game.wasm linguist-generated

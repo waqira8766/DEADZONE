@@ -198,7 +198,7 @@
     #menu-screen { background: linear-gradient(180deg, rgba(5,7,12,0.04) 0%, rgba(5,7,12,0.94) 40%); }
     .slots-panel { display: none; }
   }
-</style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css">
+</style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css"><link rel="stylesheet" href="./settings.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -211,6 +211,9 @@
   <div id="ld-status">Preparing the evacuation route…</div>
 </div>
 
+<canvas id="frame-chart" width="260" height="90" hidden></canvas>
+<div id="notice" hidden role="status"></div>
+<div id="lesson" hidden><progress max="3"></progress><span></span><button>SKIP</button><button>NEXT</button></div>
 <div id="xp-top"><div id="xp-fill"></div></div>
 
 <div id="hud">
@@ -252,6 +255,7 @@
   <div id="combo-tag">KILLSTREAK x1</div>
   <div id="alert-banner">SWARM SURGE INCOMING</div>
 
+  <button id="swap-side" aria-label="Switch shoulder" title="Switch shoulder (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="3"/><path d="M1 21v-3q0-5 6-5t6 5v3M13 9h9m-4-4 4 4-4 4"/></svg></button>
   <div id="move-pad" aria-hidden="true">
     <svg class="sprint-chevron" viewBox="0 0 32 22" fill="currentColor">
       <path d="m2 9 14-8 14 8v5L16 6 2 14zM5 16l11-6 11 6v5l-11-6-11 6z"/>
@@ -279,7 +283,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; EXTRACTION &nbsp; 1.6</span><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; EXTRACTION &nbsp; 1.7</span><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -381,7 +385,8 @@ function bootError(e){let l=document.getElementById('loader');l.classList.remove
 window.addEventListener('error',e=>{if(e.message)bootError(e.message)});window.addEventListener('unhandledrejection',e=>bootError(e.reason));setTimeout(()=>{if(!window.readyDZ)bootError('Loading interrupted. Check your connection and enable WebGL 2.')},15000)
 </script><script type="module">
 import './controls.js';
-import './layout.js';
+import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
+import {graph,teach} from './telemetry.js';
 import {tacticalInput} from './touch.js';
 import {armory} from './armory.js';
 import {fieldEffects} from './fieldfx.js';
@@ -478,8 +483,13 @@ const designs=[
  ['#a2f9ff','M12 1v22M2 6l20 12M2 18 22 6M8 3l4 4 4-4M8 21l4-4 4 4M2 10l5-1-1-5M22 14l-5 1 1 5']
 ];
 designs.forEach(([color,d],i)=>ICONS[17+i]='<svg viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>');
-const samples={};let storm;
-function playSample(name,gain,rate=1){if(!audioCtx||muted||!samples[name])return;const a=audioCtx.createBufferSource(),v=audioCtx.createGain();a.buffer=samples[name];a.playbackRate.value=rate;v.gain.value=gain;a.connect(v);v.connect(audioCtx.destination);a.loop=name==='storm';a.start();if(a.loop)storm=a}
+const samples={};let storm,mainGain,ambientGain,effectGain;
+function mix(){
+  if(!mainGain)return;
+  for(const [node,value] of [[mainGain,muted?0:prefs.master],[ambientGain,prefs.ambience],[effectGain,prefs.effects]])
+    node.gain.setTargetAtTime(value/100,audioCtx.currentTime,.015);
+}
+function playSample(name,gain,rate=1){if(!audioCtx||muted||!samples[name])return;const a=audioCtx.createBufferSource(),v=audioCtx.createGain();a.buffer=samples[name];a.playbackRate.value=rate;v.gain.value=gain;a.connect(v);v.connect(name==='storm'?ambientGain:effectGain);a.loop=name==='storm';a.start();if(a.loop)storm=a}
  // --- Multi-Layered Procedural Web Audio SFX Engine ---
 let audioCtx = null, noiseBuf = null, muted = false;
 function initAudio() {
@@ -487,6 +497,8 @@ function initAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
       audioCtx = new AC();
+      mainGain=audioCtx.createGain();ambientGain=audioCtx.createGain();effectGain=audioCtx.createGain();
+      effectGain.connect(mainGain);ambientGain.connect(mainGain);mainGain.connect(audioCtx.destination);mix();
 for(let name of ['storm','carbine','blast','howl'])fetch('./audio/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).then(b=>{samples[name]=b;if(name==='storm')playSample('storm',.19)}).catch(()=>{});
       const len = Math.floor(audioCtx.sampleRate * 0.3);
       noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -503,7 +515,7 @@ function oscShot(freq, dur, type, vol, slide) {
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(22, slide), t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(audioCtx.destination);
+  o.connect(g); g.connect(effectGain);
   o.start(t); o.stop(t + dur);
 }
 function noiseHit(dur, freq, type, vol) {
@@ -513,7 +525,7 @@ function noiseHit(dur, freq, type, vol) {
   const flt = audioCtx.createBiquadFilter(); flt.type = type; flt.frequency.setValueAtTime(freq, t);
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(flt); flt.connect(g); g.connect(audioCtx.destination);
+  src.connect(flt); flt.connect(g); g.connect(effectGain);
   src.start(t); src.stop(t + dur);
 }
 function playSfx(s1, s2) {
@@ -537,10 +549,13 @@ function playSfx(s1, s2) {
 
 // --- Blood WASM DZ10 Loader & Frame Decoder ---
 async function loadWasm() {
-  const resp = await fetch("./game.wasm?v=dz10");
+  performance.mark("simulation-start");
+  const resp = await fetch("./game.wasm?v=dz12");
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const bytes = new Uint8Array(await resp.arrayBuffer());
-  return (await WebAssembly.instantiate(bytes, {})).instance.exports;
+  const {instance}=await WebAssembly.instantiate(bytes,{});
+  performance.measure('simulation-load','simulation-start');
+  return instance.exports;
 }
 
 function decodeFrame(memBuf, spanBig) {
@@ -989,6 +1004,16 @@ const drops=createDrops(THREE,scene);
 const fx=createCombatFX(scene,camera,muzzleLight);
 // --- Input & Controls ---
 const pov=perspective(scene,camera);
+let lab=null,hangarAngle=0,dragId=null,dragX=0;
+const lobby=$('menu-screen');
+lobby.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,select,.profile,.hangar-nav,.launch')||dragId!==null)return;
+  dragId=e.pointerId;dragX=e.clientX;lobby.setPointerCapture(dragId);
+});
+lobby.addEventListener('pointermove',e=>{
+  if(e.pointerId===dragId){hangarAngle+=(e.clientX-dragX)*.018;dragX=e.clientX}
+});
+lobby.addEventListener('lostpointercapture',e=>{if(e.pointerId===dragId)dragId=null});
 let closeCamera=false,trigger=false;
 const cameraButton=$('camera-mode');
 function labelCamera(){
@@ -1007,6 +1032,7 @@ function labelCamera(){
   }
 }
 cameraButton.onclick=()=>{
+  if(lab?.running)return;
   resetInput();pov.next();labelCamera();showFireMode();
 };
 let autoAttack=true;
@@ -1054,6 +1080,7 @@ labelCamera();
 const ops=operations((...args)=>{if(!paused)doAction(...args)});
 const pendingCues=[];
 function doAction(kind, a1 = 0, a2 = 0) {
+  if(lab?.running&&kind!==16)return;
   if (!wasm) return;
   const span = wasm.dz_action(handle, kind, a1, a2);
   const st = decodeFrame(wasm.memory.buffer, span);
@@ -1086,6 +1113,7 @@ window.addEventListener("keydown", (e) => {
   if(e.code==='Space'&&e.target.tagName==='BUTTON'&&(paused||lastState?.phase!==1))return;
   keys.add(e.code);
   if(e.repeat)return;
+  if(e.code==='KeyV'&&pov.mode===2){$('swap-side').click();return}
   if(e.code==='KeyQ'&&lastState?.phase===1){$('gun-info').click();return}
   if(e.code==='KeyZ'&&lastState?.phase===1){$('focus-aim').click();return}
   if(e.code==='KeyC'&&lastState?.phase===1){cameraButton.click();return}
@@ -1161,7 +1189,10 @@ function endTouches(e) {
   }
 }
 glCanvas.addEventListener("touchend", endTouches);
-glCanvas.addEventListener("touchcancel", endTouches);
+glCanvas.addEventListener("touchcancel",endTouches);
+glCanvas.addEventListener('pointercancel',e=>{
+  if(e.pointerType==='touch'){touch.end(true);stickR.id=null;stickR.firing=tapPending=false}
+});
 
 // --- Career & Survivor.io UI ---
 function getBest() {
@@ -1268,9 +1299,10 @@ function resetInput(){
 }
 function togglePause(){
   if(lastState?.phase!==1)return;
-  resetInput();paused=!paused;elPause.classList.toggle('show',paused);
+  lab?.abort();resetInput();paused=!paused;elPause.classList.toggle('show',paused);
 }
 function goHangar(){
+  if(lab){location.replace(location.pathname);return}
   paused=false;resetInput();elPause.classList.remove('show');doAction(4);
 }
 window.addEventListener('blur',()=>{
@@ -1284,9 +1316,9 @@ document.addEventListener('visibilitychange',()=>{
   }else audioCtx?.resume().catch(()=>{});
 });
 function applyQuality(reduced){
-  low=safeMode||reduced;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,safeMode?.75:low?1:1.5));
-  renderer.shadowMap.enabled=!low;
+  low=safeMode||prefs.battery||reduced;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,safeMode||prefs.battery?.75:low?1:1.5)*prefs.scale/100);
+  renderer.shadowMap.enabled=!safeMode&&!prefs.battery&&(prefs.shadow==='On'||prefs.shadow==='Auto'&&!low);
   $('quality').disabled=safeMode;
   $('quality').textContent=safeMode?'GRAPHICS · SAFE':'GRAPHICS · '+['AUTO','LOW','HIGH'][quality]+'   ⇄';
   resize();
@@ -1299,9 +1331,23 @@ $('quality').onclick=()=>{
 try{const stored=Number(localStorage.dzQuality);if(stored===1||stored===2)quality=stored}catch{}
 applyQuality(quality===0?low:quality===1);
 refreshCareer();
-
-document.getElementById("btn-deploy").onclick = () => { initAudio(); paused = false; doAction(1); };
-document.getElementById("btn-retry").onclick = () => { initAudio(); paused = false; doAction(1); };
+const graphics=()=>applyQuality(quality===1||quality===0&&(W<750||matchMedia('(pointer:coarse)').matches));
+const gyro=motionAim(pov,()=>!paused&&lastState?.phase===1&&pov.active&&!lab,()=>reflect());
+const reflect=setUpSettings({graphics,mix,gyro,benchmark(){
+  if(lastState?.phase===1){
+    const b=$('start-benchmark');
+    if(b.dataset.armed!=='1'){
+      b.dataset.armed='1';b.textContent='END RUN AND OPEN ARENA?';
+      setTimeout(()=>{b.dataset.armed='';b.textContent='OPEN BENCHMARK'},4000);
+      return;
+    }
+  }
+  location.assign('?arena=1');
+}});
+$('swap-side').onclick=()=>{if(!paused&&pov.mode===2){$('side-setting').click();$('swap-side').classList.toggle('reversed',pov.side<0)}};
+$('swap-side').classList.toggle('reversed',pov.side<0);
+document.getElementById("btn-deploy").onclick = () => { initAudio(); if(prefs.gyro!=='Off')gyro();paused = false;doAction(1); };
+document.getElementById("btn-retry").onclick = () => { initAudio(); if(prefs.gyro!=='Off')gyro();paused = false;doAction(1); };
 document.getElementById("btn-resume").onclick = () => togglePause();
 document.getElementById("btn-quit").onclick = () => goHangar();
 document.getElementById("btn-menu").onclick = () => goHangar();
@@ -1331,7 +1377,7 @@ for(const id of ['btn-dash','power','jump','gun-info']){
   control.onclick=e=>{if(!e.detail||e.pointerType==='mouse'||e.pointerType==='pen')activate()};
 }
 $('sound').onclick = $('mute-btn').onclick = () => {
-  muted = !muted;
+  muted = !muted;mix();
   $('audio-setting').textContent=$('sound').textContent=muted?'SOUND OFF':'SOUND ON';
   if(muted){storm?.stop();storm=null}
   else{initAudio();if(!storm)playSample('storm',.19)}
@@ -1343,7 +1389,7 @@ function fmtClock(sec) {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-let previousRoll=-1;
+let previousRoll=-1,previousHp=0;
 const hudLabels=new Map();
 function label(el,value){
   if(hudLabels.get(el)===value)return;
@@ -1351,6 +1397,9 @@ function label(el,value){
   el.textContent=value;
 }
 function syncUI(st) {
+  if(lab){st.stage=3;st.earned=0}
+  if(prefs.haptics&&st.phase===1&&st.hp<previousHp&&!lab)navigator.vibrate?.(16);
+  previousHp=st.hp;
   ops.update(st);
   if(pov.active&&st.phase===1){
     const [mx,my]=getMoveVec(),length=Math.hypot(mx,my);
@@ -1381,11 +1430,11 @@ function syncUI(st) {
   const sector=st.district;
   const action=sector===8&&st.objectiveDone===2?'Vent the core':goals[sector];
   const complete=st.objectiveDone>=st.objectiveGoal;
-  const order=st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
+  const order=lab?'Training  /  No rewards':st.stage===2?(st.startDistrict===255?'Secured · '+WEAPONS[sector+10].name+' unlocked':'District secured'):
     st.stage===1?(st.bossHp<st.bossMaxHp*.5?'Enraged  /  ':'Defeat the ')+bosses[sector]:
     complete?'Hold relay '+(st.relay>0?Math.floor(100*st.relay)+'%':'to call boss')+' or wait '+fmtClock(Math.ceil(Math.max(0,(st.blitz?42:100)-st.districtTime))):
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
-  const title=(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
+  const title=lab?'OVERPASS  /  ARENA':(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
   if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
@@ -1560,7 +1609,13 @@ function render3DFrame(st, dt) {
   const isMoving = speedSq > 80 && st.phase === 1;
 
   const preview=st.phase===0;
-  bay(preview);
+  st.lookOffset=hangarAngle;
+  st.reduced=prefs.reduce;
+  st.fovOffset=prefs.fov;
+  st.reticle=prefs.reticle;st.cross=prefs.cross;
+  st.danger=prefs.palette==='Blue and gold'?'#ffc73b':prefs.palette==='Purple and lime'?'#d482ff':'#ff4939';
+  const less=safeMode||prefs.battery||prefs.particles==='Reduced'||prefs.particles==='Auto'&&low;
+  bay(preview,prefs.still||prefs.reduce);
   scene.fog.density=preview?.057:.009;
   scene.fog.color.setHex(preview?0x142631:0x0d1924);
   scene.background.copy(scene.fog.color);
@@ -1582,13 +1637,15 @@ function render3DFrame(st, dt) {
     scene.fog.density=[.012,.011,.016,.015,.018,.014,.011,.012,.016][st.district];
     scene.fog.color.setHex([0x8395a2,0x99918b,0x85a6ab,0xac7255,0x617f93,0x78799c,0xaf9679,0x957b84,0x688987][st.district]);
   }
+  st.weather=lab?.weather||0;
+  if(st.weather===2)scene.fog.density=.052;
   actors.update(st,dt,low);
   if(!preview){
-    decor?.update(st,dt,low);
+    decor?.update(st,dt,less);
     if(city.userData.statics)batchRoadFurniture(city);
   }
   // Steep 2.5D Telephoto Diorama Camera (FOV 33 from [hx, 26.5, hz + 20.5])
-  const shk = st.shakeT > 0 ? st.shakeT * 0.55 : 0;
+  const shk = st.shakeT > 0 ? st.shakeT * 0.55 * (prefs.reduce?0:prefs.shake/100) : 0;
   const sx = shk > 0 ? (Math.random() - 0.5) * shk : 0;
   const sz = shk > 0 ? (Math.random() - 0.5) * shk : 0;
   if (st.phase === 0) {
@@ -1614,10 +1671,12 @@ function render3DFrame(st, dt) {
   const held=pov.update(st,dt,actors.held);
   drops.update(st);
   camera.updateMatrixWorld();
-  fx.update(st,dt,held,low);
+  fx.update(st,dt,held,less);
+  renderer.info.autoReset=false;renderer.info.reset();
   renderer.render(scene, camera);
   pov.renderWeapon(renderer,st);
   const view=['wide','close','third','first'][pov.mode];
+  teach(!lab&&prefs.tips&&!preview?pov.mode:-1);
   if(!st.blending&&elHud.dataset.view!==view)elHud.dataset.view=view;
 
   // --- 2D Tactical Overlay ---
@@ -1663,7 +1722,7 @@ function render3DFrame(st, dt) {
   // Floating Damage Numbers
   ovCtx.font = "900 13px system-ui, sans-serif";
   ovCtx.textAlign = "center";
-  for (let i = 0; i < st.popups.length; i++) {
+  for (let i = 0; prefs.numbers && i < st.popups.length; i++) {
     const dp = st.popups[i];
     projVec.set(dp.x * S, 2.3 + (1 - dp.a) * 1.2, dp.y * S).project(camera);
     if (Math.abs(projVec.z)>1||Math.abs(projVec.x)>1.15||Math.abs(projVec.y)>1.15) continue;
@@ -1693,7 +1752,9 @@ function render3DFrame(st, dt) {
   for (let i = 0; i < st.zombies.length; i++) {
     const z = st.zombies[i];
     ovCtx.fillStyle = z.kind === 6 ? "#facc15" : z.kind === 5 ? "#c084fc" : "#ef4444";
+    if(z.kind<5)ovCtx.fillStyle=st.danger;
     const s2 = z.kind >= 5 ? 4.8 : 2.2;
+    if(z.kind>=5)ovCtx.strokeRect(rx+z.x*sxm-3,ry+z.y*sym-3,6,6);
     ovCtx.fillRect(rx + z.x * sxm - s2 * 0.5, ry + z.y * sym - s2 * 0.5, s2, s2);
   }
   ovCtx.fillStyle = "#38bdf8";
@@ -1726,7 +1787,7 @@ const loaderEl = document.getElementById("loader");
 const fpsEl = document.getElementById("fps-txt");
 
 ldBar.style.width = "60%";
-loadWasm().then((exports) => {
+loadWasm().then(async (exports) => {
   ldBar.style.width = "100%";
   ldStatus.textContent = "Ready — Select Your 3D Survivor";
   wasm = exports;
@@ -1743,7 +1804,13 @@ loadWasm().then((exports) => {
     if(Number.isInteger(id))doAction(2,id);
     if(Number.isInteger(kit))doAction(9,kit);
   }catch{}
+  // Prepare the hangar shaders while the loader still covers the canvas.
+  performance.mark('shader-start');
+  bay(true);city.visible=false;actors.update(lastState,1/60,low);
+  await renderer.compileAsync(scene,camera);
+  performance.measure('shader-warmup','shader-start');
   render3DFrame(lastState,1/60);
+  performance.measure('hangar-ready',{start:0,end:performance.now()});
   window.readyDZ=true;
 
   setTimeout(() => loaderEl.classList.add("hide"), 200);
@@ -1754,6 +1821,27 @@ loadWasm().then((exports) => {
   // WASM frame encodes, HUD passes and aim queries for a single 60 Hz pose.
   const tick=1/60;
 
+  if(new URLSearchParams(location.search).get('arena')==='1'){
+    const {arena}=await import('./arena.js');
+    renderer.info.autoReset=false;
+    lab=arena({weapons:WEAPONS,pov,renderer,state:()=>lastState,
+      reset(c){
+        paused=false;elPause.classList.remove('show');resetInput();pendingCues.length=0;
+        tickDebt=0;renderedTime=-1;lastT=performance.now();
+        pov.restart(c.view);labelCamera();autoAttack=false;showFireMode();
+        doAction(16,c.seed,c.count*256+c.kind*32+c.weapon);
+      },
+      step(dt,x,y,a,fire){
+        const span=wasm.dz_step(handle,dt,x,y,a,2+Number(fire),0);
+        const next=decodeFrame(wasm.memory.buffer,span);
+        if(next.cues.length)pendingCues.push(...next.cues);
+        lastState=next;
+      }
+    });
+    lastState.stage=3;syncUI(lastState);
+    window.arenaReports=lab.results;
+  }
+  let renderDebt=0;
   function loop(now) {
     const elapsed=Math.max(.001,(now-lastT)/1000);
     let dt=Math.min(.15,elapsed);
@@ -1762,7 +1850,7 @@ loadWasm().then((exports) => {
     if (fpsTimer >= 0.5) {
       const fps=fpsFrames/fpsTimer;
       if(fpsFrames)label(fpsEl,Math.round(fps)+' FPS');
-      if(quality===0&&!safeMode&&lastState.phase===1&&!paused&&lastState.runTimeS>2){
+      if(!lab&&prefs.scale===100&&!prefs.battery&&prefs.fps==='60'&&quality===0&&!safeMode&&lastState.phase===1&&!paused&&lastState.runTimeS>2){
         // Wait for sustained pressure, not a single WebGL compile or tab switch.
         slow=fps<(low?37:40)?slow+1:0;
         fast=fps>55?fast+1:0;
@@ -1780,7 +1868,10 @@ loadWasm().then((exports) => {
     }
 
     if (lastState) {
-      if (lastState.phase === 1 && !paused) {
+      if(lab?.running&&!paused){
+        lab.advance(now);
+        lastState.cues=pendingCues.splice(0);syncUI(lastState);
+      }else if (lastState.phase === 1 && !paused) {
         tickDebt+=dt;
         const steps=Math.floor((tickDebt+.000001)/tick);
         if(!steps){requestAnimationFrame(loop);return}
@@ -1808,15 +1899,23 @@ loadWasm().then((exports) => {
       if(!paused&&lastState.phase===0){
         renderedTime=-1;
         menuTime+=dt;
-        if(menuTime>=1/30-.00001||gallery.open){
-          render3DFrame(lastState,menuTime);
+        if(menuTime>=(prefs.still||prefs.battery?.125:1/30)-.00001||gallery.open){
+          render3DFrame(lastState,prefs.still&&!gallery.open?0:menuTime);
           menuTime=0;
         }
       }else if(!paused&&lastState.phase===1&&lastState.timeS!==renderedTime){
+        const interval=1/(prefs.battery?30:Number(prefs.fps));
+        renderDebt+=dt;
+        if(!lab&&interval>tick&&renderDebt+.00001<interval){
+          if(lastState.cues.length)pendingCues.push(...lastState.cues);
+          requestAnimationFrame(loop);return;
+        }
+        renderDebt=Math.max(0,renderDebt-interval)%interval;
         fpsFrames++;
         const elapsed=lastState.timeS-renderedTime;
         render3DFrame(lastState,elapsed>0&&elapsed<.16?elapsed:dt);
-        renderedTime=lastState.timeS;
+        renderedTime=lastState.timeS;lab?.sample(now);
+        if(prefs.monitor)graph(now,renderer.info.render.calls);
       }
     }
     requestAnimationFrame(loop);
