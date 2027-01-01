@@ -139,10 +139,18 @@ priv fn begin_city(mut g:Game) {
     g.target_y=1278.0
     g.target_r=48.0
     g.objective_goal=2u8
+    build_city_blocks(mut g)
+}
+
+// Both deployment and restore build this data from the versioned layout.
+priv fn build_city_blocks(mut g:Game) {
     g.director.cells=Vec.filled(65u64*65u64,0u64)
     for key in 0u64..36u64 {
         g.blocks.starts.push(g.obstacles.len())
         for o in city_lot(key) {g.obstacles.push(o)}
+        if (key==9u64 || key==13u64 || key==14u64) && (g.blocks.doors & (1u8 << room_index(key.to_u8())))!=0u8 {
+            g.obstacles[g.blocks.starts[key]+4u64]=shutter(key.to_u8(),true)
+        }
     }
     g.blocks.starts.push(g.obstacles.len())
     stream_city(mut g)
@@ -168,6 +176,7 @@ priv fn city_tick(mut g:Game,dt:f32) {
     g.target_progress=g.exit_ticks.to_f32()/720.0
     if g.exit_ticks==720u32 {
         g.objective_done=2u8
+        g.extraction_id=g.expedition_id
         g.phase=PHASE_EXTRACTED
     }
 }

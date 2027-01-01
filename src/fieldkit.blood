@@ -147,9 +147,13 @@ priv fn load_mass(g:Game) -> u32 {
     total
 }
 
-priv fn stow(mut g:Game,i:u64) -> bool {
+priv fn stack_limit(i:u64) -> u8 {
     let limit=[4u8,3u8,3u8,4u8,12u8,10u8,3u8,3u8]
-    if g.kit.count[i]>=limit[i] {return false}
+    limit[i]
+}
+
+priv fn stow(mut g:Game,i:u64) -> bool {
+    if g.kit.count[i]>=stack_limit(i) {return false}
     g.kit.count[i]+=1u8
     if load_mass(g)>80u32 {g.kit.count[i]-=1u8;return false}
     true

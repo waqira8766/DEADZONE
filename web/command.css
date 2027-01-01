@@ -35,6 +35,8 @@
 #city-route b{font:20px Anton;text-transform:uppercase;letter-spacing:.04em}
 #city-route small{display:block;color:#d4e8e4;font:16px/1.2 Barlow;letter-spacing:0}
 #city-route em{margin-left:auto;color:var(--mint);font:11px/1.5 Plex;white-space:nowrap;text-align:right;text-transform:uppercase}
+#city-status[data-state=saved]{color:var(--mint)!important}
+#city-status[data-state=error]{color:#ffc58d!important}
 #mode:disabled:before{content:''}
 #mode:disabled{opacity:1;color:var(--mint)}
 .map-blurb{color:#d7e7e3;line-height:1.32;font-size:16px}

@@ -434,7 +434,8 @@ export function perspective(scene,camera){
     set sensitivity(value){sensitivity=cap(value,.4,1.8)},get side(){return sideSign},set side(v){sideSign=v<0?-1:1},
     get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return mode>=2},
     restart(i){mode=i;yaw=0;pitch=-.06;zoom=0;lastMode=-1;blend=1;impact=0;prev=0;distance=4},
-    face(a){yaw=a;pitch=-.06},
+    get pitch(){return pitch},
+    face(a,tilt=-.06){yaw=a;pitch=tilt},
     skyAt(lens){sky.position.copy(lens.position)},
     begin,target,next(){setMode((mode+1)%4)},move,look,update,renderWeapon,overlay};
 }

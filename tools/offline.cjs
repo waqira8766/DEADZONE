@@ -28,7 +28,24 @@ const assert=require('node:assert/strict');
     await page.waitForSelector('#hud.show #pack',{timeout:30000});
     await page.tap('#pack');await page.tap('[data-tab="3"]');
     assert.equal(await page.locator('.formula section').count(),8);
+    assert.ok((await page.reload()).fromServiceWorker());
+    await wait();
+    const deploy=async resume=>{
+      await page.tap('#route');await page.tap('#city-route');
+      assert.equal(/RESUME CITY/i.test(await page.innerText('#btn-deploy')),resume);
+      await page.tap('#btn-deploy');
+      await page.waitForSelector('#hud.show #pack',{timeout:30000});
+      await page.tap('#pause-btn');
+      await page.waitForSelector('#ov-pause.show #city-status[data-state=saved]');
+    };
+    await deploy(false);
+    assert.ok((await page.reload()).fromServiceWorker());
+    await wait();
+    await deploy(true);
+    await page.tap('#btn-quit');
+    await page.waitForSelector('#menu-screen.show');
+    assert.match(await page.innerText('#btn-deploy'),/RESUME CITY/i);
     assert.deepEqual(errors,[]);
-    console.log('PASS offline reload, deployment and fusion library · '+files.length+' cached files');
+    console.log('PASS offline reload, deployment, fusion library and City save/restore · '+files.length+' cached files');
   }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

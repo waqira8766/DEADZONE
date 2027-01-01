@@ -369,7 +369,7 @@
   <button id="city-route" aria-pressed="false">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V12l8-3v18m0-18V5l11-2v14m0-8 7 3v6M2 27h11M6 16h1m-1 4h1m8-11h3m-3 5h3m-3 5h2"/><path d="M17 25h12m-5-5 5 5-5 5"/></svg>
     <span><b>City / Overpass</b><small>Search Night Mart. Hold either exit for 12s.</small></span>
-    <em>Trial run<br>No saves</em>
+    <em id="city-slot">Local<br>Autosave</em>
   </button>
   <button id="sandbox-open">PRACTICE SANDBOX  /  NO REWARDS ›</button>
   <button id="contracts-open">BOSS RUSH   /   LAST STAND   /   DAILY ›</button>
@@ -392,7 +392,7 @@
 
 <div class="modal" id="ov-pause">
   <div class="modal-card" style="max-width:360px">
-    <div class="kicker">PAUSED</div>
+    <div class="kicker" id="city-status" role="status">PAUSED</div>
     <h2 style="margin:0 0 16px;font-size:26px">COMBAT PAUSED</h2>
     <p id="pause-ability"></p>
     <button id="photo-open" class="option">PHOTO MODE</button>
@@ -462,6 +462,7 @@ import {contracts,missions} from './contracts.js';
 import {radar} from './radar.js';
 import {atlas} from './atlas.js';
 import {records} from './records.js';
+import {cityJournal} from './saves.js';
 import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
 import {startScore} from './score.js';
 import {tactical} from './tactical.js';
@@ -1157,7 +1158,7 @@ let closeCamera=false,trigger=false,crowdZoom=1;
 const stageAudio=soundStage();
 const station=fieldStation({T:THREE,scene,camera,action:doAction,atmosphere,state:()=>lastState,
   ready:()=>!paused&&!photo.active,weapons:WEAPONS,icon:i=>ICONS[weaponCard(i)],pause(on){
-    resetInput();paused=on;
+    resetInput();paused=on;if(on)saveEncounter();
   }});
 const cameraButton=$('camera-mode');
 function labelCamera(){
@@ -1238,21 +1239,72 @@ const routeMap=atlas({state:()=>lastState,names:sectors,goals,bosses,weapons:WEA
 const record=records(WEAPONS,HERO_PROFILES,sectors,prefs,getBest);
 const ops=operations((...args)=>{if(!paused)doAction(...args)});
 const pendingCues=[];
-let queuedDeploy=0;
+let queuedDeploy=0,journal=null,hangarHandle=0n,nextSave=0,savedFrame=null,saving=null;
+function cityStatus(state,message){
+  const el=$('city-status');
+  el.dataset.state=state;
+  el.textContent=message;
+}
+function citySlot(){
+  $('city-slot').innerText=!journal?'Save unavailable':journal.active?
+    (journal.recovered?'Recovered':'Resume')+'\n'+HERO_PROFILES[journal.current.hero].name.split(' ')[0]:'Local\nAutosave';
+}
+function saveEncounter(){
+  const st=lastState;
+  if(!st?.city||!st.phase||lab)return Promise.resolve(true);
+  if(savedFrame===st)return saving;
+  nextSave=st.runTimeS+30;
+  if(!journal){
+    cityStatus('error','Storage unavailable · session only');
+    return Promise.resolve(false);
+  }
+  savedFrame=st;
+  cityStatus('writing','Saving Overpass…');
+  saving=journal.save(handle,st.phase,pov.mode,pov.yaw,pov.pitch).then(()=>{
+    citySlot();
+    if(savedFrame===st)cityStatus('saved','Overpass · saved on device');
+    return true;
+  }).catch(e=>{
+    console.warn('City checkpoint:',e.message);
+    if(savedFrame===st){
+      savedFrame=null;
+      cityStatus('error',journal.active?'Save failed · previous save kept':'Save failed · session only');
+      if(st.phase===3||st.phase===5)$('haul').textContent='SAVE FAILED · RETRY BEFORE LEAVING';
+    }
+    return false;
+  });
+  return saving;
+}
+function resumeEncounter(){
+  const restored=wasm.dz_new(1);
+  const span=journal.restore(restored);
+  if(!span){wasm.dz_free(restored);$('city-slot').innerText='Restore failed';return}
+  hangarHandle=handle;handle=restored;
+  resetInput();pendingCues.length=0;
+  const st=decodeFrame(wasm.memory.buffer,span);
+  aimAngle=st.aim;lastState=st;savedFrame=st;nextSave=st.runTimeS+30;
+  pov.restart(journal.current.camera);pov.face(journal.current.yaw,journal.current.pitch);labelCamera();showFireMode();
+  saving=Promise.resolve(true);
+  cityStatus('saved',journal.recovered?'Previous checkpoint restored':'Overpass · saved on device');
+  syncUI(st);render3DFrame(st,0);
+}
 function doAction(kind, a1 = 0, a2 = 0) {
   if(lab?.running&&kind!==16)return;
   if (!wasm) return;
   if(kind===1&&lastState?.phase===0){
-    if(!actors.available(lastState.heroId)){
+    const resume=lastState.city&&journal?.active;
+    const selected=resume?journal.current.hero:lastState.heroId;
+    if(!actors.available(selected)){
       if(!queuedDeploy){
-        const hero=lastState.heroId;
+        const hero=lastState.heroId,route=lastState.startDistrict;
         queuedDeploy=setTimeout(()=>{
           queuedDeploy=0;
-          if(lastState.phase===0&&lastState.heroId===hero&&!document.hidden&&!document.querySelector('dialog[open]'))doAction(1);
+          if(lastState.phase===0&&lastState.heroId===hero&&lastState.startDistrict===route&&!document.hidden&&!document.querySelector('dialog[open]'))doAction(1);
         },80);
       }
       return;
     }
+    if(resume){resumeEncounter();return}
     const [lo,hi]=configuration(prefs);
     wasm.dz_action(handle,20,lo,hi);
   }
@@ -1262,6 +1314,7 @@ function doAction(kind, a1 = 0, a2 = 0) {
     if(st.cues.length&&st.phase===1)pendingCues.push(...st.cues);
     if(!st.phase)pendingCues.length=0;
     playSfx(st.sfx1, st.sfx2,st.activeGun); lastState = st; syncUI(st);
+    if(st.city&&st.phase&&(kind===1||kind===6||kind===11||paused))saveEncounter();
   }
 }
 const pad=controller(prefs,pov,setFocus,station,prone);
@@ -1420,6 +1473,7 @@ const perks=['+15% weapon damage','+18% speed, 24% crit and faster dash','18% fa
 const gate=[0,0,0,0,2,4];
 function showKit(st){
   const grid=$('hero-grid');
+  const resume=st.city&&journal?.active;
   if(!grid.children.length) HERO_PROFILES.forEach((hero,id)=>{
     const button=document.createElement('button');
     button.className='h-btn';
@@ -1428,11 +1482,11 @@ function showKit(st){
   });
   HERO_PROFILES.forEach((hero,id)=>{
     const button=grid.children[id];
-    button.disabled=unlocks<gate[id];
+    button.disabled=resume||unlocks<gate[id];
     button.classList.toggle('active',id===st.heroId);
     button.setAttribute('aria-pressed',String(id===st.heroId));
     const signs=['M4 4h16v9l-8 8-8-8z M8 8l4 4 4-4','M4 20L20 4l-2 6L9 19 M3 13l8 8 M4 4l6 6 M15 15l5 5','M14 2L5 14h6l-1 8 9-13h-6z','M13 2q1 6-5 9l-2-3q-6 12 6 14 14-2 3-16l-1 6-3-2','M9 3h6v6h6v6h-6v6H9v-6H3V9h6z','M12 2v6m0 8v6M2 12h6m8 0h6M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0'];
-    button.innerHTML='<svg viewBox="0 0 24 24"><path d="'+signs[id]+'"/></svg><span>'+hero.name.split(' ')[0]+'</span><small>'+(button.disabled?'CLEAR 0'+gate[id]:roles[id])+'</small>';
+    button.innerHTML='<svg viewBox="0 0 24 24"><path d="'+signs[id]+'"/></svg><span>'+hero.name.split(' ')[0]+'</span><small>'+(unlocks<gate[id]?'CLEAR 0'+gate[id]:roles[id])+'</small>';
   });
   $('kit').replaceChildren(new Option('Standard kit','255'),new Option('Random duo','254'));
   const free=st.startDistrict<9;
@@ -1444,6 +1498,8 @@ function showKit(st){
     $('kit').add(opt);
   });
   $('kit').value=st.starter;
+  $('kit').disabled=!!resume;
+  if(resume)$('kit').replaceChildren(new Option('Saved field kit','saved'));
   $('class-tag').textContent=roles[st.heroId];
   $('pedestal-lbl').textContent=HERO_PROFILES[st.heroId].name.split(' ')[0];
   const guns=st.starter===254?"Random weapon + drone or blades":WEAPONS.filter((w,i)=>st.wepLv[i]).map(w=>w.name).join(' + ');
@@ -1451,7 +1507,8 @@ function showKit(st){
   $('campaign-count').textContent=unlocks+' / 9 CLEARED';
   $('campaign').classList.toggle('chosen',!free&&!st.city);
   $('city-route').setAttribute('aria-pressed',String(st.city));
-  $('btn-deploy').firstChild.nodeValue=st.city?'ENTER CITY ':free?'PLAY  0'+(st.startDistrict+1)+' ':'DEPLOY ';
+  $('btn-deploy').firstChild.nodeValue=resume?'RESUME CITY ':st.city?'ENTER CITY ':free?'PLAY  0'+(st.startDistrict+1)+' ':'DEPLOY ';
+  if(resume)$('hero-trait-box').textContent=(journal.recovered?'Recovered checkpoint':'Saved encounter')+' · '+HERO_PROFILES[journal.current.hero].name;
   $('route').lastChild.nodeValue=st.city?'OVERPASS':free?'MAP 0'+(st.startDistrict+1):'DISTRICTS';
   $('route').classList.toggle('selected',free||st.city);
   $('mode').disabled=st.city;
@@ -1494,11 +1551,25 @@ function resetInput(){
 function togglePause(){
   if(lastState?.phase!==1)return;
   lab?.abort();resetInput();paused=!paused;elPause.classList.toggle('show',paused);
+  if(paused){
+    if(lastState.city)saveEncounter();
+    else cityStatus('idle','Paused');
+    $('btn-quit').textContent=lastState.city&&journal?'SAVE & RETURN TO HANGAR':'RETURN TO HANGAR';
+  }
 }
-function goHangar(){
+async function goHangar(){
   if(lab){location.replace(location.pathname);return}
+  const st=lastState;
+  if(st.city&&journal){
+    const ok=await saveEncounter();
+    if(lastState!==st||st.phase===1&&!paused)return;
+    if(!ok&&!confirm('Could not save Overpass. Leave and lose changes since the last checkpoint?'))return;
+  }
+  if(hangarHandle){wasm.dz_free(handle);handle=hangarHandle;hangarHandle=0n}
+  savedFrame=null;
   paused=false;resetInput();elPause.classList.remove('show');doAction(4);
 }
+window.addEventListener('pagehide',()=>{if(lastState?.phase===1||lastState?.phase===2)saveEncounter()});
 window.addEventListener('blur',()=>{
   resetInput();
   if(!paused&&lastState?.phase===1)togglePause();
@@ -1506,6 +1577,7 @@ window.addEventListener('blur',()=>{
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     resetInput();if(!paused&&lastState?.phase===1)togglePause();
+    if(lastState?.phase===1||lastState?.phase===2)saveEncounter();
     audioCtx?.suspend().catch(()=>{});
   }else audioCtx?.resume().catch(()=>{});
 });
@@ -1618,6 +1690,11 @@ function label(el,value){
   el.textContent=value;
 }
 function syncUI(st) {
+  // Preview the returning survivor without overwriting the campaign loadout.
+  if(st.city&&!st.phase&&journal?.active){
+    st.heroId=journal.current.hero;
+    st.starter=journal.current.gun;
+  }
   if(lab){st.stage=3;st.earned=0}
   if(prefs.haptics&&st.phase===1&&st.hp<previousHp&&!lab)navigator.vibrate?.(16);
   previousHp=st.hp;
@@ -1810,6 +1887,7 @@ function syncUI(st) {
       document.getElementById("go-kills").textContent = st.kills;
     }
   }
+  if(st.city&&st.phase&&savedFrame!==st&&(st.phase!==1||st.runTimeS>=nextSave))saveEncounter();
 }
 
 // --- 60 FPS 3D Diorama Scene Update ---
@@ -2004,6 +2082,8 @@ loadWasm().then(async (exports) => {
 
   const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
   handle = wasm.dz_new(seed);
+  try{journal=await cityJournal(wasm)}catch(e){console.warn('City storage unavailable:',e.message)}
+  citySlot();
   const initSpan = wasm.dz_step(handle, 0.016, 0, 0, 0, 0, 0);
   lastState = decodeFrame(wasm.memory.buffer, initSpan);
   if (!lastState) throw Error("Unable to initialize simulation");

@@ -53,6 +53,13 @@ const path=require('node:path');
       await route.fulfill({response,body});
     });
     async function start(){
+      // These are three independent deployments, each from a clean City slot.
+      if(p.url()!=='about:blank'){
+        const session=await p.context().newCDPSession(p);
+        await p.goto('about:blank');
+        await session.send('Storage.clearDataForOrigin',{origin:new URL(process.argv[2]).origin,storageTypes:'indexeddb'});
+        await session.detach();
+      }
       await p.goto(new URL('index.html',process.argv[2]).href);
       await p.waitForFunction(()=>window.walk&&document.querySelector('#loader.hide'),null,{timeout:60000});
       await p.tap('#route');await p.tap('#city-route');await p.tap('#btn-deploy');

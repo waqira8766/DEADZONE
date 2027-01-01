@@ -2,7 +2,7 @@
 
 **Decision:** Ek persistent, offline city banao. Safehouse se niklo, apna route chuno, supplies dhundo aur decide karo ki abhi loot secure karna hai ya boss territory mein aur aage jaana hai.
 
-**Baseline:** Local v1.14.0 (`4f88168`), 1 January 2027. **Status:** Implementation chal rahi hai. Unchecked items aur combat multipliers abhi targets hain.
+**Baseline:** Local v1.14.0 (`4f88168`), 1 January 2027. **Status:** C1 web checkpoint · 7/20 tasks (35%). Unchecked items aur combat multipliers abhi targets hain.
 
 **Architecture:** Blood 0.0.28 mein 60 Hz authoritative simulation, WASM ke through browser aur Android WebView mein same rules. Three.js rendering, SVG/CSS controls, Web Audio aur local persistence existing client mein. [Build guide](README.md) · [Runtime notes](docs/ecosystem.md) · [Controls](docs/playing.md)
 
@@ -46,7 +46,7 @@ Existing six characters aur source sheets preserve karo. Jobs 0001–0036 dubara
 |---|---|
 | Blood | `src/game.blood`, `src/wasm.blood`: simulation tick, combat, world IDs, valid actions aur game state. Client se intent lo; damage, loot aur traversal Blood decide kare. |
 | World streaming | Proposed `src/world.blood` + `web/stream.js`: deterministic chunk layout, collision aur render descriptors. Static geometry sirf chunk change par send karo. |
-| Persistence | Proposed `src/world_save.blood` + `web/saves.js`: versioned snapshot, IndexedDB transaction, last-good recovery. Existing profile keys preserve karo. |
+| Persistence | `src/world_save.blood` + `web/saves.js`: versioned snapshot, IndexedDB transaction, last-good recovery. Existing profile keys preserve karo. |
 | Bloodlathe / blood-meshoptimizer | Approved sheets se props aur rigs. Mesh optimization se pehle aur baad silhouette, skin weights, animation aur render cost compare karo. |
 | Bloodshot | Optional offline renders for loading aur extraction. Live boss ka actual model aur camera gameplay client mein rakho. |
 | Blood-web / Blood Watch | Isolated SVG HUD prototype mein framework aur minimal DOM bridge patterns compare karo. Input latency, bundle size aur offline reliability measure karo. |
@@ -98,9 +98,11 @@ Har checkbox ek independently reviewable deliverable hai. Pehle failing test ya 
 
 ### Phase C — Survival aur persistence
 
-- [ ] **C1. Save schema:** `src/world_save.blood`, `web/saves.js`. Seed, layout version, tick, RNG state, player, entities, objectives, inventory, world deltas aur extraction IDs serialize karo. New slot validate karke active pointer switch karo. Corrupt newest snapshot, quota failure aur interrupted write par previous valid save restore karo.
+- [x] **C1. Save schema:** `src/world_save.blood`, `web/saves.js`. Seed, layout version, tick, RNG state, player, entities, objectives, inventory, world deltas aur extraction IDs serialize karo. New slot validate karke active pointer switch karo. Corrupt newest snapshot, quota failure aur interrupted write par previous valid save restore karo.
 - [ ] **C2. Loot economy:** `src/fieldkit.blood`, `src/infection.blood`, `web/field.js`. Searchable drawers, vehicle trunks, limited ammo, medkits, bleeding, infection treatment aur slot capacity. Full bag mein rejected pickup world se disappear nahi hona chahiye.
 - [ ] **C3. Mission:** `src/operations.blood`, `src/extraction.blood`, `web/operations.js`. Section 1 ka generator, pharmacy aur two exits complete karo. Proposed `tools/city.cjs` mein death, bag recovery, second death, countdown cancel, successful extraction, reload aur repeated reward attempt test karo.
+
+**C1 evidence:** Web build `5aefff364513dd49d3dd` par 122/122 native tests pass hue. `tools/checkpoint.mjs` mein 300 frames byte-for-byte match hue aur 150 restores par WASM memory 1,376,256 bytes rahi. Packaged build mein `tools/persistence.cjs` ne Night Mart, exit timer, basement loot, first-person aim, 30-second autosave, background pause aur campaign isolation verify kiye. Quota failure, interrupted write aur damaged latest slot ke baad pichhli fight restore hui. `tools/offline.cjs` mein network band karke City save, reload aur resume pass hue. Local captures: `dist/phase-c/c1/final/`. Save isi browser aur site tak limited hai. Death ya extraction ke baad naya run shuru hota hai; stash aur recovery bag abhi pending hain.
 
 ### Phase D — Horde aur boss combat
 

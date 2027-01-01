@@ -1,12 +1,14 @@
 # DEADZONE Extraction handover
 
-Local build 1.14.0 · 1 January 2027 · Android version code 20
+City web preview · 1 January 2027 · Previous Android baseline 1.14.0 (version code 20)
 
 [Play](https://waqira8766.github.io/DEADZONE/) · [Latest published release](https://github.com/waqira8766/DEADZONE/releases/latest) · [Build guide](README.md) · [Controls](docs/playing.md) · [Roadmap](List.md) · [Image jobs](prompt.md)
 
 ## Start here
 
-Check the latest instructions, Git status and current files first. Work directly on main in waqira8766/DEADZONE. No forks or feature branches. Preserve unrelated work, stage specific paths, commit logical changes and verify the remote SHA. Keep commits local if authentication fails. At packaging time, remote main was still at 95933e5. GitHub authentication was unavailable.
+Check the latest instructions, Git status and current files first. Work directly on main in waqira8766/DEADZONE. No forks or feature branches. Preserve unrelated work, stage specific paths, commit logical changes and verify the remote SHA. Keep commits local if authentication fails.
+
+**City checkpoint:** [Plan.md](Plan.md) tracks the open world separately from the older upgrade list. The 300 × 300 m Overpass prototype has four accessible buildings, two extraction points and a local save slot. `src/world_save.blood` validates checkpoints; `tools/city-codec.py` generates the paired binary readers and writers. The browser keeps the two most recent checkpoints in IndexedDB. Finishing an encounter retires both active copies. Campaign transfers exclude City. The next City work is C2 (loot and treatment), then C3 (missions, death bags and rewards). The Android baseline predates the web preview.
 
 The project is an existing single-player mobile and browser survival game. Preserve progression, saves, controls and working releases. The goal is responsive combat, readable enemy intent, convincing human movement, grounded environments and reliable extraction under swarm load. The owner wants visible results, brief updates about every five minutes during long jobs, actual model renders or gameplay captures, and a stable phone-shareable Pages URL. Temporary tunnels have had DNS failures. Check the Pages run and published build before calling a change live.
 
@@ -50,7 +52,7 @@ The incoming wide sheets were 2720×1530. Bloodlathe requires a 2:1 eight-view c
 1. If asked to continue the four characters, review the lineup and actual idle, walk, sprint, turn, hit and weapon poses in the game loader. Check for foot sliding, reversed movement, shoulder distortion, hands through weapons, floating caps and texture seams. Keep independent exports unless the owner requests runtime integration.
 2. For integration, decide whether Breacher and Engineer are skins or distinct roles. Engineer has carry and interact clips but lacks sprint, pistol, hit, roll and death clips. Breacher lacks roll and death. Define fallbacks or add compatible moves before use. Preserve existing IDs and saves. Check hero limits and unlock gates in src/game.blood, WASM serialization, UI profiles, rig arrays, selection, previews, scaling and offline caching together. Test loading during combat and corpse continuity.
 3. Reconcile [production manifest](docs/assets/production-manifest.json) and index with verified files when updating the asset ledger. Record standalone and integrated status separately. Reserve jobs 0001–0036 for the six existing characters.
-4. For general development, work one [roadmap](List.md) ID at a time. Prioritize the reported Android crash and sustained device checks when hardware is available. Without hardware, the next movement task is 039, cover leaning with muzzle obstruction checks.
+4. Follow the approved [City plan](Plan.md) for active development. Prioritize the reported Android crash and sustained device checks when hardware is available. Cover leaning remains item 039 in the [older upgrade list](List.md).
 
 ## Image and GLB workflow
 

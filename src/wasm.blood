@@ -146,6 +146,41 @@ pub fn dz_free(h: u64) {
     let _ = std.hot.try_box_drop<Slot>(h)
 }
 
+// JS copies the returned bytes immediately, before any other slot operation.
+// A rejected import can change the scratch buffer but never the live Game.
+@export("dz_city_save")
+pub fn dz_city_save(h:u64) -> u64 needs { FrameView } {
+    let .Some(s)=std.hot.try_box_take<Slot>(h) else {return 0u64}
+    let span=if save_city(s.game,mut s.out) {FrameView.bytes(s.out.view_of())} else {0u64}
+    std.hot.box_put(h,move s)
+    span
+}
+
+@export("dz_city_buffer")
+pub fn dz_city_buffer(h:u64,len:u32) -> u64 needs { FrameView } {
+    if len<20u32 || len.to_u64()>CITY_MAX_BYTES {return 0u64}
+    let .Some(s)=std.hot.try_box_take<Slot>(h) else {return 0u64}
+    s.out.clear()
+    s.out.resize(len.to_u64(),0u8)
+    let span=FrameView.bytes(s.out.view_of())
+    std.hot.box_put(h,move s)
+    span
+}
+
+@export("dz_city_restore")
+pub fn dz_city_restore(h:u64) -> u64 needs { FrameView } {
+    let .Some(s)=std.hot.try_box_take<Slot>(h) else {return 0u64}
+    let .Some(game)=read_city(s.out.view_of()) else {
+        std.hot.box_put(h,move s)
+        return 0u64
+    }
+    s.game=game
+    s.game.encode_frame(mut s.out)
+    let span=FrameView.bytes(s.out.view_of())
+    std.hot.box_put(h,move s)
+    span
+}
+
 // Read only after decoding a City frame: the next call reuses the slot's
 // output buffer. The layout is immutable for a given (version, seed).
 @export("dz_city_layout")

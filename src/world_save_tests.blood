@@ -1,0 +1,132 @@
+namespace deadzone
+
+test "City checkpoint resumes the same fight and next 180 ticks" {
+    let g=Game.new(1729u32)
+    select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    for _ in 0u64..94u64 {g.step(1.0/60.0,1.0,0.0,0.0,true)}
+    g.step(0.006,0.0,0.0,0.0,false)
+    let data=std.bytes.Bytes.new()
+    assert save_city(g,mut data)
+    let .Some(other)=read_city(data.view_of()) else {assert false;return}
+    assert other.city_tick_count==94u64 && other.fixed_debt==g.fixed_debt
+    assert other.rng==g.rng && other.zombies.len()==g.zombies.len()
+    assert other.obstacles.len()==g.obstacles.len() && other.blocks.focus==g.blocks.focus
+    let copy=std.bytes.Bytes.new()
+    for _ in 0u64..180u64 {
+        if g.phase==PHASE_LEVELUP {g.pick_upgrade(0u8);other.pick_upgrade(0u8)}
+        g.step(1.0/60.0,0.0,1.0,0.25,false)
+        other.step(1.0/60.0,0.0,1.0,0.25,false)
+        g.encode_frame(mut data);other.encode_frame(mut copy)
+        assert data.view_of()==copy.view_of()
+    }
+}
+
+test "City checkpoint keeps floor, opened doors, supplies and upgrade choices" {
+    let g=Game.new(120u32)
+    select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    g.px=2320.0;g.py=2430.0;stream_city(mut g)
+    use_room(mut g,1u8)
+    g.px=2395.0;use_room(mut g,4u8)
+    g.px=2500.0;g.py=2460.0;use_room(mut g,6u8)
+    g.blocks.searched=0x2000_0001u32
+    roll_upgrades(mut g);g.phase=PHASE_LEVELUP
+    let data=std.bytes.Bytes.new()
+    assert save_city(g,mut data)
+    let .Some(s)=read_city(data.view_of()) else {assert false;return}
+    assert s.blocks.floor==2u8 && s.blocks.doors==4u8 && s.blocks.caches==32u8
+    assert s.blocks.searched==g.blocks.searched && s.kit.count[1]==1u8
+    assert s.obstacles[s.blocks.starts[14]+4u64].h==12.0
+    assert s.phase==PHASE_LEVELUP && s.upg_opts[1]==g.upg_opts[1]
+    s.pick_upgrade(1u8);s.px=2395.0;s.py=2430.0;use_room(mut s,5u8)
+    assert s.blocks.floor==0u8 && s.elevation==0.0
+}
+
+test "City checkpoint rejects foreign, truncated, damaged and unsafe saves" {
+    let g=Game.new(19u32)
+    let data=std.bytes.Bytes.new()
+    assert !save_city(g,mut data)
+    g.start_run()
+    assert !save_city(g,mut data)
+    g.hangar();select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    assert save_city(g,mut data)
+    let n=data.len()
+    for end in [0u64,1u64,15u64,24u64,n/2u64,n-1u64] {
+        assert read_city(data.view_of()[0..end]).is_none()
+    }
+    data.put_u32_le(8u64,LAYOUT_VERSION+1u32)
+    let crc=std.hash.crc32(data.view_of()[0..n-4u64])
+    data.put_u32_le(n-4u64,crc)
+    assert read_city(data.view_of()).is_none()
+    data.put_u32_le(8u64,LAYOUT_VERSION)
+    data.put_u32_le(n-4u64,0u32)
+    assert read_city(data.view_of()).is_none()
+    g.active_gun=255u8
+    assert !save_city(g,mut data) || read_city(data.view_of()).is_none()
+    g.active_gun=0u8;g.kit.using_item=255u8;g.kit.heal=0.5
+    assert !save_city(g,mut data) || read_city(data.view_of()).is_none()
+}
+
+test "City checkpoint rejects invalid inventory, timer and non-finite inputs" {
+    let g=Game.new(19u32)
+    select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    let data=std.bytes.Bytes.new()
+    g.kit.count[0]=5u8
+    assert !save_city(g,mut data)
+    g.kit.count[0]=1u8
+    g.exit_ticks=200u32
+    assert !save_city(g,mut data)
+    g.exit_ticks=0u32
+    g.p_aim=std.f32.from_bits(0x7fc00000u32)
+    assert !save_city(g,mut data) || read_city(data.view_of()).is_none()
+}
+
+test "City checkpoint completes a reserved dressing and a thrown grenade once" {
+    let g=Game.new(47u32)
+    select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    g.p_hp=70.0;g.px=500.0;g.py=500.0;stream_city(mut g)
+    expose(mut g,40u16)
+    treat(mut g,0u64)
+    kit_tick(mut g,0.7)
+    let data=std.bytes.Bytes.new()
+    assert save_city(g,mut data)
+    let .Some(s)=read_city(data.view_of()) else {assert false;return}
+    assert s.kit.heal>0.0 && s.kit.count[0]==1u8 && s.infection.dose==1200u16
+    kit_tick(mut s,0.6);kit_tick(mut s,0.6)
+    assert s.kit.count[0]==0u8 && s.p_hp==112.0 && s.infection.dose==0u16
+    assert stow(mut s,6u64)
+    treat(mut s,6u64);throw_action(mut s,true);throw_tick(mut s,0.1)
+    assert save_city(s,mut data)
+    let .Some(t)=read_city(data.view_of()) else {assert false;return}
+    assert t.kit.toss.state==2u8 && t.kit.toss.age==s.kit.toss.age && t.kit.count[6]==0u8
+    throw_tick(mut t,1.0)
+    assert t.kit.toss.state==0u8 && t.kit.count[6]==0u8
+    let rng=t.rng
+    throw_tick(mut t,1.0)
+    assert t.rng==rng
+}
+
+test "City checkpoint restores the exit hold, cancels outside and records completion" {
+    let g=Game.new(133u32)
+    select_route(mut g,CITY_ROUTE);g.start_run();refill_kit(mut g)
+    g.px=1380.0;g.py=1274.0
+    for i in 0u64..32u64 {if g.obstacles[i].kind==SHELVES {search_box(mut g,i)}}
+    g.px=WEST_X;g.py=WEST_Y
+    for _ in 0u64..719u64 {city_tick(mut g,1.0/60.0)}
+    let data=std.bytes.Bytes.new()
+    assert g.exit_ticks==719u32 && save_city(g,mut data)
+    let .Some(s)=read_city(data.view_of()) else {assert false;return}
+    assert s.exit_ticks==719u32 && s.extraction_id==0u64
+    s.px+=100.0;city_tick(mut s,1.0/60.0)
+    assert s.exit_ticks==0u32 && s.phase==PHASE_PLAYING
+    s.px=EAST_X;s.py=EAST_Y
+    for _ in 0u64..720u64 {city_tick(mut s,1.0/60.0)}
+    assert save_city(s,mut data)
+    let .Some(end)=read_city(data.view_of()) else {assert false;return}
+    assert end.phase==PHASE_EXTRACTED && end.extraction_id==g.expedition_id
+    end.start_run();refill_kit(mut end)
+    assert end.expedition_id!=g.expedition_id && end.extraction_id==0u64
+    end.invuln_t=0.0;damage_player(mut end,1000.0)
+    assert save_city(end,mut data)
+    let .Some(dead)=read_city(data.view_of()) else {assert false;return}
+    assert dead.phase==PHASE_GAMEOVER && dead.extraction_id==0u64
+}

@@ -58,7 +58,7 @@ export function transfers(parent){
     if(click)el.onclick=click;
     parent.append(el);return el;
   };
-  make('p','Transfer campaign progress, workshop, records and mastery. Controls and graphics stay on this device. Active fights are not saved.');
+  make('p','Transfer campaign progress, workshop, records and mastery. City checkpoints, controls and graphics stay on this device.');
   const tools=make('div','');tools.className='save-tools';
   const area=make('textarea','');
   area.setAttribute('aria-label','Save data');area.placeholder='Paste a save here or open a JSON file';
@@ -124,4 +124,97 @@ export function transfers(parent){
       make('small',describe(read(raw)));
     }catch{}
   }
+}
+
+// Keep the City journal origin-local and entirely separate from profile JSON.
+// Only a successful readback through Blood can move the head. Transactions
+// also serialize writes from different tabs; a stale tab must not win.
+export async function cityJournal(wasm){
+  const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('deadzone-city',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('checkpoints');
+    req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(Error('City storage busy'));
+    req.onsuccess=()=>resolve(req.result);
+  });
+  db.onversionchange=()=>db.close();
+  const view=s=>new Uint8Array(wasm.memory.buffer,Number(s&0xffffffffn),Number(s>>32n));
+  function restore(h,record){
+    if(!(record?.bytes instanceof Uint8Array)||!uint(record.camera,3)||!Number.isFinite(record.yaw)||
+       !Number.isFinite(record.pitch)||record.pitch<-.96||record.pitch>.5)return 0n;
+    const span=wasm.dz_city_buffer(h,record.bytes.length);
+    if(!span)return 0n;
+    view(span).set(record.bytes);
+    return wasm.dz_city_restore(h);
+  }
+  function phase(record){
+    const probe=wasm.dz_new(1);
+    try{
+      const span=restore(probe,record);
+      if(!span)return 0;
+      const frame=view(span);
+      record.hero=frame[5];
+      record.gun=frame[6];
+      return frame[4];
+    }finally{wasm.dz_free(probe)}
+  }
+  const read=req=>new Promise((resolve,reject)=>{
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  const store=db.transaction('checkpoints').objectStore('checkpoints');
+  const [head,a,b]=await Promise.all(['head',0,1].map(key=>read(store.get(key))));
+  let rev=head?.rev??0,slot=head?.slot??1,current=null,recovered=false;
+  if(head){
+    if(!uint(rev)||!uint(slot,1))throw Error('Invalid City journal');
+    for(const i of [slot,1-slot]){
+      const candidate=[a,b][i],state=phase(candidate);
+      if(!state)continue;
+      recovered=i!==slot;slot=i;
+      current={...candidate,phase:state};
+      break;
+    }
+    if(!current)throw Error('Unreadable City checkpoints');
+  }
+  let queue=Promise.resolve();
+  function commit(record){
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('checkpoints','readwrite'),store=tx.objectStore('checkpoints');
+      const next=1-slot;
+      let failure;
+      tx.onabort=()=>reject(failure||tx.error||Error('City save interrupted'));
+      tx.oncomplete=()=>{slot=next;rev++;current=record;recovered=false;resolve()};
+      function after(request,fn){
+        request.onsuccess=()=>{
+          try{fn(request.result)}
+          catch(e){failure=e;try{tx.abort()}catch{}}
+        };
+      }
+      after(store.get('head'),latest=>{
+        if((latest?.rev??0)!==rev)throw Error('City updated in another tab');
+        store.put(record,next);
+        after(store.get(next),saved=>{
+          if(phase(saved)!==record.phase)throw Error('Invalid City checkpoint');
+          record.hero=saved.hero;record.gun=saved.gun;
+          // Once a run ends, neither slot should resurrect a pre-exit fight.
+          if(record.phase===3||record.phase===5)store.put(record,slot);
+          store.put({slot:next,rev:rev+1},'head');
+        });
+      });
+    });
+  }
+  return {
+    get recovered(){return recovered},
+    get current(){return current},
+    get active(){return current?.phase===1||current?.phase===2},
+    restore(h){return restore(h,current)},
+    save(h,phase,camera,yaw,pitch){
+      const span=wasm.dz_city_save(h);
+      if(!span)return Promise.reject(Error('Invalid City state'));
+      const record={bytes:view(span).slice(),phase,camera,yaw,pitch};
+      const task=queue.then(()=>commit(record));
+      queue=task.catch(()=>{});
+      return task;
+    }
+  };
 }

@@ -18,6 +18,8 @@ const assert=require('node:assert/strict');
       const body=(await response.text()).replace('handle = wasm.dz_new(seed)','handle = wasm.dz_new(1729)')
         .replace('requestAnimationFrame(loop);\n}).catch',`
         window.state=()=>lastState;
+        window.openJournal=()=>cityJournal(wasm);
+        window.staleWrite=()=>stale.save(handle,lastState.phase,pov.mode,pov.yaw,pov.pitch);
         window.walk=(x,y,ticks)=>{
           for(let i=0;i<ticks;i++){
             if(lastState.phase===2)doAction(6,0);
@@ -49,6 +51,9 @@ const assert=require('node:assert/strict');
     await p.waitForFunction(()=>state().phase===1);
     const start=await walk(0,0,0);
     assert.ok(start.city&&start.field.limited&&!start.blitz&&!start.contract);
+    await p.waitForSelector('#city-status[data-state=saved]',{state:'attached'});
+    // A second connection should not be able to overwrite a newer checkpoint.
+    await p.evaluate(async()=>{window.stale=await openJournal()});
     await walk(0,1,42);await walk(-1,0,29);
     assert.equal(await p.textContent('#field-near'),'Search shelves');
     assert.match(await p.innerText('#mission'),/B2\s*\/\s*NIGHT MART/i);
@@ -56,6 +61,8 @@ const assert=require('node:assert/strict');
     const taken=await walk(1,0,31);
     assert.equal(taken.objectiveDone,1);
     await tap('#pause-btn');await tap('#pause-map');
+    await p.waitForSelector('#city-status[data-state=saved]',{state:'attached'});
+    await assert.rejects(p.evaluate(()=>staleWrite()),/updated in another tab/);
     assert.match(await p.innerText('#chart-goal'),/12s/);
     assert.deepEqual(await p.locator('#chart-risk button').allInnerTexts(),['C · Checkpoint','E · East exit']);
     await tap('[data-site="mart"]');
@@ -80,10 +87,17 @@ const assert=require('node:assert/strict');
     const death=await walk(0,0,5400);
     assert.equal(death.phase,3);
     assert.deepEqual(await profile(),before);
-    await tap('#btn-menu');await tap('#route');await tap('#campaign');
+    await tap('#btn-menu');
+    await p.waitForSelector('#menu-screen.show');
+    assert.doesNotMatch(await p.innerText('#btn-deploy'),/RESUME CITY/i);
+    assert.deepEqual(await p.evaluate(async()=>{
+      const reloaded=await openJournal();
+      return [reloaded.active,reloaded.current.phase];
+    }),[false,3]);
+    await tap('#route');await tap('#campaign');
     assert.equal(await p.isEnabled('#mode'),true);
     assert.equal(await p.evaluate(()=>state().blitz&&!state().city&&state().startDistrict===255),true);
     assert.deepEqual(errors,[]);
-    console.log('PASS · City, map, loadout, Night Mart, extraction, retry, death and profile isolation');
+    console.log('PASS · City, map, loadout, Night Mart, stale write, extraction, retry, death saved and profile isolation');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

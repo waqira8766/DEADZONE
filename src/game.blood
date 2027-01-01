@@ -261,6 +261,9 @@ pub struct Game {
     pub practice: bool
     pub city: bool
     pub saved_blitz: bool
+    pub city_tick_count: u64
+    pub expedition_id: u64
+    pub extraction_id: u64
     pub exit_ticks: u32
     pub start_district: u8
     pub slope: f32
@@ -529,7 +532,7 @@ pub fn Game.new(seed: u32) -> Game {
         blitz: false, earned: 0u32, cargo:0u32, relay: 0.0
         fixed_debt: 0.0, next_id: 1u32
         arena: false, contract: 0u32, day: 0u32, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
-        city:false, saved_blitz:false, exit_ticks:0u32
+        city:false, saved_blitz:false, city_tick_count:0u64, expedition_id:0u64, extraction_id:0u64, exit_ticks:0u32
         district: 0u8, stage: 0u8, objective_done: 0u8, objective_goal: 2u8
         district_t: 0.0, transition_t: 0.0, target_x: 760.0, target_y: 770.0
         target_r: 104.0, target_progress: 0.0, cleared: 0u32, unlocks: 0u32
@@ -754,7 +757,10 @@ pub fn Game.start_run(mut g: Game) {
         add_cover(mut g)
         place_depot(mut g)
         add_crossings(mut g)
-        if g.city {begin_city(mut g)}
+        if g.city {
+            g.expedition_id=seed.to_u64()
+            begin_city(mut g)
+        }
         for _ in 0u64..14u64 { spawn_zombie(mut g,0u8) }
     }
     if g.contract!=0u32 {begin_contract(mut g)}
@@ -1452,6 +1458,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     g.time_s = g.time_s + dt
 
     if g.phase != PHASE_PLAYING { return }
+    if g.city {g.city_tick_count+=1u64}
     g.run_time_s = g.run_time_s + dt
 
     if g.muzzle_t > 0.0 { g.muzzle_t = clamp_f32(g.muzzle_t - dt, 0.0, 1.0) }

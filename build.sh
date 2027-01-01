@@ -11,6 +11,7 @@ if [[ -x /usr/bin/clang-18 && -x /usr/bin/wasm-ld-18 ]]; then
   export BLOOD_WASM_LD=/usr/bin/wasm-ld-18
 fi
 echo "Checking & testing DEADZONE • Extraction..."
+python3 tools/city-codec.py --check
 blood check --all-errors
 blood test --engine native
 

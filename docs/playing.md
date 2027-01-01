@@ -58,7 +58,11 @@ There are six survivors and twenty weapon families. Each weapon evolves at level
 
 ## City / Overpass trial
 
-Choose **Districts → City / Overpass → Deploy**. This separate 300 × 300 m trial uses limited ammunition. Campaign progress stays separate. Leaving the run resets City loot, doors and objectives. The trial has no permanent stash or save.
+Choose **Districts → City / Overpass → Enter City**. This 300 × 300 m trial uses limited ammunition. Campaign progress stays separate. The trial has no permanent stash yet.
+
+**Save and resume.** Pause and wait for **Overpass · saved on device**, or choose **Save & return to hangar**. Select **City / Overpass → Resume City** in the same browser and on the same site. Your survivor, equipment, enemies, doors, loot and mission timer resume where you left them. Time away does not advance the fight. Death or extraction ends the run.
+
+The browser keeps a rolling checkpoint every 30 seconds of play and tries to save when the game goes into the background. A forced close can lose progress since the last successful save. If a write fails or the latest checkpoint is damaged, the previous valid checkpoint is used when available. If storage is unavailable, City runs last only for the current session. Clearing site data removes checkpoints. Campaign exports do not transfer them.
 
 Enter **Night Mart (B2)** from either side. Search the shelves on the south wall. Head to the **Checkpoint** northwest of the shop or the **East exit** southeast of it. Stay inside the ring for 12 seconds. Stepping out resets the timer and keeps the parcel. You can walk around the checkpoint booths.
 

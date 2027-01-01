@@ -6,6 +6,8 @@
 
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 
+**Web preview: [City / Overpass](docs/playing.md#city--overpass-trial).** Choose **Districts → City / Overpass** to explore a connected 300 × 300 m area. Search Night Mart, visit the clinic, climb to the rooftop or shelter in the basement. Hold either exit for 12 seconds to extract. Pause to save the encounter, then choose **Resume City** in the same browser. [City roadmap](Plan.md)
+
 ![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
 
 Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Magazines are optional. Progress from 1.11 is supported.
@@ -61,6 +63,8 @@ The same arguments work with `tools/movement.cjs` for stance and gestures, `tool
 Additional checks use the same local URL.
 
 - `tools/vault.cjs` checks fence and window crossings on Overpass, including blocked approaches. Pass a screenshot directory after the URL to capture each crossing.
+- `tools/interiors.cjs`, `tools/city.cjs` and `tools/persistence.cjs` cover City navigation, extraction, reloads and recovery after interrupted or corrupt saves.
+- `node tools/checkpoint.mjs` compares 300 frames across WASM slots. `node tools/exploration.mjs` checks entrances, sealed structures and walking routes. After changing persisted Blood fields, review the schema in `tools/city-codec.py` and regenerate `src/city_codec.blood` before building.
 - `tools/fieldkit.cjs` covers search, reloads, inventory, quick slots, the recipe catalog, Surge and portrait control clearance.
 - `tools/views.cjs` captures the working props, five districts and a skippable boss intro. The extraction menu uses a test frame.
 - `tools/offline.cjs` checks installation, offline reload and deployment. Regenerate the worker after editing web files.
