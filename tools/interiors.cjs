@@ -70,14 +70,24 @@ const path=require('node:path');
       await p.tap('#field-near',{timeout:5000});
       console.log(text,'tap ms',Date.now()-start);
     }
+    async function checkMap(site,pattern){
+      await p.tap('#pause-btn');await p.tap('#pause-map');
+      const button=p.locator(`[data-site="${site}"]`);
+      if(await button.getAttribute('aria-pressed')!=='true')await button.tap();
+      if(!(await p.innerText('#chart-hint')).startsWith('West'))await button.tap();
+      assert.match(await p.innerText('#chart-hint'),pattern);
+      await p.tap('#chart-use');await p.tap('#btn-resume');
+    }
     await start();
     await frame([[0,1,23],[1,0,423]],2,.73,'clinic');
     await frame([[0,1,37]],2,0,'shutter');
+    await checkMap('clinic',/West shutter · manual .*Dressing/);
     await use('Open shutter');
     const clinic=await frame([[1,0,42]],3,1.57,'exam');
     assert.equal(clinic.field.doors,1);
     await frame([[0,1,9]],0,0,'clinic-wide');
     await use('Search supplies');
+    await checkMap('clinic',/West shutter \/ Street · Searched/);
     const outside=await frame([[0,-1,10],[1,0,51]]);
     assert.ok(outside.px>3690&&outside.field.bag[0]===clinic.field.bag[0]+1);
     for(const floor of [1,2]){
@@ -120,6 +130,7 @@ const path=require('node:path');
       assert.equal(far.field.bag[slot],landing.field.bag[slot]+1);
       assert.equal(far.hp,landing.hp);
       assert.match(await p.textContent('#mission'),/Return via either stair/);
+      await checkMap(flat?'flats':'shelter',flat?/Cloth · Return to street/:/Power cell · Return to street/);
       await use('Street level');
       const back=await frame([],2,flat?Math.PI:0,name+'-return');
       assert.ok(back.field.floor===0&&back.elevation===0&&back.px*dir>landing.px*dir);

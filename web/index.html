@@ -246,9 +246,10 @@
 <dialog id="atlas" aria-label="District map">
 <header><select id="chart-district" aria-label="District"></select><button id="chart-back" aria-label="Back">✕</button></header>
 <div id="chart-goal"></div><small id="chart-risk"></small>
-<canvas id="chart" width="900" height="660"></canvas>
+  <canvas id="chart" width="900" height="660"></canvas>
+  <nav id="chart-sites" aria-label="Building entrances" hidden></nav>
 <div class="map-tools"><button id="chart-less" aria-label="Zoom out">−</button><button id="chart-scale" aria-label="Reset map">100%</button><button id="chart-more" aria-label="Zoom in">+</button><button id="chart-clear">Clear pin</button></div>
-<small id="chart-hint"></small>
+  <small id="chart-hint" aria-live="polite"></small>
 <footer><button id="chart-use"></button></footer>
 </dialog>
 <dialog id="file" aria-labelledby="file-title">
@@ -482,7 +483,7 @@ import {createActors} from './actors.js';
 import {perspective} from './perspective.js';
 import {createDrops} from './drops.js';
 import {detailWorld} from './district.js';
-import {cityLayout,blockCode} from './stream.js';
+import {cityLayout,blockCode,buildingAt} from './stream.js';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import * as THREE from './vendor/three.module.min.js';
 
@@ -1659,7 +1660,8 @@ function syncUI(st) {
   const title=st.city?blockCode(st.chunk)+'   /   OVERPASS':recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
   elHud.classList.toggle('sheltered',!!st.field.floor);
-  const location=st.field.floor===1?'C2   /   ROOFTOP':st.field.floor===2?'C3   /   BASEMENT':title;
+  const inside=buildingAt(st.layout,st.px,st.py);
+  const location=inside?blockCode(inside.key)+'   /   '+(st.field.floor?inside.level:inside.name).toUpperCase():title;
   const task=st.field.floor?(st.field.caches>>(3+st.field.floor)&1?'Return via either stair':'Search the supply case'):order;
   if(mission.firstChild.textContent!==location)mission.firstChild.textContent=location;
   if(mission.lastChild.textContent!==task)mission.lastChild.textContent=task;

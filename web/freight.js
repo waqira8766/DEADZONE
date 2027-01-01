@@ -165,7 +165,7 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
       for(const s of [-1,1])glow(x-.19,kind===5?2.657:1.712,z+s*l*.32,.64,.043,.065,lip);
     }
   }
-  const stock=roadside(T,city,high,obstacles,district,{box,canvas,
+  const stock=roadside(T,city,high,obstacles,district,{box,canvas,expanded,
     upper:(...args)=>place(bridge,...args),light:(...args)=>place(leds,...args)});
   // Separate outer architecture so tactical cameras can skip it entirely.
   boxes=batch(new T.BoxGeometry(),opaque,expanded?4400:2350,rim);
@@ -264,7 +264,7 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
       ctx.fillStyle='#627177';ctx.fillRect(79,37+i*11,357,2);
     }
     ctx.font='900 88px sans-serif';ctx.fillStyle='#c7c4ae';
-    ctx.fillText('0'+(district+1),266,137);
+    ctx.fillText(expanded?'SEALED':'0'+(district+1),expanded?106:266,137,expanded?305:152);
     ctx.fillStyle='#171e22';ctx.fillRect(78,175,359,40);
     ctx.fillStyle='#e4b15c';
     for(let i=0;i<14;i++){

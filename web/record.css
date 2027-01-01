@@ -45,13 +45,43 @@
 #chart{position:static;display:block;width:min(100%,75dvh);height:auto;touch-action:none;margin:8px auto;outline:1px solid #416465}
 #atlas #chart-risk,#atlas #chart-hint{display:block;font:11px/1.45 Plex;color:#c1d2ce;margin:4px 0 8px}
 #atlas #chart-goal{margin-top:9px;font-size:18px}
+#atlas:has(#chart.city) :is(button,select){min-width:44px;min-height:44px}
+#atlas #chart-risk:has(button){display:flex;gap:5px}
+#atlas:has(#chart.city) #chart-hint{min-height:32px}
+#atlas #chart-risk button{flex:1;color:#ffc67f;border-color:#976840;background:#322b25}
+#chart.city{width:min(100%,max(205px,calc(var(--menu-h) - 408px)))}
+#chart-sites:not([hidden]){display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin:7px 0}
+#atlas #chart-sites button{display:flex;gap:6px;align-items:center;padding:4px 6px;min-height:44px;text-align:left}
+#chart-sites svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+#chart-sites b{font:12px Plex;margin-left:auto;color:#a6bdb7}
+#atlas :is(#chart-sites,#chart-risk) [aria-pressed=true]{background:#ffe0a5;color:#1b2e30}
+#atlas #chart-sites [aria-pressed=true] b{color:inherit}
+#atlas :is(#chart-sites,#chart-risk) button:active svg{transform:scale(.88)}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.quiet) #chart-sites svg{transition:transform .11s}
+}
+@media(max-width:368px){
+ #atlas #chart-sites button{font-size:15px;gap:4px}
+ #atlas #chart-sites b{font-size:10px}
+}
+@media(orientation:landscape) and (min-height:551px){
+ #atlas[open]:has(#chart.city){display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);width:min(96vw,976px);gap:8px 18px}
+ #chart.city{grid-row:1/8;align-self:center;width:min(100%,calc(var(--menu-h) - 48px))}
+}
 #chart-open{margin-bottom:10px}
 @media(orientation:landscape) and (max-height:550px){
  #atlas[open]{display:grid;grid-template-columns:1.4fr 1fr;gap:5px 14px;width:min(96vw,800px)}
  #chart{grid-row:1/7;align-self:center;width:min(100%,115dvh)}
- #chart.city{width:min(100%,80dvh)}
+ #chart.city{width:min(100%,calc(var(--menu-h) - 22px));grid-row:1/8;margin:0 auto}
+ #chart-sites:not([hidden]){margin:0}
+ #atlas #chart-sites button{gap:4px;padding:3px 5px}
+ #atlas:has(#chart.city){grid-template-columns:minmax(0,1.1fr) minmax(285px,1fr);padding:7px 10px;row-gap:3px}
  #atlas #chart-goal,#atlas #chart-risk,#atlas #chart-hint{margin:0}
  #atlas button,#atlas select{font-size:15px;min-width:0;padding:4px 8px;min-height:35px}
+}
+@media(orientation:landscape) and (max-height:378px){
+ #atlas:has(#chart.city){padding-block:4px;row-gap:1px}
+ #atlas:has(#chart.city) #chart-hint{line-height:1.28;min-height:29px}
 }
 #contracts{margin:auto;padding:16px;width:min(94vw,520px);max-height:94dvh;overflow-y:auto;touch-action:pan-y;background:#0e1b1f;color:#fff5e9;border:1px solid #64847f}
 #contracts::backdrop{background:#060c0fe6}

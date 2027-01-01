@@ -1,6 +1,6 @@
 // Both sites use the Blood collision rectangles. Everything above the low
 // courses of the walls belongs to the same cutaway group as the highway.
-export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas}){
+export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas,expanded}){
   const iron=0x18262c,steel=0x48565a,ochre=0xd3933d,ivory=0xcac3ad;
   const paint=[0x22655e,0x875038,0x286e72,0x99442d,0x36576b,0x275860,0x94402b,0x836239,0x375857][district];
   const shops=['NIGHT MART','YARD STORES','DISPENSARY','TOOL DEPOT','PUMP SUPPLY',
@@ -51,6 +51,10 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas}
         upper(x,2.17,z+s*l/2,w-.18,1.57,.06,0x0c222c);
         upper(x,2.78,z+s*(l/2+.04),w-.21,.25,.04,0x355461);
         for(let j=-1;j<=1;j++)upper(x+j*.44,2.17,z+s*(l/2+.07),.054,1.57,.045,iron);
+        if(expanded)for(const a of [-1,1]){
+          upper(x,2.17,z+s*(l/2+.11),2.18,.16,.038,ochre,0,a*.66);
+          if(s===1)box(x,1.03,z,2.2,.045,.12,ochre,a*.77);
+        }
         for(const y of [1.31,3.02,3.78])upper(x,y,z+s*l/2,w,.13,.16,ochre);
         upper(x+s*(w/2-.06),2.57,z,.16,3.14,l+.12,iron);
         light(x,3.46,z+s*(l/2+.03),1.23,.11,.055,0xffb446);

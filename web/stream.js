@@ -44,7 +44,52 @@ export function cityLayout(api,handle,version,seed){
     return variants[mask]=result;
   }
   cached={version,seed,size,exits,cover,core,lots,lockers,rooms,obstacles};
+  cached.sites=citySites(cached);
+  cached.buildings=cached.sites.filter(s=>s.type==='building');
   return cached;
+}
+
+// Classify structures once, using the same IDs and dimensions as collision.
+// The relief counters and containers are exterior props, never locked rooms.
+function citySites({cover,rooms,size}){
+  const sites=[];
+  const indices=predicate=>cover.flatMap((o,i)=>predicate(o)?[i]:[]);
+  function building(id,name,x,y,parts,reach,loot,level,door){
+    const approaches=[-1,1].map(sign=>({
+      x:x+reach*sign,y,label:sign>0?'East door':door==null?'West door':'West shutter',
+      shutter:sign<0?door:undefined
+    }));
+    sites.push({type:'building',access:'enterable',id,name,x,y,parts,approaches,loot,level,door,
+      halfW:id==='mart'?90:160,halfH:id==='mart'?72:110,
+      key:Math.floor(y/size)*6+Math.floor(x/size)});
+  }
+  const window=cover.find(o=>o.kind===11);
+  building('mart','Night Mart',window.x+window.w/2,window.y+72,
+    indices(o=>[11,12,14].includes(o.kind)),120,['Shelves'],'Street');
+  for(const r of rooms){
+    building(['clinic','flats','shelter'][r.id],r.name,r.x,r.y,
+      r.parts.map((_,i)=>r.door+i),188,[['Dressing'],['Cloth','Ammo'],['Power cell','Armor']][r.id],
+      ['Street','Rooftop','Basement'][r.id],r.id);
+  }
+  const fixed={
+    1:['pier','Concrete bridge support'],8:['container','Welded cargo doors'],
+    10:['rail','Vault or walk around the checkpoint'],
+    13:['booth','Barricaded checkpoint booth'],15:['barrier','Solid retaining wall']
+  };
+  for(const [i,o] of cover.entries())if(fixed[o.kind]){
+    const [type,reason]=fixed[o.kind];
+    sites.push({id:type+'-'+i,type,access:'sealed',reason,parts:[i],x:o.x+o.w/2,y:o.y+o.h/2});
+  }
+  // Each boundary segment includes its loading bays and the skyline behind it.
+  for(const side of ['north','east','south','west'])sites.push({
+    id:'cordon-'+side,type:'perimeter',side,access:'sealed',parts:[],
+    reason:'Quarantine wall · sealed loading bays and buildings beyond city limits'
+  });
+  return sites;
+}
+
+export function buildingAt(layout,x,y){
+  return layout?.buildings.find(s=>Math.abs(s.x-x)<s.halfW&&Math.abs(s.y-y)<s.halfH);
 }
 
 export const supplyColors=[0xe35d41,0x64b7ef,0xffbb55];

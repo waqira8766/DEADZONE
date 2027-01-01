@@ -62,6 +62,8 @@ Choose **Districts → City / Overpass → Deploy**. This separate 300 × 300 m 
 
 Enter **Night Mart (B2)** from either side. Search the shelves on the south wall. Head to the **Checkpoint** northwest of the shop or the **East exit** southeast of it. Stay inside the ring for 12 seconds. Stepping out resets the timer and keeps the parcel. You can walk around the checkpoint booths.
 
+Open the **map** before deploying or from Pause. Tap a building button once to plot a walk to its east entrance, then again for its west entrance. The two orange buttons plot walks to the exits. The dashed line accounts for walls and the current shutter positions. It ignores infected and assumes you stay on foot. The yellow arrow during play points directly to your pin. Reopen the map to recalculate the walk. From the rooftop or basement, return to the street first.
+
 | Stop | Street supplies | Other floor |
 | --- | --- | --- |
 | Clinic (B4) | Dressing between the exam tables | — |

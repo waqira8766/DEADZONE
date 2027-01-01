@@ -362,9 +362,7 @@ export function perspective(scene,camera){
         closest=abs(offset);
         label={text:name+'  ·  '+Math.round(Math.hypot(dx,dy)/20)+' m',x:w*(1+offset)/2};
       }
-      const mart=st.layout.core.find(o=>o.kind===11);
-      sight('Night Mart',mart.x+mart.w/2,mart.y+72);
-      for(const r of st.layout.rooms)if(r.key!==st.chunk)sight(r.name,r.x,r.y);
+      for(const r of st.layout.buildings)if(r.key!==st.chunk)sight(r.name,r.x,r.y);
       sight('Checkpoint',...st.exits.points[0]);
       sight('East exit',...st.exits.points[1]);
       if(label){
