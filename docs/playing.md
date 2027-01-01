@@ -84,3 +84,5 @@ Open Rank → Saves on the original link. Choose Export to download a JSON file,
 Open Armory and tap Explode to separate the weapon components. Drag to rotate and pinch to inspect them. Tap Assemble to return the pieces. The path below the preview shows the level-five weapon, required passive and resulting evolution. Tap Standard to preview the evolved form.
 
 The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. Tap either option to equip it or remove it. Choices are stored locally per weapon. Arcade ammunition remains unlimited.
+
+Wide and Close pull back during dense encounters. Pinch to take manual zoom control. Reduced motion disables the automatic pullback. The health bar has ten segments. A warning appears at 25% health and the diamond shows damage reduction from armor. Exported profiles include saved optics and grips.

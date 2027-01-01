@@ -95,3 +95,7 @@
 #bench [aria-pressed=true]{color:#092422;background:var(--mint)}
 #pathway{position:absolute;bottom:12px;left:4%;width:82%;text-align:center;font:14px Barlow;color:#9ee5cf;pointer-events:none;background:#07181ea6;padding:5px}
 @media(max-width:380px){#bench button{padding:5px;font-size:13px}}
+
+#segments{position:relative}
+#segments:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1.5px),#071319bb calc(10% - 1.5px) 10%);pointer-events:none}
+#segments.critical #hp-val{background:#ff6656}
