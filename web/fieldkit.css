@@ -182,3 +182,12 @@
  #encounter{padding-top:63dvh;background:linear-gradient(0deg,#060c10d6,transparent 49%)}
 }
 #satchel [data-surge]{float:right;margin:0 0 4px 8px;color:#ffdcac;border-color:#df9c63}
+/* Reserve a separate field-equipment row between the portrait weapon strip
+   and stick controls. Additional nearby actions can expand in either direction. */
+@media(any-pointer:coarse) and (max-width:700px) and (min-height:500px),
+      (any-pointer:coarse) and (max-width:499px){
+ #hud.ground{--base:calc(var(--bottom) + 104px)}
+ #hud.ground #field-actions{bottom:calc(var(--bottom) + 51px)}
+ #hud.ground #bio{bottom:auto;top:clamp(181px,27dvh,237px)}
+ #hud.ground #bio span{font-size:10px}
+}

@@ -85,6 +85,13 @@ const fs=require('node:fs');
     const [phase,dose,ready]=await p.evaluate(()=>run.dose());
     assert.equal(phase,1);assert.ok(ready&&dose>=40);
     await shot('exposure');
+    const collisions=await p.evaluate(()=>{
+      const get=id=>document.getElementById(id).getBoundingClientRect();
+      const a=get('field-actions');
+      return ['gun-info','power','btn-dash','move-pad','stance','jump','shoot','shoot-left','focus-aim']
+        .filter(id=>{const b=get(id);return b.width>0&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top});
+    });
+    assert.deepEqual(collisions,[]);
     await p.tap('#drive');
     const [duration,risk]=await p.evaluate(()=>run.surge());
     assert.ok(duration>4.95&&risk===Math.min(100,dose+25));

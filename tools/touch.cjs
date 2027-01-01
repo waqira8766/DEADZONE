@@ -14,7 +14,7 @@ p.on('pageerror',e=>{errs.push(e.stack.slice(0,440));console.error(errs.at(-1))}
 await p.route('**/index.html',async r=>{
  const res=await r.fetch();
  let html=(await res.text()).replace('window.readyDZ=true;',`window.readyDZ=true;
- window.state=()=>({x:stickL.mx,y:stickL.my,yaw:pov.yaw,trigger,focus:pov.focus,phase:lastState.phase,mode:pov.mode});
+ window.state=()=>({x:stickL.mx,y:stickL.my,yaw:pov.yaw,trigger,tapPending,focus:pov.focus,phase:lastState.phase,mode:pov.mode});
  window.run=()=>{doAction(1);render3DFrame(lastState,.016)};
  `).replace('requestAnimationFrame(loop);\n}).catch','window.testLoop=loop;\n}).catch');
  await r.fulfill({response:res,body:html});
@@ -87,7 +87,12 @@ await tap('save-options');await tap('btn-resume');
 assert.ok(Math.abs((await pt('shoot')).x-to.x)<1);
 await click('cycle-view');assert.equal((await s()).mode,3);
 await dispatch('Start',left);assert.ok((await s()).trigger);
-await dispatch('Cancel');assert.ok(!(await s()).trigger);
+// The debugger protocol can acknowledge touchCancel before pointercancel
+// reaches JavaScript. Wait for delivery and require both fire paths to clear.
+await dispatch('Cancel');
+await p.waitForFunction(()=>!state().trigger&&!state().tapPending,null,{timeout:2000});
+assert.ok(!(await s()).trigger);
+assert.ok(!(await s()).tapPending);
 await click('cycle-view');
 assert.equal(await p.locator('#move-pad').isVisible(),false);
 await p.reload();
