@@ -1,0 +1,468 @@
+// A reusable set of freight, skyline and overhead sign batches. All ground
+// details follow collision footprints supplied by the simulation.
+export function freight(T,city,obstacles,district){
+  const tool=new T.Object3D(),color=new T.Color(),pi=Math.PI;
+  const steel=0x313b42,iron=0x141f24,orange=0xffab42,lip=0x81f6ce;
+  let seed=423+district;
+  const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const zones=['OVERPASS','FREIGHT YARD','FIELD HOSPITAL','REFINERY','FLOOD CHANNEL','DOCK 06','QUARANTINE MARKET','SHIPBREAKER','OUTFALL'];
+  const high=new T.Group(),rim=new T.Group();city.add(high,rim);
+  function batch(geometry,material,count,parent=city){
+    const m=new T.InstancedMesh(geometry,material,count);
+    m.count=0;parent.add(m);return m;
+  }
+  const opaque=new T.MeshStandardMaterial({metalness:.18,roughness:.71});
+  const signal=new T.MeshBasicMaterial({toneMapped:false});
+  let boxes=batch(new T.BoxGeometry(),opaque,2300);
+  let lit=batch(new T.BoxGeometry(),signal,260);
+  const bridge=batch(new T.BoxGeometry(),opaque,1350,high);
+  const leds=batch(new T.BoxGeometry(),signal,400,high);
+  function place(m,x,y,z,w,h,l,c=0xffffff,yaw=0,tilt=0){
+    if(m.count>=m.instanceMatrix.count)return;
+    tool.position.set(x,y,z);tool.scale.set(w,h,l);tool.rotation.set(0,yaw,tilt,'YXZ');
+    tool.updateMatrix();m.setMatrixAt(m.count,tool.matrix);m.setColorAt(m.count++,color.setHex(c));
+  }
+  const box=(...p)=>place(boxes,...p);
+  const glow=(...p)=>place(lit,...p);
+  function canvas(w,h,paint){
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const ctx=cv.getContext('2d');paint(ctx,w,h);
+    // Speckles and rain streaks embedded into the single shared texture.
+    ctx.fillStyle='#0d1c23';
+    for(let i=0;i<1200;i++){
+      ctx.globalAlpha=.04+r()*.18;
+      ctx.fillRect(r()*w,r()*h,1+r()*3,1+r()**8*h*.25);
+    }
+    const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+    tex.anisotropy=2;return tex;
+  }
+  const plate=canvas(512,184,(g,w,h)=>{
+    g.fillStyle='#18252a';g.fillRect(0,0,w,h);
+    g.fillStyle='#f7b956';g.fillRect(8,8,149,h-16);
+    g.fillStyle='#111d21';g.font='900 108px sans-serif';g.fillText('0'+(district+1),22,130);
+    g.fillStyle='#d5dfda';g.font='bold 51px sans-serif';g.fillText('CARGO',181,63);
+    g.fillStyle='#86eed8';g.font='bold 28px monospace';g.fillText('DZ   //   RELIEF',184,98);
+    g.fillStyle='#dfdfd2';for(let x=184;x<490;x+=4+r()*5)g.fillRect(x,118,1+r()*3,38);
+    for(const x of [13,499])for(const y of [14,170]){g.fillStyle='#4e5a5c';g.beginPath();g.arc(x,y,5,0,2*pi);g.fill()}
+  });
+  const tags=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:plate,toneMapped:false}),130);
+  for(const ob of obstacles){
+    const x=(ob.x+ob.w/2)*.05,z=(ob.y+ob.h/2)*.05,w=ob.w*.05,l=ob.h*.05;
+    const kind=ob.kind;
+    if(kind===7){
+      // Reinforced highway blocks.
+      box(x,.18,z,w,.36,l,0x60666a);
+      box(x,.58,z,w-.06,.64,l-.32,0x8f9085);
+      for(const s of [-1,1]){
+        box(x,.6,z+s*(l-.31)/2,w-.08,.46,.027,iron);
+        const n=Math.max(2,Math.floor(w/.42));
+        for(let i=0;i<n;i++)box(x+((i+.5)/n-.5)*w,.6,z+s*(l-.26)/2,.187,.51,.031,orange,0,-.49);
+        box(x+s*w*.4,.89,z,.17,.061,l-.3,steel);
+        glow(x,.912,z+s*(l-.4)/2,w*.24,.038,.05,lip);
+      }
+    }else if(kind===8){
+      const paint=[0x965144,0x41717c,0xaf8242,0x537162][Math.floor(r()*4)];
+      box(x,1.15,z,w-.1,2.22,l-.14,paint);
+      for(const s of [-1,1]){
+        for(let i=0;i<18;i++)box(x-w*.46+i*w*.054,1.15,z+s*(l*.5-.067),.126,2.08,.128,paint);
+        for(const h of [.1,2.23])box(x,h,z+s*(l*.5-.05),w,.13,.136,steel);
+        for(const f of [-1,1]){
+          box(x+s*w*.49,1.16,z+f*l*.47,.16,2.29,.16,steel);
+          box(x+s*w*.5,1.18,z+f*l*.25,.055,2.01,.074,0xaeb0a3);
+          box(x+s*w*.486,1.97,z+f*l*.477,.18,.24,.17,orange);
+        }
+        place(tags,x+w*.27,1.73,z+s*(l*.5+.019),1.18,.424,1,0xffffff,s<0?pi:0);
+        glow(x,2.26,z+s*l*.5,1.12,.053,.043,lip);
+        glow(x+s*w*.502,2.24,z,.042,.052,.69,lip);
+      }
+      for(let j=0;j<12;j++)box(x-w*.45+j*w*.081,2.268,z,.1,.055,l*.92,paint);
+    }else if(kind===0){
+      // Hinges, tie-downs and an illuminated handle for each accessible lip.
+      for(const s of [-1,1]){
+        for(const f of [-1,1]){
+          box(x+s*w*.47,.73,z+f*l*.482,.145,1.45,.15,steel);
+          box(x+s*w*.34,1.2,z+f*(l*.5+.01),.24,.24,.072,iron);
+          box(x+s*w*.34,1.2,z+f*(l*.5+.055),.12,.084,.042,orange);
+        }
+        glow(x,1.46,z+s*(l*.5+.07),.77,.047,.042,lip);
+        glow(x+s*(w*.5+.066),1.46,z,.042,.047,.71,lip);
+        place(tags,x,.77,z+s*(l*.5+.055),1.11,.399,1,0xffffff,s<0?pi:0);
+        box(x+s*w*.32,1.53,z,.15,.055,l,iron);
+        box(x,.16,z+s*(l*.5+.01),w*.94,.13,.055,steel);
+      }
+    }else if(kind===1){
+      for(const s of [-1,1]){
+        box(x,.24,z+s*l*.47,w,.45,.09,iron);
+        for(let i=0;i<7;i++)box(x+((i+.5)/7-.5)*w,.24,z+s*l*.49,.21,.48,.06,orange,0,-.47);
+      }
+    }else if(kind===6){
+      for(const s of [-1,1])glow(x,1.44,z+s*l*.18,.94,.062,.06,lip);
+    }else if(kind===3||kind===4||kind===5){
+      for(const s of [-1,1])glow(x-.19,kind===5?2.657:1.712,z+s*l*.32,.64,.043,.065,lip);
+    }
+  }
+  // Separate outer architecture so tactical cameras can skip it entirely.
+  boxes=batch(new T.BoxGeometry(),opaque,2350,rim);
+  lit=batch(new T.BoxGeometry(),signal,390,rim);
+  // Apartments are lit by the same dusk environment, with varied blinds,
+  // emergency stairwells and dark window bays, all from one facade texture.
+  const facade=canvas(512,1024,(g,w,h)=>{
+    g.fillStyle='#69747a';g.fillRect(0,0,w,h);
+    for(let j=0;j<10;j++){
+      const y=j*102+7;
+      g.fillStyle='#263442';g.fillRect(0,y,w,8);
+      g.fillStyle='#8f9490';g.fillRect(0,y+8,w,6);
+      for(let k=0;k<5;k++){
+        const x=12+k*101;
+        g.fillStyle='#24303a';g.fillRect(x,y+21,81,65);
+        const light=r()>.88;
+        g.fillStyle=light?'#fac583':r()>.44?'#455c65':'#14202c';
+        g.fillRect(x+4,y+25,73,57);
+        g.fillStyle=light?'#846344':'#1c2834';g.fillRect(x+5,y+25,71,35*r());
+        g.fillStyle='#25313a';g.fillRect(x+43,y+24,4,58);g.fillRect(x,y+66,81,3);
+        g.fillStyle='#a7a198';g.fillRect(x-2,y+85,85,4);
+        g.fillStyle='#47555d';g.fillRect(x-2,y+89,86,6);
+        if(r()<.18){g.fillStyle='#45555b';g.fillRect(x+33,y+69,46,21);g.fillStyle='#27353e';for(let j=0;j<5;j++)g.fillRect(x+36,y+71+j*3,39,2)}
+      }
+    }
+  });
+  const towers=batch(new T.BoxGeometry(),new T.MeshBasicMaterial({map:facade,toneMapped:false}),128,rim);
+  for(let edge=0;edge<4;edge++){
+    const alongX=edge<2,length=alongX?150:110;
+    for(let i=-2;i<=Math.ceil(length/12)+2;i++){
+      const a=i*12+3,b=(edge%2?1:-1)*(11+15*r())+(edge%2?(alongX?110:150):0);
+      const x=alongX?a:b,z=alongX?b:a,h=12+r()**2*28,w=9+r()*3;
+      const front=edge%2?-1:1;
+      place(towers,x,h/2,z,w,h,w,[0xcad0d5,0xe8e3d5,0xa9c1c7][Math.floor(3*r())]);
+      box(x,h+.15,z,w+.3,.38,w+.3,steel);
+      if(i%3!==0){
+        const dx=alongX?0:front*w*.504,dz=alongX?front*w*.504:0;
+        box(x+dx,h*.51,z+dz,alongX?.43:.72,h*.98,alongX?.72:.43,iron);
+        for(let j=0;j<3;j++){
+          const y=h*(.25+j*.3);
+          box(x+dx,y,z+dz,alongX?w:.56,.24,alongX?.56:w,steel);
+        }
+      }
+      box(x+1,h+1.2,z,3.2,2.3,3.2,0x414b51);
+      if(i%3===0){
+        box(x,h+4,z,.16,8,.16,iron);
+        box(x,h+6,z,2.3,.11,.11,steel);
+        glow(x,h+8,z,.26,.32,.26,0xff5035);
+      }
+      if(i%2===0){
+        const frontX=alongX?x:x+front*w*.505,frontZ=alongX?z+front*w*.505:z;
+        for(let j=0;j<6;j++)box(frontX,h*.083*(j+1),frontZ,alongX?w*.84:1,.2,alongX?1:w*.84,steel);
+      }
+    }
+  }
+  // The highway gantry spans the existing streetlamp supports. Keep overhead
+  // geometry out of tactical cameras so it cannot mask actors or objectives.
+  const gantry=canvas(1024,256,(g,w,h)=>{
+    g.fillStyle='#102f31';g.fillRect(0,0,w,h);
+    g.strokeStyle='#c0d7c4';g.lineWidth=7;g.strokeRect(10,10,w-20,h-20);
+    g.fillStyle='#f5b34c';g.fillRect(28,28,192,200);
+    g.fillStyle='#142529';g.font='900 145px sans-serif';g.fillText('0'+(district+1),43,180);
+    g.fillStyle='#e3f5e8';g.font='bold 80px sans-serif';g.fillText(zones[district],253,119,580);
+    g.font='bold 39px monospace';g.fillStyle='#99d5c3';g.fillText('EVACUATION  ROUTE',259,187);
+    g.strokeStyle='#e3f5e8';g.lineWidth=24;g.beginPath();g.moveTo(914,197);g.lineTo(914,66);g.moveTo(850,121);g.lineTo(914,57);g.lineTo(977,121);g.stroke();
+  });
+  const signs=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:gantry,toneMapped:false}),4,high);
+  for(const z of [41.5,68.5]){
+    const span=(x,y,z,w,h,d,c,a=0)=>place(bridge,x,y,z,w,h,d,c,0,a);
+    for(const s of [-1,1]){
+      const x=75+s*13.5;
+      span(x,3.38,z,.24,6.76,.24,steel);
+      span(75,6.33+s*.43,z,27.34,.14,.54,iron);
+      span(x-s*1.3,5.31,z,3.2,.155,.19,steel,-s*.7);
+      place(signs,75,6.38,z+s*.362,7.5,1.875,1,0xffffff,s<0?pi:0);
+      for(const offset of [-9,-5,5,9]){
+        span(75+offset,6.36,z,1.47,1.07,.55,iron);
+        const stop=(offset===-5||offset===9);
+        for(const dir of [-1,1])place(leds,75+offset+(stop?0:dir*.18),6.36,z+s*.29,stop?.9:.6,.125,.052,stop?0xff583d:0x63ffd9,0,dir*.78);
+      }
+    }
+    span(75,6.38,z,7.64,2.01,.7,steel);
+    for(let i=0;i<27;i++)span(62+i,6.33,z,1.27,.11,.14,steel,i%2?.68:-.68);
+  }
+  // Corrugated shutters and reinforced firing gates turn the blank exclusion
+  // wall into a succession of loading bays. Keep every upright outside play.
+  const dockface=canvas(512,256,(ctx,w,h)=>{
+    ctx.fillStyle='#384649';ctx.fillRect(0,0,w,h);
+    for(let x=0;x<w;x+=12){
+      ctx.fillStyle='#202b30';ctx.fillRect(x,0,3,h);
+      ctx.fillStyle='#596163';ctx.fillRect(x+3,0,3,h);
+    }
+    ctx.fillStyle='#172226';ctx.fillRect(71,23,375,242);
+    for(let i=0;i<20;i++){
+      ctx.fillStyle=i<9?'#40474c':'#353f42';ctx.fillRect(79,37+i*11,357,9);
+      ctx.fillStyle='#627177';ctx.fillRect(79,37+i*11,357,2);
+    }
+    ctx.font='900 88px sans-serif';ctx.fillStyle='#c7c4ae';
+    ctx.fillText('0'+(district+1),266,137);
+    ctx.fillStyle='#171e22';ctx.fillRect(78,175,359,40);
+    ctx.fillStyle='#e4b15c';
+    for(let i=0;i<14;i++){
+      const x=97+i*24;
+      ctx.beginPath();ctx.moveTo(x,175);ctx.lineTo(x+10,175);ctx.lineTo(x-7,215);ctx.lineTo(x-17,215);ctx.fill();
+    }
+    const g=ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'#0005');g.addColorStop(.24,'#0000');g.addColorStop(1,'#040c13af');
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  });
+  const bay=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:dockface}),64,rim);
+  const steelwork=batch(new T.CylinderGeometry(1,1,1,16),opaque,250,rim);
+  const tube=(x,y,z,a,h,t,tilt=0)=>place(steelwork,x,y,z,a,h,a,t,0,tilt);
+  const conduits=batch(new T.CylinderGeometry(1,1,1,24).rotateX(pi/2),opaque,150,rim);
+  const pipe=(x,y,z,a,h,t)=>place(conduits,x,y,z,a,a,h,t);
+  const span=(...args)=>place(bridge,...args),lamp=(...args)=>place(leds,...args);
+  const d=district;
+  const ocean=d===5||d===7,drains=d===4||d===8;
+  const caution=d===2?0xa4d8c7:drains?0x79a598:0xc38742;
+  const beam=d===2?0x99fff2:ocean?0xffdb90:drains?0x74facb:0xffac57;
+  for(let i=0;i<4;i++){
+    const along=i<2,length=along?150:110,s=i%2?1:-1,base=i%2?(along?110:150):0;
+    const yaw=along?(s>0?pi:0):(-s*pi/2);
+    function local(mesh,u,y,depth,w,h,l,c){
+      const a=base+s*depth;
+      place(mesh,along?u:a,y,along?a:u,w,h,l,c,yaw);
+    }
+    const n=along?15:11;
+    for(let j=0;j<n;j++){
+      const u=5+10*j;
+      local(boxes,u,1.8,.93,9.96,.14,.15,steel);
+      local(boxes,u,2.58,.93,9.96,.048,.075,iron);
+      local(boxes,u-4.93,1.56,.94,.21,3.12,.23,iron);
+      local(boxes,u-4.93,1.26,.89,.35,1.92,.36,steel);
+      local(lit,u-4.93,3.12,.94,.172,.154,.172,j%3?beam:0xff4839);
+      if((j%3===1||j%5===0)&&!(drains&&along)){
+        local(boxes,u,2.32,1.61,9.55,4.64,1.89,steel);
+        local(bay,u,2.43,.635,9.41,4.47,1,0xddded5);
+        local(boxes,u,4.68,1.54,9.95,.26,2.9,iron);
+        local(lit,u,4.51,.25,1.56,.106,.19,beam);
+        for(const side of [-1,1]){
+          local(boxes,u+side*4.46,2.27,.55,.36,4.44,.44,caution);
+          local(boxes,u+side*4.46,3.43,.29,.56,.93,.13,iron);
+          local(lit,u+side*4.46,3.48,.21,.21,.42,.094,beam);
+        }
+      }else{
+        local(boxes,u,1.35,1.4,9.98,2.71,.34,0x354448);
+        if(j%2){
+          local(boxes,u,3.74,1.44,.156,3.24,.25,iron);
+          local(boxes,u,5.32,1.41,1.89,.51,.51,steel);
+          local(lit,u,5.32,1.13,1.6,.27,.08,0xe1eff8);
+        }
+      }
+    }
+  }
+
+  // Catenary cables sag between light poles. A single geometry accounts for
+  // all spans, with each overhead detail hidden in the two tactical cameras.
+  const points=[];
+  function cable(x,y,z,X,Y,Z,droop=0,n=12){
+    function sample(i){const f=i/n;return [x+(X-x)*f,y+(Y-y)*f-droop*4*f*(1-f),z+(Z-z)*f]}
+    for(let i=0;i<n;i++)points.push(...sample(i),...sample(i+1));
+  }
+  for(const z of [41.5,68.5]){
+    for(const s of [-1,1]){
+      const x=s<0?61.5:88.5;
+      if(z<55)cable(x,6.71,z,x,6.72,110-z,1.31);
+      if(z<55)cable(x+.21,6.71,z,x+.21,6.72,110-z,1.11);
+    }
+  }
+  for(const [x,z] of [[34.5,41.5],[115.5,68.5]]){
+    cable(x,5.83,z,x<75?61.5:88.5,6.7,z,.98);
+  }
+
+  // Each sector gets a distinct navigational silhouette. Near-field elements
+  // use existing walls, light poles or support columns for their foundations.
+  if(d===0||d===1){
+    for(const z of [-.72,112.6]){
+      box(75,6.05,z,156,1.19,2.05,0x555e62);
+      box(75,5.32,z,156,.31,2.78,iron);
+      box(75,6.82,z,156,.28,2.67,0x858984);
+      box(75,7.62,z,156,.125,1.35,steel);
+      for(let x=2;x<150;x+=12){
+        box(x,7.3,z,.21,.69,1.24,steel);
+        box(x,2.86,z,1.51,5.52,1.58,0x444f54);
+        box(x,4.9,z,4.57,.93,1.91,steel);
+        for(const s of [-1,1])box(x+s*1.31,4.22,z,2.34,.61,1.81,0x4c595e,0,s*.61);
+        glow(x,6.56,z+(z<0?1.04:-1.04),1.09,.136,.14,beam);
+      }
+      for(let j=0;j<5;j++){
+        const x=j*13.56+(z<0?27:67),coach=d===1;
+        box(x,8.3,z,12.52,2.71,1.91,coach?0x768991:0x9c5a35);
+        box(x,8.56,z,12.41,.95,1.95,iron);
+        for(let p=-5;p<=5;p++){
+          box(x+p*1.04,8.56,z,.13,.99,2.04,steel);
+          if(r()>.74)glow(x+p*1.04+.45,8.69,z,.64,.36,2.02,0xd7b686);
+        }
+        box(x,9.77,z,12.52,.28,2.22,steel);
+      }
+    }
+  }
+  if(d===2||d===6){
+    // Striped awnings, service booths and strings of sodium work lamps.
+    const market=d===6;
+    for(const [index,o] of obstacles.entries()){
+      if(!(o.kind===1||o.kind===8||(o.kind===0&&market&&index%3!==0)))continue;
+      const x=(o.x+o.w*.5)*.05,z=(o.y+o.h*.5)*.05,w=o.w*.05+1.6,l=o.h*.05+1.57;
+      const y=o.kind===1?4.55:4.95;
+      const paint=market?[0x953d26,0x12796e,0xac6c2d][index%3]:0x3b6b64;
+      for(const s of [-1,1]){
+        for(const v of [-1,1])span(x+s*(w*.5-.98),y*.5,z+v*(l*.5-.98),.086,y,.097,steel);
+        span(x+s*(w*.5-.08),y,z,.15,.17,l,steel);
+        span(x,y-.14,z+s*l*.5,w,.49,.122,paint);
+        span(x,y+.37,z+s*l*.496,w*.96,.81,.066,paint);
+        for(let j=0;j<7;j++){
+          const xx=x+w*((j+.5)/7-.5);
+          if(j%2)span(xx,y-.14,z+s*l*.51,w*.143,.49,.11,0xc4bba1);
+          if(j%2===0)lamp(xx,y-.45,z+s*l*.47,.102,.16,.108,0xffd28e);
+        }
+        if(!market){
+          lamp(x,y+.19,z+s*(l*.5+.1),1.04,.278,.041,0xb7ffdd);
+          lamp(x,y+.19,z+s*(l*.5+.1),.278,1.04,.041,0xb7ffdd);
+        }
+      }
+      for(let j=0;j<12;j++){
+        const xx=(j-5.5)/12;
+        span(x+w*xx,y+.81-1.5*Math.abs(xx),z,w*.088,.124,l,j%3?paint:0xbab69d,0,xx>0?-.26:.26);
+      }
+      lamp(x,y-.23,z,w*.72,.09,.16,beam);
+    }
+    for(const z of [41.5,68.5]){
+      cable(61.5,6.5,z,88.5,6.5,z,2);
+      for(let i=1;i<20;i++)lamp(61.5+1.35*i,6.4-8*i*.05*(1-i*.05),z,.1,.225,.11,i%3?0xffc47c:0xff6442);
+    }
+  }
+
+  if(d===3||drains){
+    for(const z of [-2.81,114.7]){
+      const s=z<0?1:-1;
+      for(let i=0;i<6;i++){
+        const x=12.5+25*i,h=7+r()*9,paint=drains?0x567375:0x885542;
+        tube(x,h*.5,z,2.63,h,paint);
+        for(const t of [1,.94,.75,.43,.12])tube(x,h*t,z,2.77,.31,steel);
+        tube(x,h+1.38,z,.81,2.71,steel);
+        tube(x,h+2.63,z,.92,.32,paint);
+        for(let j=0;j<5;j++)box(x-2.43,h-.61-j*.86,z+s*1.4,.68,.093,.63,steel);
+        glow(x,h+2.92,z,.25,.265,.25,0xff4b23);
+        const dia=drains?2.72:.82;
+        if(drains){
+          pipe(x+7,3.74,z,dia,5.17,0x68777b);
+          pipe(x+7,3.74,z+s*2.59,dia*.927,.38,steel);
+          pipe(x+7,3.74,z+s*2.84,dia*.837,.28,0x070e13);
+          for(let k=-3;k<=3;k++)box(x+7+k*.55,3.74,z+s*3.03,.105,4.39-Math.abs(k)*.47,.17,0x454f4b);
+          box(x+7,6.64,z,6.11,.24,2.91,iron);
+          glow(x+7,6.42,z+s*1.7,1.37,.145,.22,beam);
+        }else{
+          tube(x+7,10,z,.81,20,0x5b554f);
+          for(let k=0;k<5;k++)tube(x+7,19-1.03*k,z,.83,.92,k%2?0x9b3827:0xc3b696);
+          glow(x+7,20.19,z,.26,.32,.27,0xff5b32);
+        }
+        tube(x+12.5,drains?7.76:6,z+s*1.34,.39,25,0x606e6f,pi/2);
+      }
+    }
+  }
+
+  if(ocean||d===1){
+    for(const [x,z,s] of [[39,-2,1],[110,-2,-1],[61,113,1],[127,113,-1]]){
+      const steelPaint=d===7?0xc48232:0x975033,h=d===7?15:12;
+      for(const v of [-1,1]){
+        box(x+v*3.9,h*.5,z,.72,h+.3,1.35,steelPaint,0,v*.27);
+        box(x+v*5.33,2.31,z,2.72,4.62,3.32,steel);
+        box(x+v*1.12,h+3.31,z,.42,7.18,.52,steelPaint,0,v*.31);
+      }
+      box(x,h,z,11.82,1.12,2.42,steel);
+      box(x+3.5*s,h+1.59,z,3.1,2.42,2.51,steelPaint);
+      box(x+3.5*s,h+1.76,z,3.22,1.19,2.59,0x1b2f3b);
+      box(x-5.5*s,h+1.44,z,3.2,2.57,3.6,0x495155);
+      for(const offset of [-.49,.49])box(x+8.4*s,h+4.7+offset,z,24,.25,.98,steelPaint,0,s*.355);
+      for(let j=0;j<20;j++){
+        const dx=j*1.1-2;
+        box(x+s*dx,h+1.62+dx*.37,z,1.39,.168,.44,steelPaint,0,s*(.361+(j%2?.69:-.69)));
+      }
+      cable(x,h+6.72,z,x+19.67*s,h+8.98,z,.29);
+      cable(x,h+6.72,z,x-6.13*s,h+2.36,z,.32);
+      for(const offset of [-.64,.64])cable(x+s*18+offset,h+7.9,z,x+s*18+offset,h-1.1,z,0,1);
+      box(x+s*18,h-1.42,z,2.22,.59,1.18,steelPaint);
+      glow(x,h+6.79,z,.27,.28,.25,0xff5038);
+      glow(x+s*18,h-1.8,z,.65,.131,.33,beam);
+    }
+  }
+  const wire=new T.BufferGeometry();wire.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  high.add(new T.LineSegments(wire,new T.LineBasicMaterial({color:0x1a2528,transparent:true,opacity:.82})));
+  const animateAir=air(T,high,obstacles,d,beam,r,place,batch);
+  return (st,low)=>{
+    high.visible=!!st.immersive;
+    rim.visible=high.visible||st.px<700||st.px>2300||st.py<580||st.py>1830;
+    if(high.visible)animateAir(st.timeS,low);
+  };
+}
+
+// Soft rain halos and moving banks of haze use two camera-facing batches.
+// All movement is in the vertex shader, without per-frame allocations.
+function air(T,high,obstacles,d,beam,r,place,batch){
+  const clock={value:0};
+  function mist(glow){
+    const cv=document.createElement('canvas');cv.width=cv.height=128;
+    const c=cv.getContext('2d');
+    const radial=(x,y,radius,a)=>{
+      const g=c.createRadialGradient(x,y,0,x,y,radius);
+      g.addColorStop(0,'rgba(255,255,255,'+a+')');
+      g.addColorStop(.4,'rgba(255,255,255,'+a*.29+')');
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      c.fillStyle=g;c.fillRect(x-radius,y-radius,radius*2,radius*2);
+    };
+    if(glow){
+      radial(64,64,64,.41);radial(64,64,26,.72);radial(64,64,10,1);
+    }else{
+      for(let j=0;j<180;j++){
+        const a=r()*Math.PI*2,u=r()**.71*51;
+        radial(64+Math.cos(a)*u,64+Math.sin(a)*u,5+r()*(30-.46*u),.04+r()*.17);
+      }
+    }
+    const tex=new T.CanvasTexture(cv);
+    const m=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:glow?.72:.31,depthWrite:false,
+      blending:glow?T.AdditiveBlending:T.NormalBlending,fog:!glow,toneMapped:false});
+    m.customProgramCacheKey=()=>glow?'dz-halo':'dz-steam';
+    m.onBeforeCompile=s=>{
+      s.uniforms.airTime=clock;
+      s.vertexShader='uniform float airTime;\n'+s.vertexShader.replace('#include <project_vertex>',`
+        vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+        vec2 dims=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+        ${glow?`
+          dims*=smoothstep(1.4,4.,-mvPosition.z)*(1.-smoothstep(37.,77.,-mvPosition.z));
+        `:`
+          float key=instanceMatrix[3].x*.137+instanceMatrix[3].z*.684;
+          float age=fract(airTime*.084+key);
+          mvPosition+=modelViewMatrix*vec4(age*5.,dims.y*.75*age,cos(key+age)*.36,0.);
+          dims*=(.5+age)*smoothstep(.0,.21,age)*(1.-smoothstep(.77,1.,age))*smoothstep(2.,8.,-mvPosition.z);
+        `}
+        mvPosition.xy+=position.xy*dims;
+        gl_Position=projectionMatrix*mvPosition;
+      `);
+    };
+    return batch(new T.PlaneGeometry(),m,90,high);
+  }
+  const lights=mist(true),smoke=mist(false);
+  for(const o of obstacles)if(o.kind===2){
+    const x=(o.x+o.w/2)*.05+.5,z=(o.y+o.h/2)*.05;
+    place(lights,x,5.61,z,3.22,2.55,1,beam);
+    place(lights,x,5.61,z,4.42,.32,1,beam);
+    place(lights,x,4.82,z,2.31,4,1,0x614632);
+  }
+  for(const z of [41.5,68.5])for(const x of [-9,-5,5,9]){
+    const stop=x===-5||x===9;
+    for(const s of [-1,1])place(lights,75+x,6.36,z+s*.372,2.72,1.84,1,stop?0xff5533:0x36e6bc);
+  }
+  for(let i=0;i<16;i++){
+    const edge=i%2?-1:1,x=6+r()*135,z=55+edge*(36+r()*12);
+    const tint=d===3?0xa68366:0xa7b9bf;
+    place(smoke,x,.9,z,15+r()*14,3.5+r()*2,1,tint);
+    if(i%2===0)for(let j=0;j<3;j++){
+      place(smoke,x+r(),8+j*4,z,9+j*5,10+j*5,1,d===3?0x463d3b:0x465058);
+    }
+  }
+  for(let i=0;i<6;i++)place(smoke,19+i*23,.45,i%2?49.4:60.5,10,2.7,1,0x94b2be);
+  return (time,low)=>{clock.value=time;smoke.visible=!low};
+}

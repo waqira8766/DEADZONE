@@ -1,0 +1,110 @@
+namespace deadzone
+
+priv shareable extern service FrameView {
+    fn bytes(data: [u8]) -> u64 = "dz_u8"
+}
+
+priv struct Slot {
+    game: Game
+    out: std.bytes.Bytes
+}
+
+@export("dz_u8")
+pub fn u8_span(ptr: std.ffi.Ptr<u8>, len: std.ffi.CSize) -> u64 {
+    (len.to_u64() << 32) | (ptr.raw() & 0xffff_ffff)
+}
+
+@export("dz_new")
+pub fn dz_new(seed: u32) -> u64 {
+    std.hot.box_new(Slot {
+        game: Game.new(seed)
+        out: std.bytes.Bytes.with_capacity(24576)
+    })
+}
+
+@export("dz_step")
+pub fn dz_step(h: u64, dt: f32, move_x: f32, move_y: f32, aim: f32, fire: u32, slope: f32) -> u64 needs { FrameView } {
+    let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 0 }
+    // Input bit 0 fires manually. Bit 1 suppresses automatic attacks.
+    let immersive=(fire & 4u32)!=0u32
+    if s.game.immersive && !immersive { reset_motion(mut s.game); s.game.dash_t=0.0 }
+    s.game.immersive=immersive
+    s.game.slope=if immersive && slope.is_finite() { std.f32.clamp(slope,-1.8,1.0) } else { 0.0 }
+    s.game.auto_attack = (fire & 2u32) == 0u32
+    s.game.step(dt, move_x, move_y, aim, (fire & 1u32) != 0u32)
+    s.game.encode_frame(mut s.out)
+    let span = FrameView.bytes(s.out.view_of())
+    std.hot.box_put(h, move s)
+    span
+}
+
+/// Actions:
+/// 1 = start/restart run
+/// 2 = select hero (arg1 = 0..5)
+/// 3 = dash (arg1=mx*1000, arg2=my*1000)
+/// 4 = hangar, 5 = extract, 7 = endless, 8 = restore unlocks, 9 = starter
+/// 6 = pick upgrade (arg1=0..2)
+/// 10 = special, 11 = reroll, 12 = workshop ranks and mode
+@export("dz_action")
+pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameView } {
+    let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 0 }
+    s.game.cues.clear()
+    s.game.sfx1 = 0u8
+    s.game.sfx2 = 0u8
+    if kind == 1u32 {
+        s.game.start_run()
+    } else if kind == 2u32 {
+        if s.game.phase == PHASE_MENU && arg1 >= 0i32 && arg1 <= 5i32 { s.game.select_hero(arg1.to_u8()) }
+    } else if kind == 3u32 {
+        s.game.trigger_dash(arg1.to_f32() / 1000.0, arg2.to_f32() / 1000.0)
+    } else if kind==13u32 {
+        s.game.jump(arg1.to_f32()/1000.0,arg2.to_f32()/1000.0)
+    } else if kind == 4u32 {
+        s.game.hangar()
+    } else if kind == 5u32 && s.game.phase == PHASE_EXTRACTION {
+        s.game.phase = PHASE_EXTRACTED
+        s.game.score += 10000u32
+    } else if kind == 7u32 && s.game.phase == PHASE_EXTRACTION && !s.game.practice {
+        s.game.endless = true
+        enter_sector(mut s.game, (s.game.cleared % 9u32).to_u8())
+    } else if kind == 8u32 && s.game.phase == PHASE_MENU && arg1 >= 0i32 {
+        s.game.unlocks = std.num.max(s.game.unlocks, std.num.min(arg1.to_u32(), 9u32))
+    } else if kind == 9u32 && arg1 >= 0i32 && arg1 <= 255i32 {
+        s.game.choose_starter(arg1.to_u8())
+    } else if kind == 14u32 && s.game.phase==PHASE_MENU && arg1>=0i32 && (arg1<9i32 || arg1==255i32) {
+        // Free Run accepts any handheld. Never carry a borrowed kit into campaign.
+        s.game.practice = arg1 != 255i32
+        s.game.start_district = if s.game.practice { arg1.to_u8() } else { 0u8 }
+        if !s.game.practice && s.game.starter<254u8 {
+            let current=s.game.starter
+            s.game.choose_starter(255u8)
+            s.game.choose_starter(current)
+        }
+    } else if kind == 15u32 && s.game.phase==PHASE_PLAYING {
+        for n in 1u64..WEAPON_COUNT {
+            let i=(s.game.active_gun.to_u64()+n)%WEAPON_COUNT
+            if i!=WEP_DRONE && i!=WEP_CHAKRAM && s.game.wep_lv[i]>0u16 {
+                s.game.active_gun=i.to_u8()
+                break
+            }
+        }
+    } else if kind == 10u32 {
+        activate(mut s.game)
+    } else if kind == 11u32 {
+        reroll(mut s.game)
+    } else if kind == 12u32 && s.game.phase == PHASE_MENU && arg1 >= 0i32 && arg1 <= 255i32 {
+        s.game.mods = arg1.to_u32()
+        s.game.blitz = arg2 == 1i32
+    } else if kind == 6u32 {
+        if arg1 >= 0i32 && arg1 <= 2i32 { s.game.pick_upgrade(arg1.to_u8()) }
+    }
+    s.game.encode_frame(mut s.out)
+    let span = FrameView.bytes(s.out.view_of())
+    std.hot.box_put(h, move s)
+    span
+}
+
+@export("dz_free")
+pub fn dz_free(h: u64) {
+    let _ = std.hot.try_box_drop<Slot>(h)
+}

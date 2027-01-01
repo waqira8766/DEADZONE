@@ -1,0 +1,55 @@
+namespace deadzone
+
+// Follow the closest obstructing face toward one of its two ends. Broad-phase
+// rejection keeps distant scenery cheap. Stable per-infected bias splits packs
+// down both sides of long cover without consuming simulation RNG each tick.
+priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
+    let speed2=vx*vx+vy*vy
+    if speed2<1.0 { return (vx,vy) }
+    let speed=std.f32.sqrt(speed2)
+    let r=z.radius+3.0
+    let lead=std.f32.min(56.0,15.0+speed*0.24)
+    let pick=lead+1.0
+    let sx=vx
+    let sy=vy
+    let bias: f32=if z.id%2u32==0u32 { 15.0 } else { -15.0 }
+    for o in g.obstacles {
+        if !point_in_rect(z.x,z.y,r+lead,o) { continue }
+        let left=o.x-r
+        let right=o.x+o.w+r
+        let top=o.y-r
+        let bottom=o.y+o.h+r
+        if z.y>=top && z.y<=bottom {
+            let gap=if vx>0.0 { left-z.x } else { z.x-right }
+            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vx)*lead && (g.px-z.x)*vx>0.0 {
+                let target=clamp_f32(g.py,top,bottom)
+                let sign: f32=if z.y+target+bias<top+bottom { -1.0 } else { 1.0 }
+                let advance=clamp_f32(gap/lead,0.0,0.77)
+                sx=vx*advance
+                sy=sign*std.f32.sqrt(speed2-sx*sx)
+                pick=gap
+            }
+        }
+        if z.x>=left && z.x<=right {
+            let gap=if vy>0.0 { top-z.y } else { z.y-bottom }
+            if gap>=-6.0 && gap<pick && gap*speed<std.f32.abs(vy)*lead && (g.py-z.y)*vy>0.0 {
+                let target=clamp_f32(g.px,left,right)
+                let sign: f32=if z.x+target+bias<left+right { -1.0 } else { 1.0 }
+                let advance=clamp_f32(gap/lead,0.0,0.77)
+                sy=vy*advance
+                sx=sign*std.f32.sqrt(speed2-sy*sy)
+                pick=gap
+            }
+        }
+    }
+    (sx,sy)
+}
+
+// A lob is telegraphed at the original position. Multiple spitters share one
+// warning at a time, leaving a clear route to jump or roll out of danger.
+priv fn lob_at_perch(mut g: Game, dmg: f32) {
+    for zone in g.zones {
+        if zone.kind==3u8 { return }
+    }
+    g.zones.push(HazardZone {x:g.px,y:g.py,radius:55.0,dmg,life:1.18,max_life:1.18,tick_t:1.18,kind:3u8})
+}

@@ -1,0 +1,347 @@
+import * as T from './vendor/three.module.min.js';
+import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
+import {swordPose,wrap} from './motion.js';
+
+const V=T.Vector3,pi=Math.PI,{cos,sin,min,max,abs}=Math;
+const heights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3];
+const cap=(x,a,b)=>max(a,min(b,x));
+const sunlight=[0xff964e,0xffc68a,0xa6d5e6,0xff6b2c,0x91b3da,0xccbbf2,0xffb866,0xfe8395,0x85e4c5];
+const heavyGuns=new Set([4,7,8,9,13,15,18,19]);
+
+// Sample a tile of deterministic noise with hardware bilinear filtering.
+// A single 64 KiB channel replaces sixteen sin() hashes per sky pixel.
+function cloudTile(){
+  const data=new Uint8Array(256*256);
+  let seed=0x2b417fc;
+  for(let i=0;i<data.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    data[i]=seed>>>24;
+  }
+  const tile=new T.DataTexture(data,256,256,T.RedFormat);
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;
+  tile.magFilter=tile.minFilter=T.LinearFilter;
+  tile.needsUpdate=true;
+  return tile;
+}
+
+export function perspective(scene,camera){
+  const ray=new T.Ray(),bounds=new T.Box3(),point=new V(),up=new V(0,1,0);
+  let distance=4,prev=0,weapon,original,model;
+  const setting=['wide','close','third','first'],names=['WIDE','CLOSE','THIRD PERSON','FIRST PERSON'];
+  let mode=0;
+  try{mode=max(0,setting.indexOf(localStorage.dzCamera))}catch{}
+  let yaw=-pi/2,pitch=-.105,sensitivity=1,adsSpeed=.53,sideSign=1,focus=false,zoom=0;
+  const sky=new T.Mesh(new T.SphereGeometry(163,32,16),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    uniforms:{haze:{value:new T.Color()},light:{value:new T.Color()},wind:{value:0},tile:{value:cloudTile()}},
+    vertexShader:`varying vec3 d; void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}`,
+    fragmentShader:`varying vec3 d;uniform vec3 haze,light; uniform float wind;uniform sampler2D tile;
+      float noise(vec2 p){
+        vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return texture2D(tile,(q+f+.5)/256.).r;
+      }
+      void main(){
+        vec3 v=normalize(d);
+        float sun=max(dot(v,normalize(vec3(.32,.16,-1.))),0.);
+        float h=max(v.y,0.);
+        vec2 p=v.xz/(.07+h)*1.6;
+        p.x+=wind;
+        float clouds=noise(p)*.5+noise(2.7*p)*.27+noise(7.3*p)*.15+noise(17.*p)*.08;
+        vec3 sky=mix(haze,vec3(.039,.087,.148),smoothstep(.01,.78,h));
+        sky+=light*(.62*pow(sun,11.)+.87*pow(sun,430.))+vec3(.8,.63,.36)*smoothstep(.9997,.99987,sun);
+        sky*=1.-.52*smoothstep(.29,.81,clouds)*smoothstep(.0,.18,h);
+        gl_FragColor=vec4(sky,1.);
+      }`
+  }));
+  // Draw at far depth after opaque geometry so hidden sky fragments can be rejected.
+  sky.visible=false;sky.renderOrder=10000;scene.add(sky);
+  // The foreground weapon is drawn with its own depth buffer, so doorways
+  // and close targets cannot slice off the gun or the player's hands.
+  const armsScene=new T.Scene(),eyes=new T.PerspectiveCamera(67,1,.025,6);
+  const key=new T.DirectionalLight(0xffddaf,3.4);key.position.set(-3,5,-2);
+  armsScene.add(key,new T.HemisphereLight(0xc3dfff,0xa28f82,1.86));
+  const arms=[];
+  const glove=new T.MeshStandardMaterial({color:0x24272b,roughness:.81});
+  const sleeve=new T.MeshStandardMaterial({color:0x465551});
+  const guard=new T.MeshStandardMaterial({color:0x10181c,metalness:.35});
+  const palm=new T.SphereGeometry(.067,12,9).scale(.79,1,1.33);
+  const finger=new T.CapsuleGeometry(.014,.049,3,6).rotateZ(1.15);
+  const armGeo=new T.CylinderGeometry(.06,.09,1,10);
+  const cuffGeo=new T.CylinderGeometry(.069,.075,.069,10);
+  for(const sign of [-1,1]){
+    // All fingers follow the grip as one rigid piece. One draw per glove.
+    const parts=[palm];
+    for(let i=0;i<4;i++)parts.push(finger.clone().translate(sign*-.024,.031-i*.024,-.044));
+    const hand=new T.Mesh(mergeGeometries(parts),glove);
+    const arm=new T.Mesh(armGeo,sleeve),cuff=new T.Mesh(cuffGeo,guard);
+    armsScene.add(hand,arm,cuff);arms.push({sign,hand,arm,cuff});
+  }
+  const elbow=new V(),axis=new V();
+  function firstPerson(st,held){
+    if(original!==held){
+      if(weapon)armsScene.remove(weapon);
+      original=held;weapon=held.g.clone();weapon.visible=true;
+      model={...held,g:new T.Group()};
+      armsScene.add(weapon);
+    }
+    const narrow=cap(camera.aspect/.86,.54,1);
+    const stride=min(1,Math.hypot(st.pvx,st.pvy)/245);
+    const bob=sin(st.walkT)*stride*.014;
+    const kick=cap(st.muzzleT/.072,0,1);
+    const tuck=sin(pi*st.roll/.48);
+    const climb=sin(pi*st.mantle/.62);
+    const cut=st.bladeTime>0?swordPose(1-st.bladeTime/st.bladePeriod,st.cut):null;
+    const swing=cut?.attack||0;
+    const blade=held.blade;
+    const gearY=-.245-(mode===3?(1-progress)*1.2:progress*3.8)+bob-.26*tuck-.59*climb;
+    weapon.position.set(narrow*(.212+.012*stride*cos(st.walkT)),gearY,-.48+kick*.049);
+    weapon.rotation.set(-.098-.12*kick+.48*tuck,pi+.142,-.041-.46*tuck,'YXZ');
+    if(!blade){
+      weapon.position.x*=1-.85*zoom;
+      const heavy=heavyGuns.has(held.id);
+      weapon.position.z-=(heavy?.15:.03)+zoom*.104;
+      weapon.position.y-=(heavy?.087:.032)+zoom*.032;
+      weapon.rotation.y-=zoom*.124;
+    }
+    if(blade){
+      weapon.position.x=narrow*(.168*(1-swing)-(cut?.grip.x||0)*swing);
+      weapon.position.y+=.07+(cut?.grip.y||0)*swing;
+      weapon.position.z-=.15;
+      weapon.rotation.set(cut?.pitch??-.96,pi+(cut?.yaw??.53),cut?.roll||0,'YXZ');
+    }
+    weapon.visible=st.mantle<=0;
+    held.syncParts?.(weapon);
+    // Weapon and hands are siblings in the untransformed overlay scene.
+    weapon.updateMatrix();
+    for(const {sign,hand,arm,cuff} of arms){
+      const target=hand.position.set(0,sign<0&&!blade?.007:-.03,sign<0?(blade?-.1:(held.supportZ??.239)):0).applyMatrix4(weapon.matrix);
+      if(st.mantle>0)target.set(.156*sign*narrow,-.32+.31*climb,-.47-.04*sign);
+      hand.quaternion.copy(weapon.quaternion);
+      elbow.set(sign*.36*narrow,-.55-.13*tuck,.024);
+      axis.subVectors(target,elbow);
+      arm.position.copy(elbow).lerp(target,.5);arm.scale.y=axis.length();
+      arm.quaternion.setFromUnitVectors(up,axis.normalize());
+      cuff.position.copy(target).addScaledVector(axis,-.093);cuff.quaternion.copy(arm.quaternion);
+    }
+    model.g.quaternion.copy(camera.quaternion).multiply(weapon.quaternion);
+    model.g.position.copy(weapon.position).applyQuaternion(camera.quaternion).add(camera.position);
+    return model;
+  }
+  // Snapshot the last rendered camera in player-relative space. A second switch
+  // mid-blend begins from the interpolated pose, including the current lens.
+  const start=new V(),startQ=new T.Quaternion(),anchor=new V(),destination=new V();
+  let startFov=33,blend=1,progress=1,lastMode=-1,wasFirst=false,firstVisible=false;
+  function begin(st,dt){
+    if(!st.phase){lastMode=-1;blend=1}
+    else if(lastMode!==mode){
+      if(lastMode!==-1){
+        start.copy(camera.position).sub(anchor);
+        startQ.copy(camera.quaternion);startFov=camera.fov;blend=0;
+        wasFirst=firstVisible;
+      }
+      lastMode=mode;
+    }
+    anchor.set(st.px*.05,st.elevation*.05,st.py*.05);
+    blend=min(1,blend+min(.06,dt)/.52);
+    progress=blend*blend*(3-2*blend);
+    st.first=!!st.phase&&((mode===3&&progress>.79)||(mode!==3&&wasFirst&&progress<.074));
+    firstVisible=st.first;
+    st.blending=blend<1;
+  }
+  function finish(){
+    if(progress>=1)return;
+    camera.position.lerp(destination.addVectors(start,anchor),1-progress);
+    camera.quaternion.slerp(startQ,1-progress);
+    camera.fov=startFov+(camera.fov-startFov)*progress;
+    camera.near=.06;
+    camera.updateProjectionMatrix();
+  }
+  function setMode(index){
+    mode=index;pitch=mode===2?-.184:-.093;
+    try{localStorage.dzCamera=setting[mode]}catch{}
+  }
+  function move(x,y){
+    if(mode<2)return [x,y];
+    return [-sin(yaw)*x-cos(yaw)*y,cos(yaw)*x-sin(yaw)*y];
+  }
+  function look(dx,dy){
+    const scale=sensitivity*(1-(1-adsSpeed)*zoom);
+    yaw=wrap(yaw+dx*scale);
+    pitch=cap(pitch-dy*scale,-.96,.5);
+  }
+  const muzzle=new V(),targetPos=new V(),unit=new V();
+  let impact=0,critical=false;
+  function occluded(st,x,y,z){
+    muzzle.set(st.px,st.elevation+30,st.py);
+    targetPos.set(x,y,z);
+    unit.subVectors(targetPos,muzzle);
+    const len=unit.length();
+    ray.set(muzzle,unit.normalize());
+    const x0=min(x,muzzle.x),x1=max(x,muzzle.x),z0=min(z,muzzle.z),z1=max(z,muzzle.z);
+    const limit=max(0,len-4)**2;
+    for(const o of st.obstacles){
+      if(o.kind===2||o.x>x1||o.y>z1||o.x+o.w<x0||o.y+o.h<z0)continue;
+      bounds.min.set(o.x,0,o.y);bounds.max.set(o.x+o.w,heights[o.kind]*20,o.y+o.h);
+      if(ray.intersectBox(bounds,point)&&muzzle.distanceToSquared(point)<limit)return true;
+    }
+    return false;
+  }
+  // Converge the shoulder camera and the gun on the same point. A small
+  // manual assist corrects parallax at close range without auto-firing.
+  function target(st,pressed,auto){
+    const fx=cos(yaw),fz=sin(yaw),shoulder=mode===2?sideSign*(camera.aspect<.85?.64:.92)*20:0;
+    const boom=mode===2?distance*20:0;
+    const barrel=30+st.elevation,eye=(mode===2?32.6:37)+st.elevation;
+    const tangent=Math.tan(pitch);
+    const pivot=260*cos(pitch);
+    const answer={angle:yaw,slope:(eye-barrel)/pivot+tangent,fire:!!pressed};
+    if(!pressed&&!auto||st.roll||st.mantle)return answer;
+    const reach=pressed?840:(st.activeGun===9||st.activeGun===11||st.activeGun===16)?630:385;
+    let best=Infinity;
+    for(const z of st.zombies){
+      const dx=z.x-st.px,dz=z.y-st.py,front=dx*fx+dz*fz;
+      if(front<1||front>reach||z.hp<=0)continue;
+      const right=dz*fx-dx*fz;
+      const parallax=(pivot-front)/(pivot+boom);
+      const dxAim=right-shoulder*parallax;
+      const h=z.kind===6?72:z.kind===2||z.kind===5?52:37;
+      const rayY=eye+tangent*front+(mode===2?9.6*parallax:0);
+      const dyAim=max(0,-rayY,rayY-h);
+      const tolerance=pressed?.018:focus?.155:.31;
+      if(abs(dxAim)>z.r+tolerance*(front+boom)||dyAim>4+tolerance*(front+boom))continue;
+      const score=(abs(dxAim)+dyAim*.92)/(front+boom+5)+front*.00058;
+      if(score>=best)continue;
+      const hitY=pressed?cap(rayY,6,h*.94):h*.62;
+      if(!pressed&&occluded(st,z.x,hitY,z.y))continue;
+      best=score;
+      answer.fire=true;answer.angle=Math.atan2(dz,dx);
+      answer.slope=(hitY-barrel)/max(28,Math.hypot(dx,dz));
+    }
+    return answer;
+  }
+  const head=new V(),side=new V(),aim=new V(),boom=new V();
+  function update(st,dt,held){
+    impact=max(0,impact-dt);
+    for(const e of st.cues)if(e.kind===3){
+      critical=e.size===3;impact=critical?.26:.145;
+    }
+
+    const active=mode>=2&&st.phase!==0;
+    sky.visible=active||st.blending;
+    if(sky.visible){
+      sky.material.uniforms.haze.value.copy(scene.fog.color).convertLinearToSRGB();
+      sky.material.uniforms.light.value.setHex(sunlight[st.district]);
+      sky.material.uniforms.wind.value=st.timeS*.013;
+    }
+    zoom+=(Number(active&&focus&&!st.roll&&!st.mantle)-zoom)*(1-Math.exp(-14*dt));
+    if(Math.abs(zoom-Math.round(zoom))<.001)zoom=Math.round(zoom);
+    const fov=active?cap(70/camera.aspect**.38,59,92)*(1-zoom*.31):33;
+    if(camera.fov!==fov||camera.near!==(active?.064:1)){camera.fov=fov;camera.near=active?.064:1;camera.updateProjectionMatrix()}
+    if(!active){prev=0;finish();sky.position.copy(camera.position);return st.first?firstPerson(st,held):held}
+    const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;
+    const roll=sin(pi*st.roll/.48),land=sin(pi*st.land/.17);
+    const walk=sin(st.walkT*1.8)*min(1,Math.hypot(st.pvx,st.pvy)/205);
+    head.set(st.px*.05,h+(fp?1.85:1.63)-roll*(fp?.88:.29)-land*.11,st.py*.05);
+    side.set(-fz,0,fx);aim.set(fx*cos(pitch),sin(pitch),fz*cos(pitch));
+    destination.copy(head).addScaledVector(aim,13);
+    if(fp){
+      camera.position.copy(head);
+      camera.position.y+=.026*walk;
+      camera.lookAt(destination);
+      camera.rotateZ(.23*roll+.005*walk);
+    }else{
+      // Sweep the shoulder boom against solid scene footprints before extending it.
+      const length=(camera.aspect<.85?4.25:3.95)-zoom*1.17;
+      boom.copy(aim).multiplyScalar(-length).addScaledVector(side,sideSign*(camera.aspect<.85?.64:.92));
+      boom.y+=.48;
+      ray.set(head,unit.copy(boom).normalize());
+      let clear=boom.length();
+      // Include the extra 16 cm of contact padding beyond the boom tip.
+      const x0=head.x+min(0,boom.x)-.38,x1=head.x+max(0,boom.x)+.38;
+      const z0=head.z+min(0,boom.z)-.38,z1=head.z+max(0,boom.z)+.38;
+      for(const o of st.obstacles){
+        const x=o.x*.05,z=o.y*.05,w=o.w*.05,l=o.h*.05;
+        if(x>x1||z>z1||x+w<x0||z+l<z0)continue;
+        bounds.min.set(x-.22,-.3,z-.22);
+        bounds.max.set(x+w+.22,heights[o.kind]+.18,z+l+.22);
+        if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+      }
+      clear=max(.25,clear);
+      distance=prev!==mode?clear:min(clear,distance+(clear-distance)*(1-Math.exp(-9*dt)));
+      camera.position.copy(head).addScaledVector(ray.direction,distance);
+      camera.position.x=cap(camera.position.x,.6,149.4);
+      camera.position.z=cap(camera.position.z,.6,109.4);
+      camera.position.y=max(h+.39,camera.position.y);
+      camera.lookAt(destination);
+    }
+    finish();
+    sky.position.copy(camera.position);
+    prev=mode;
+    return st.first?firstPerson(st,held):held;
+  }
+  function renderWeapon(renderer,st){
+    if(!st.first)return;
+    const fov=max(68,camera.fov+zoom*13);
+    if(eyes.aspect!==camera.aspect||eyes.fov!==fov){
+      eyes.aspect=camera.aspect;eyes.fov=fov;eyes.updateProjectionMatrix();
+    }
+    const clear=renderer.autoClear;
+    renderer.autoClear=false;renderer.clearDepth();
+    renderer.render(armsScene,eyes);renderer.autoClear=clear;
+  }
+  function overlay(st,ctx,w,h){
+    const x=w/2,y=h/2,dir=Math.atan2(st.targetY-st.py,st.targetX-st.px);
+    ctx.save();ctx.textAlign='center';ctx.lineCap='round';
+    if(!st.roll&&!st.mantle&&!st.blending){
+      const gap=6+st.muzzleT*75-2*zoom;
+      ctx.save();ctx.translate(x,y);ctx.shadowBlur=3;ctx.shadowColor='black';
+      for(let i=0;i<4;i++){
+        ctx.rotate(pi/2);ctx.strokeStyle='#effffa';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(gap,0);ctx.lineTo(gap+5,0);ctx.stroke();
+      }
+      if(impact>0){
+        ctx.lineWidth=2;ctx.strokeStyle=critical?'#ff914d':'#fff';
+        for(let i=0;i<4;i++){
+          ctx.rotate(pi/2);ctx.beginPath();ctx.moveTo(5,5);ctx.lineTo(10,10);ctx.stroke();
+        }
+        if(critical){ctx.font='bold 11px monospace';ctx.fillStyle='#ffb476';ctx.fillText('HEADSHOT',0,-23)}
+      }
+      ctx.fillStyle='#afffe6';ctx.fillRect(-1.5,-1.5,3,3);ctx.restore();
+    }
+    if(st.stage===0){
+      const a=wrap(dir-yaw),mx=x+cap(a*92,-w*.28,w*.28),my=h<500?126:158;
+      ctx.fillStyle='#06141ced';ctx.fillRect(mx-32,my-11,64,22);
+      ctx.font='bold 11px monospace';ctx.fillStyle='#7bffda';
+      const dist=Math.hypot(st.targetX-st.px,st.targetY-st.py);
+      ctx.fillText(dist<st.targetRadius?Math.floor(100*(st.objectiveDone===st.objectiveGoal?st.relay:st.targetProgress))+'%':Math.round(dist*.05)+' m',mx+7,my+4);
+      ctx.save();ctx.translate(mx-21,my);ctx.rotate(a);
+      ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.fill();ctx.restore();
+    }
+    const halfAngle=Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect);
+    for(const z of st.zombies){
+      const dx=z.x-st.px,dz=z.y-st.py,dist2=dx*dx+dz*dz;
+      if(dist2>195*195)continue;
+      const a=wrap(Math.atan2(dz,dx)-yaw);
+      if(abs(a)<halfAngle)continue;
+      ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.translate(0,-min(w,h)*.33);
+      ctx.fillStyle=dist2<80*80?'#ff4939':'#ffac62ce';ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(6,3);ctx.lineTo(-6,3);ctx.fill();ctx.restore();
+    }
+    for(const zone of st.zones){
+      if(zone.kind!==3)continue;
+      const p=point.set(zone.x*.05,.11,zone.y*.05).project(camera);
+      if(p.z<1&&p.z>-1){
+        ctx.fillStyle='#ff502a';ctx.font='bold 22px sans-serif';ctx.fillText('!',x*(1+p.x),y*(1-p.y));
+      }
+      if(Math.hypot(st.px-zone.x,st.py-zone.y)<zone.r){
+        ctx.fillStyle='#ff5c32';ctx.font='bold 15px monospace';ctx.fillText('MOVE OUT',x,y+49);
+      }
+    }
+    ctx.restore();
+  }
+  if(mode===2)pitch=-.184;
+  return {get focus(){return focus}, set focus(value){focus=!!value},
+    set adsSpeed(value){adsSpeed=cap(value,.2,1)},
+    set sensitivity(value){sensitivity=cap(value,.4,1.8)},get side(){return sideSign},set side(v){sideSign=v<0?-1:1},
+    get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return mode>=2},
+    begin,target,next(){setMode((mode+1)%4)},move,look,update,renderWeapon,overlay};
+}

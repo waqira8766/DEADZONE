@@ -1,0 +1,326 @@
+import * as T from './vendor/three.module.min.js';
+const V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0),front=new V(0,0,1);
+const pi=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+export const turn=(from,to,rate,dt)=>from+wrap(to-from)*(1-Math.exp(-rate*dt));
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+const mix=(a,b,t)=>a+(b-a)*t;
+
+// The root faces travel. All aim corrections are relative to the original
+// pose sampled by the mixer on this frame and restored before its next update.
+export function restore(unit){
+  for(const [bone,pose] of unit.edits)bone.quaternion.copy(pose);
+  unit.edits.clear();
+}
+function mutate(unit,bone){
+  if(unit.edits.has(bone))return;
+  let saved=unit.bindCache.get(bone);
+  if(!saved){saved=new Q();unit.bindCache.set(bone,saved)}
+  unit.edits.set(bone,saved.copy(bone.quaternion));
+}
+// Scratch values are reused for the two-bone solver. One ancestor update
+// gives us all three joints instead of traversing the spine for each point.
+const parentQ=new Q(),deltaQ=new Q(),axisQ=new Q(),rotQ=new Q();
+const jointA=new V(),jointB=new V(),jointC=new V(),dir=new V(),old=new V(),bend=new V();
+const matrixPosition=new V(),matrixScale=new V();
+function orient(unit,bone,delta){
+  mutate(unit,bone);
+  bone.parent.matrixWorld.decompose(matrixPosition,parentQ,matrixScale);
+  rotQ.copy(parentQ).invert().multiply(delta).multiply(parentQ);
+  bone.quaternion.premultiply(rotQ);
+  bone.updateWorldMatrix(false,false);
+}
+function twist(unit,bone,axis,amount){
+  if(Math.abs(amount)<1e-5)return;
+  bone.parent.updateWorldMatrix(true,false);
+  orient(unit,bone,axisQ.setFromAxisAngle(axis,amount));
+}
+function aimJoint(unit,bone,child,target){
+  child.updateWorldMatrix(true,false);
+  jointA.setFromMatrixPosition(bone.matrixWorld);
+  old.setFromMatrixPosition(child.matrixWorld).sub(jointA).normalize();
+  dir.copy(target).sub(jointA).normalize();
+  orient(unit,bone,deltaQ.setFromUnitVectors(old,dir));
+}
+// Analytic two-link solve. Measured segment lengths preserve each character's proportions.
+function limb(unit,a,b,c,dest,pole){
+  c.updateWorldMatrix(true,false);
+  const A=jointA.setFromMatrixPosition(a.matrixWorld);
+  const B=jointB.setFromMatrixPosition(b.matrixWorld);
+  const C=jointC.setFromMatrixPosition(c.matrixWorld);
+  const upper=A.distanceTo(B),lower=B.distanceTo(C);
+  dir.subVectors(dest,A);
+  if(dir.lengthSq()<1e-8)return;
+  const length=clamp(dir.length(),Math.abs(upper-lower)+.002,upper+lower-.001);
+  dir.normalize();
+  const along=(upper*upper-lower*lower+length*length)/(2*length);
+  const high=Math.sqrt(Math.max(0,upper*upper-along*along));
+  pole.addScaledVector(dir,-dir.dot(pole));
+  if(pole.lengthSq()<.00001)pole.crossVectors(dir,Math.abs(dir.y)<.9?up:front);
+  bend.copy(dir).multiplyScalar(along).addScaledVector(pole.normalize(),high).normalize();
+  old.subVectors(B,A).normalize();
+  orient(unit,a,deltaQ.setFromUnitVectors(old,bend));
+  b.updateWorldMatrix(false,false);c.updateWorldMatrix(false,false);
+  B.setFromMatrixPosition(b.matrixWorld);
+  old.setFromMatrixPosition(c.matrixWorld).sub(B).normalize();
+  dir.multiplyScalar(length).add(A).sub(B).normalize();
+  orient(unit,b,deltaQ.setFromUnitVectors(old,dir));
+}
+export function initPose(unit){
+  unit.edits=new Map();unit.bindCache=new Map();
+  unit.bones={};
+  unit.node.traverse(o=>{if(o.isBone)unit.bones[o.name]=o});
+  unit.contacts={};
+}
+export function travel(unit,x,z,dt,fallback,teleport=false,aim){
+  const dx=x-unit.x,dz=z-unit.z,d=Math.hypot(dx,dz);
+  const reset=teleport||!Number.isFinite(d)||d>Math.max(3,dt*46);
+  unit.x=x;unit.z=z;
+  const speed=reset||dt<=0?0:Math.min(32,d/dt);
+  unit.speed=reset?0:mix(unit.speed||0,speed,1-Math.exp(-18*dt));
+  let direction=speed>.14?Math.atan2(dx,dz):fallback;
+  // When backpedalling, keep the muzzle in front of the chest. Reverse the
+  // actual leg cycle too, so the planted foot still moves against travel.
+  const backward=Number.isFinite(aim)&&Math.abs(wrap(direction-aim))>(unit.backward?1.67:2.04);
+  if(reset||backward!==unit.backward)unit.contacts={};
+  unit.backward=backward;
+  if(backward)direction=wrap(direction+pi);
+  const bank=reset?0:clamp(wrap(direction-unit.heading)*.48,-.175,.175)*clamp(speed/5,0,1);
+  unit.lean=mix(unit.lean||0,bank,1-Math.exp(-11*dt));
+  if(reset||!Number.isFinite(unit.heading)){
+    unit.heading=direction;unit.contacts={};unit.aimYaw=aim??fallback;unit.lean=0;
+  }else{
+    const delta=Math.abs(wrap(direction-unit.heading));
+    unit.heading=turn(unit.heading,direction,delta>1.4?32:21,dt);
+  }
+  unit.node.position.set(x,0,z);
+  unit.node.rotation.set(0,unit.heading,0,'YXZ');
+  return speed;
+}
+export function gait(unit,moving,hero,dt,offset=0){
+  const speed=unit.speed/unit.node.scale.x;
+  let key=hero?'Idle_Loop':'Zombie_Idle_Loop';
+  if(moving){
+    const old=unit.action?.getClip().name;
+    const running=speed>(old==='Sprint_Loop'?4.9:5.8)&&unit.clips.has('Sprint_Loop');
+    const jogging=speed>(old==='Jog_Fwd_Loop'?1.85:2.35);
+    key=running?'Sprint_Loop':jogging?'Jog_Fwd_Loop':hero?'Walk_Loop':'Zombie_Walk_Fwd_Loop';
+  }
+  const rate=key==='Sprint_Loop'?speed/6.45:key==='Jog_Fwd_Loop'?speed/5.22:key==='Walk_Loop'?speed/.91:speed/.84;
+  const clip=unit.action?.getClip();
+  const sync=clip&&/Walk|Jog|Sprint/.test(clip.name)?unit.action.time/clip.duration:offset;
+  unit.play(key,dt,moving?(unit.backward?-1:1)*clamp(rate,.4,1.94):1,sync);
+}
+// Cap foot drift over the short, weight-bearing part of each stride.
+export function plant(unit,dt){
+  const z=unit.bones;
+  for(const s of ['l','r']){
+    const foot=z['foot_'+s],toe=z['ball_'+s],at=toe.getWorldPosition(new V());
+    let lock=unit.contacts[s];
+    const scale=unit.node.scale.x;
+    const clip=unit.action.getClip();
+    const walking=clip.name.includes('Walk');
+    const phase=(unit.action.time/clip.duration+(s==='r'?0:.5))%1;
+    // The toe dips during the forward swing. Wait for heel strike before locking it.
+    if((walking&&phase>.059&&phase<.51)||at.y>.105*scale||unit.speed>19||dt>.082){delete unit.contacts[s];continue}
+    if(!lock){unit.contacts[s]={at,age:0};continue}
+    lock.age+=dt;
+    const maxAge=walking?.66/Math.abs(unit.action.timeScale):.21;
+    if(lock.age>maxAge)continue;
+    const error=lock.at.clone().sub(at);
+    error.y=0;
+    error.clampLength(0,.125*scale).multiplyScalar((1-ease((at.y/scale-.046)/.059))*(1-ease((lock.age/maxAge-.69)/.31)));
+    if(error.lengthSq()<.000005)continue;
+    const footRot=foot.getWorldQuaternion(new Q());
+    const kneePole=new V(s==='l'?.14:-.14,0,1).applyQuaternion(unit.node.quaternion);
+    limb(unit,z['thigh_'+s],z['calf_'+s],foot,foot.getWorldPosition(new V()).add(error),kneePole);
+    mutate(unit,foot);foot.quaternion.copy(foot.parent.getWorldQuaternion(new Q()).invert().multiply(footRot));
+  }
+}
+// Position keys are in metres around the upper chest. Alternate diagonal cuts
+// and a rising draw. Contact is 36% of the move, also used by the simulation.
+export function swordPose(phase,cut){
+  const side=cut%2?1:-1,rising=cut%3===0;
+  const prep=ease(phase/.22),swing=ease((phase-.21)/.32),recover=ease((phase-.55)/.45);
+  const attack=prep*(1-recover),sweep=side*(swing*2-1);
+  const lift=(rising?-1:1)*(1-2*swing);
+  const yaw=mix(.53,sweep*1.5,attack);
+  const pitch=mix(-.96,-lift*.59,attack);
+  const grip=new V(mix(-.112,sweep*.33,attack),mix(-.26,lift*.212-.036,attack),.31+.14*attack*(1-Math.abs(sweep)));
+  return {grip,yaw,pitch,roll:side*attack*.67,twist:sweep*attack*.51,attack};
+}
+export function driveArms(unit,st,held,dt,moving,menu){
+  const z=unit.bones,node=unit.node,blade=held.blade;
+  const cutting=blade&&st.bladeTime>0;
+  const phase=cutting?1-st.bladeTime/st.bladePeriod:0;
+  const sword=swordPose(phase,st.cut);
+  const shot=st.cues.find(e=>e.kind===2&&e.source===held.id);
+  const impulse=held.id===17?1.16:held.id===18?.37:held.id===19?.28:.85;
+  if(shot&&unit.lastShot!==shot){
+    unit.recoil=Math.min(1.5,(unit.recoil||0)+shot.size*impulse);
+    unit.lastShot=shot;
+  }else unit.recoil=(unit.recoil||0)*Math.exp(-18*dt);
+  const recoil=unit.recoil;
+  const goal=menu?unit.heading:cutting?pi/2-st.bladeAngle:pi/2-st.aim;
+  unit.aimYaw=turn(unit.aimYaw,goal,cutting?34:23,dt);
+  let offset=wrap(unit.aimYaw-unit.heading);
+  if(Math.abs(offset)>2.88&&unit.upperTurn*offset<0)offset=Math.sign(unit.upperTurn)*Math.abs(offset);
+  const torso=clamp(offset,-1.74,1.74)+(blade?sword.twist:0);
+  unit.upperTurn=mix(unit.upperTurn||0,torso,1-Math.exp(-22*dt));
+  const twistAngle=unit.upperTurn;
+  for(const [bone,factor] of [[z.spine_01,.32],[z.spine_02,.36],[z.spine_03,.32]])twist(unit,bone,up,twistAngle*factor);
+  twist(unit,z.neck_01,up,clamp(offset-twistAngle,-.5,.5)*.64);
+  const side=new V(1,0,0).applyAxisAngle(up,unit.aimYaw);
+  if(moving){
+    const leanAxis=front.clone().applyQuaternion(node.quaternion);
+    twist(unit,z.spine_01,leanAxis,-unit.lean);
+    twist(unit,z.neck_01,leanAxis,unit.lean*.56);
+  }
+  twist(unit,z.spine_02,side,-recoil*.072+(cutting?.13*sword.attack:0)+(st.dashT>0?.32:0));
+  const chest=z.spine_03.getWorldPosition(new V());
+  const shoulder=z.upperarm_r.getWorldPosition(new V()).lerp(z.upperarm_l.getWorldPosition(new V()),.5);
+  chest.lerp(shoulder,.72);
+  // On a sudden aim change, align the muzzle to the simulated shot at release.
+  if(shot)unit.aimYaw=pi/2-shot.angle;
+  const aim=new Q().setFromAxisAngle(up,unit.aimYaw);
+  const weapon=held.g;
+  const rest=menu?1:0,scale=node.scale.x;
+  const heavy=held.id===18||held.id===19||held.id===13;
+  const breath=Math.sin((st.timeS||0)*2.57);
+  const gunOffset=new V(-.11,-.058-recoil*.014-rest*.095-(heavy?.053:0), (held.id===17?.449:.268)-recoil*.065);
+  if(!menu&&moving){
+    const phase=2*pi*unit.action.time/unit.action.getClip().duration;
+    gunOffset.x+=.019*Math.sin(phase);gunOffset.y+=.016*Math.cos(2*phase);
+  }else gunOffset.y+=.005*breath;
+  const grip=(blade?sword.grip:gunOffset).applyQuaternion(aim).multiplyScalar(scale).add(chest);
+  const pitch=blade?sword.pitch:rest*.32-(st.immersive?Math.atan(st.gunSlope||0):.025)-recoil*(held.id===17?.219:heavy?.052:.113)+.009*breath;
+  const yaw=blade?sword.yaw:rest*.58;
+  const rotation=aim.clone().multiply(new Q().setFromEuler(new T.Euler(pitch,yaw,blade?sword.roll:rest*-.14,'YXZ')));
+  const rightOffset=blade?.012:0;
+  const reach=new V(0,0,1).applyQuaternion(rotation);
+  const chestSide=new V(1,0,0).applyAxisAngle(up,unit.heading+twistAngle);
+  for(const s of ['r','l']){
+    const left=s==='l',hand=z['hand_'+s];
+    const handle=grip.clone().addScaledVector(reach,scale*(left?(blade?-.112:(held.supportZ??.198)):rightOffset));
+    if(!blade&&left){
+      handle.y+=(held.id===17?-.041:held.id>=16?-.034:.015)*scale;
+      if(held.id===17)handle.addScaledVector(chestSide,.047*scale);
+      // Free the support arm when firing over the shoulder.
+      const reverse=ease((Math.abs(offset)-2.12)/.82);
+      if(reverse>0){
+        const rest=chest.clone().addScaledVector(chestSide,.23*scale).addScaledVector(up,-.45*scale);
+        handle.lerp(rest,reverse);
+      }
+    }
+    const shoulder=z['upperarm_'+s];
+    const toward=handle.clone().sub(shoulder.getWorldPosition(new V())).normalize();
+    const wrist=handle.clone().addScaledVector(toward,-.073*scale);
+    const pole=chestSide.clone().multiplyScalar(left?.62:-.62).addScaledVector(up,-1);
+    limb(unit,shoulder,z['lowerarm_'+s],hand,wrist,pole);
+    aimJoint(unit,hand,z['middle_01_'+s],handle);
+    if(!left){
+      const actual=hand.getWorldPosition(new V()).lerp(z.middle_01_r.getWorldPosition(new V()),.79);
+      grip.copy(actual).addScaledVector(reach,-rightOffset*scale);
+    }
+  }
+  weapon.position.copy(node.worldToLocal(grip));
+  weapon.quaternion.copy(node.quaternion).invert().multiply(rotation);
+  weapon.visible=true;
+}
+
+// Layer a reach, weight transfer and recovery onto the infected attack clips.
+// The simulation resolves contact at 45% of the action.
+export function infectedStrike(unit,kind,phase,side){
+  const z=unit.bones,root=unit.node;
+  const heavy=kind===2||kind===6,spit=kind===3;
+  const wind=ease(phase/.24)*(1-ease((phase-.24)/.18));
+  const hit=ease((phase-.24)/.21)*(1-ease((phase-.45)/.32));
+  const follow=ease((phase-.44)/.14)*(1-ease((phase-.58)/.42));
+  const forward=front.clone().applyQuaternion(root.quaternion);
+  const right=new V(1,0,0).applyQuaternion(root.quaternion);
+  const scale=root.scale.x;
+  root.position.addScaledVector(forward,scale*((heavy?.28:.22)*hit-.074*wind+.068*follow));
+  root.position.y-=.054*wind+.038*hit;
+  twist(unit,z.spine_01,right,-.15*wind+(spit?.35:.18)*hit);
+  twist(unit,z.spine_02,up,side*(.28*wind-.21*hit-.28*follow));
+  twist(unit,z.neck_01,right,spit?-.37*wind+.28*hit:-.13*hit);
+  const chest=z.spine_03.getWorldPosition(new V());
+  for(const s of ['l','r']){
+    const sign=s==='l'?1:-1;
+    const dominant=sign===side||heavy||kind===4;
+    const weight=dominant?1:.44;
+    const hand=z['hand_'+s],shoulder=z['upperarm_'+s];
+    const target=chest.clone()
+      .addScaledVector(forward,scale*(.34-.43*wind+.61*hit*weight+.23*follow))
+      .addScaledVector(right,scale*sign*(.24+.32*wind-.19*hit-.48*follow*weight));
+    target.y+=scale*(.08+wind*(heavy?.56:.3)-hit*(heavy?.31:.056)-follow*.31);
+    const dest=hand.getWorldPosition(new V()).lerp(target,Math.min(1,wind+hit+follow)*weight);
+    limb(unit,shoulder,z['lowerarm_'+s],hand,dest,right.clone().multiplyScalar(sign).addScaledVector(up,-.47));
+  }
+}
+
+// Poses are layered on top of the rig's current frame. Restore() removes the
+// edits before the next sample so crouching and rotating do not accumulate.
+export function traversalPose(unit,st,held){
+  const {node,bones:z}=unit;
+  const floor=st.elevation*.05;
+  node.position.y=floor;
+  if(!st.land&&!st.roll&&!st.mantle&&!st.lift)return;
+  const landing=Math.sin(pi*clamp(st.land/.17,0,1));
+  const forward=front.clone().applyQuaternion(node.quaternion);
+  const right=new V(1,0,0).applyQuaternion(node.quaternion);
+  const climb=st.mantle>0,rolling=st.roll>0;
+  const progress=rolling?1-st.roll/.48:climb?1-st.mantle/.62:0;
+  const weight=Math.sin(pi*clamp(progress,0,1));
+  // Vertical speed distinguishes the two halves of a jump even on a roof.
+  const descent=ease((48-st.lift)/157);
+  const flight=st.lift!==0?ease((179-st.lift)/102)*(1-.65*descent):0;
+  const tuck=rolling?ease(progress/.21)*(1-ease((progress-.74)/.26)):0;
+  const pull=climb?ease(progress/.36)*(1-ease((progress-.62)/.38)):0;
+  const crouch=.104*landing+.407*tuck+.258*pull;
+  node.position.y-=crouch;
+  if(!rolling&&!climb&&!landing&&!flight)return;
+  for(const s of ['l','r']){
+    const leading=s==='l';
+    const step=climb?(leading?ease(progress/.32)*(1-ease((progress-.56)/.36)):
+       ease((progress-.29)/.38)*(1-ease((progress-.76)/.24))):0;
+    const knee=flight*(leading?1.13:.74)+landing*.85+tuck*2.07+(leading?1.89:1.44)*step;
+    const thigh=flight*(leading?1.23:.22)+landing*.456+tuck*(leading?1.39:1.24)+step*(leading?1.84:.87);
+    twist(unit,z['thigh_'+s],right,-thigh);
+    twist(unit,z['calf_'+s],right,knee);
+    twist(unit,z['foot_'+s],right,-.25*knee);
+  }
+  twist(unit,z.spine_01,right,tuck*.82+landing*.24+.63*pull+.13*flight);
+  twist(unit,z.spine_02,right,.37*tuck+.19*pull);
+  twist(unit,z.neck_01,right,tuck*.71-.31*pull-.16*landing);
+  if(!climb&&!rolling)return;
+  held.g.visible=false;
+  for(const s of ['l','r']){
+    const sign=s==='l'?1:-1;
+    const hand=z['hand_'+s],shoulder=z['upperarm_'+s];
+    const reach=climb?new V(st.toX*.05,st.toZ*.05+.06,st.toY*.05).addScaledVector(forward,-.64)
+      :z.Head.getWorldPosition(new V()).addScaledVector(forward,.19);
+    reach.addScaledVector(right,.29*sign);
+    const release=sign>0?.59:.67;
+    const strength=climb?ease((progress-(sign>0?.034:0))/.185)*(1-ease((progress-release)/.29)):tuck;
+    const target=hand.getWorldPosition(new V()).lerp(reach,strength);
+    limb(unit,shoulder,z['lowerarm_'+s],hand,target,right.clone().multiplyScalar(sign).addScaledVector(up,-.83));
+  }
+  if(rolling){
+    // Pivot around the tucked pelvis, not the sole of the boot.
+    const pivot=z.pelvis.getWorldPosition(new V()).sub(node.position);
+    node.position.add(pivot);
+    node.rotateX(2*pi*ease((progress-.075)/.84));
+    node.rotateZ(-.23*weight);
+    pivot.applyAxisAngle(up,-unit.heading);
+    node.position.sub(pivot.applyQuaternion(node.quaternion));
+    // Raise the root just enough to keep the head and shoulders above ground.
+    const sample=new V();
+    let lift=0;
+    for(const name of ['Head','spine_03','ball_l','ball_r','calf_l','calf_r']){
+      const radius=name==='Head'?.176:name==='spine_03'?.18:name.startsWith('ball')?.019:.084;
+      lift=Math.max(lift,floor+radius-z[name].getWorldPosition(sample).y);
+    }
+    node.position.y+=lift*tuck;
+  }
+}

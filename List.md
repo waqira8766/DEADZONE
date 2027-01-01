@@ -1,0 +1,232 @@
+# DEADZONE upgrade plan
+
+**120 planned upgrades across 12 phases** · Starting build 1.6 · 2027-01-01
+
+**Start with 001.** Open Overpass in a developer-only test arena. Spawn one walker, fire the carbine and reset the encounter. Confirm that reset restores the player, enemy and weapon without changing campaign progress. This gives every later upgrade a repeatable test.
+
+## How to use this list
+
+Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
+
+Each checkbox groups related work into one upgrade. The count excludes existing features, model files, animation clips and release checks. The later experiments depend on performance and playtesting.
+
+## Starting point
+
+Version 1.6 already has nine districts, twenty weapon families, four camera views, Campaign, Blitz, Free Run and Endless. Keep existing saves, Auto Attack, 3D sprint lock, dual triggers, tap or hold aim, layout editing, jumping, mantling and rolling working throughout.
+
+| Order | Upgrade area | IDs |
+|---|---|---|
+| 1 | Foundation and test arena | 001–010 |
+| 2 | Shared UI and accessibility | 011–020 |
+| 3 | Lobby, armory and rewards | 021–030 |
+| 4 | 3D movement and aiming | 031–040 |
+| 5 | Combat and weapon handling | 041–050 |
+| 6 | 2.5D controls and hordes | 051–060 |
+| 7 | Weapon fusion and abilities | 061–070 |
+| 8 | Infected and bosses | 071–080 |
+| 9 | World, rendering and sound | 081–090 |
+| 10 | Loot, survival and progression | 091–100 |
+| 11 | Connected districts and game modes | 101–110 |
+| 12 | Creator tools and co-op | 111–120 |
+
+## 1. Foundation and test arena
+
+- [ ] 001 · Create a developer-only arena using Overpass, one carbine and one walker. Add a one-tap reset.
+- [ ] 002 · Add a seed and a replayable movement and firing script so every run starts the same way.
+- [ ] 003 · Add a developer console to select weapons, enemies, weather and spawn counts.
+- [ ] 004 · Record frame time, slowest frames, draw calls, active enemies and loaded resources.
+- [ ] 005 · Benchmark the same 60-second fight in Wide, Close, Third Person and First Person.
+- [ ] 006 · Test sustained 30, 45 and 60 FPS targets on compatible displays. Keep simulation speed constant.
+- [ ] 007 · Profile loading and prewarm expensive shaders before deployment.
+- [ ] 008 · Set device memory budgets and test repeated district changes for leaks.
+- [ ] 009 · Test Android backgrounding, rotation, renderer recovery and offline startup on a phone.
+- [ ] 010 · Save a versioned baseline report with device, settings and reproducible steps.
+
+**Phase check** — Repeat a fixed encounter on the web and Android and compare frame times.
+
+## 2. Shared UI and accessibility
+
+- [ ] 011 · Standardize type, spacing, restrained amber and mint accents, panel textures and SVG icons.
+- [ ] 012 · Build reusable button, dialog, tab, notification and progress components.
+- [ ] 013 · Check safe areas, landscape orientation, large text and one-handed reach.
+- [ ] 014 · Add shared HUD opacity, size, visibility and named control presets.
+- [ ] 015 · Add colorblind palettes, high contrast and non-color danger cues.
+- [ ] 016 · Add adjustable shake, reduced motion and optional haptics.
+- [ ] 017 · Split audio into music, ambience, effects and master controls.
+- [ ] 018 · Expose resolution, shadow, effects, quality and battery-saver preferences.
+- [ ] 019 · Add a performance monitor with frame-time history and a benchmark shortcut.
+- [ ] 020 · Add skippable, camera-specific tutorials that teach one action at a time.
+
+**Phase check** — Complete a run on a small phone with readable controls and no blocked actions.
+
+## 3. Lobby, armory and rewards
+
+- [ ] 021 · Make the lobby survivor rotatable and preview the held kit and outfit.
+- [ ] 022 · Add an animated background with a low-power static fallback.
+- [ ] 023 · Add profile, rank, experience, mission alerts and quick deployment.
+- [ ] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
+- [ ] 025 · Add a workbench with exploded weapon views and attachment previews.
+- [ ] 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
+- [ ] 027 · Show evolution paths, passive requirements and animated upgrade previews.
+- [ ] 028 · Add a skippable deployment transition and final-moment replay.
+- [ ] 029 · Show a post-match timeline, damage by weapon, boss contribution, loot and grade.
+- [ ] 030 · Save match history, achievements, personal records and mastery progress.
+
+**Phase check** — Choose a district, inspect a weapon, deploy and retry without losing settings.
+
+## 4. 3D movement and aiming
+
+- [ ] 031 · Add optional gyroscope aiming with permission handling, calibration and a touch fallback.
+- [ ] 032 · Add an in-combat shoulder swap with camera collision checks.
+- [ ] 033 · Add adjustable field of view and customizable crosshairs.
+- [ ] 034 · Implement crouching with matching camera height, hitboxes and animation.
+- [ ] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
+- [ ] 036 · Add prone movement and clearance checks before standing.
+- [ ] 037 · Add tactical stamina and tune sprint lock, rolls and recovery together.
+- [ ] 038 · Extend mantling to fences and windows with safe landing checks.
+- [ ] 039 · Add left and right cover leaning with muzzle obstruction checks.
+- [ ] 040 · Add controller support with remapping, dead zones and correct button prompts.
+
+**Phase check** — Traverse the test course in both ground views and switch cameras without stuck input.
+
+## 5. Combat and weapon handling
+
+- [ ] 041 · Introduce an optional magazine and reserve-ammo system while preserving arcade play.
+- [ ] 042 · Animate reloads, interruptions and ammunition counters for each weapon family.
+- [ ] 043 · Add recoil recovery, weapon weight, sway and scoped handling.
+- [ ] 044 · Add attachment slots for sights, suppressors, magazines and grips.
+- [ ] 045 · Tune thin-cover penetration by material, projectile and remaining energy.
+- [ ] 046 · Add dual pistols with separate muzzle points and alternating shots.
+- [ ] 047 · Add throwable grenades and incendiaries with trajectory previews.
+- [ ] 048 · Add katana combos, timed blocks, parries and contextual finishers.
+- [ ] 049 · Add hit confirmation, directional damage, shell ejection and nearby muzzle lighting.
+- [ ] 050 · Add inspection, healing and maintenance animations with interrupt rules.
+
+**Phase check** — Make every weapon usable in manual and automatic fire across the four cameras.
+
+## 6. 2.5D controls and hordes
+
+- [ ] 051 · Add visible dual analog sticks with independent aiming and firing.
+- [ ] 052 · Add tap-to-mark targeting with clear lock and release feedback.
+- [ ] 053 · Add pinch zoom and two-finger rotation without stealing joystick touches.
+- [ ] 054 · Fade buildings that obscure the player and pull back during large encounters.
+- [ ] 055 · Add a radial weapon wheel, ability cooldown rings and quick item slots.
+- [ ] 056 · Add segmented health, armor, proximity arrows and a circular tactical radar.
+- [ ] 057 · Add configurable damage numbers, streaks and a live damage-per-second readout.
+- [ ] 058 · Add directional dash trails, readable attack zones and elite markers.
+- [ ] 059 · Pool enemies and effects, instance distant crowds and reduce distant animation work.
+- [ ] 060 · Benchmark 50, 100, 200 and 500 enemies. Choose a stable cap per device.
+
+**Phase check** — Play Wide and Close with manual aim, auto aim and independent movement during a swarm.
+
+## 7. Weapon fusion and abilities
+
+- [ ] 061 · Build a shared fusion recipe system with previews, unlock conditions and save support.
+- [ ] 062 · Combine katana and lightning into Thunder Blade with a spinning chain attack.
+- [ ] 063 · Combine shotgun and fire into Dragon’s Breath with burning pellets.
+- [ ] 064 · Combine sniper and railgun into Hyper Rail with aligned pierce hits.
+- [ ] 065 · Combine drone and flamethrower into Inferno Swarm with target spacing.
+- [ ] 066 · Combine frost lance and grenade into Blizzard Bomb with freeze and shatter.
+- [ ] 067 · Combine minigun and electricity into Tesla Cannon with chained arcs.
+- [ ] 068 · Combine harpoon and explosives into Detonator Spear with delayed blasts.
+- [ ] 069 · Combine pistol and katana into Gunblade with alternating ranged and melee hits.
+- [ ] 070 · Prototype gravity wells, orbital strikes and ricochets with limits on overlapping effects.
+
+**Phase check** — Every recipe shows its ingredients, result and damage contribution in a run.
+
+## 8. Infected and bosses
+
+- [ ] 071 · Let infected investigate sound, light and blood trails with limited memory.
+- [ ] 072 · Add flanking, surrounding and stampede behaviors with room to escape.
+- [ ] 073 · Teach enemies to climb selected obstacles and break marked doors and windows.
+- [ ] 074 · Add crawlers, vehicle ambushes and underground spawns.
+- [ ] 075 · Add grabs with accessible escape inputs and recovery protection.
+- [ ] 076 · Add destructible nests, elite modifiers and night-only infected.
+- [ ] 077 · Build multi-stage bosses with telegraphed attacks and skippable entrances.
+- [ ] 078 · Build an encounter director with adjustable pressure and recovery periods.
+- [ ] 079 · Prototype adaptive mutants with visible weaknesses and counters.
+- [ ] 080 · Let a surviving rival return with persistent scars and altered attack patterns.
+
+**Phase check** — Survive an encounter using stealth, cover and readable attack cues.
+
+## 9. World, rendering and sound
+
+- [ ] 081 · Build a modular kit for enterable buildings, stairs, rooftops and basements.
+- [ ] 082 · Create a connected supermarket, hospital, military checkpoint and subway route.
+- [ ] 083 · Stream district sections, share materials and unload distant assets.
+- [ ] 084 · Add a day and night cycle with local power switches and working flashlights.
+- [ ] 085 · Connect storms, rain and fog to visibility, movement and enemy behavior.
+- [ ] 086 · Improve contact shadows, wet streets, puddles and light shafts with quality tiers.
+- [ ] 087 · Add destructible furniture, movable barrels, spreading fires and breakable crossings.
+- [ ] 088 · Add terrain-aware footsteps, foot placement, landing reactions and camera bob.
+- [ ] 089 · Add spatial audio, indoor reverb and transitions between rooms and streets.
+- [ ] 090 · Budget persistent blood, debris, ragdolls and impact marks by device.
+
+**Phase check** — Explore one complete indoor and outdoor district before applying the design elsewhere.
+
+## 10. Loot, survival and progression
+
+- [ ] 091 · Create a shared item catalog with rarity, weight, stacking and icons.
+- [ ] 092 · Add searchable lockers, vehicles and crates with seeded loot.
+- [ ] 093 · Build a drag-and-drop backpack with sorting, filtering, quick equip and discard.
+- [ ] 094 · Add armor, helmets, backpacks and comparison previews.
+- [ ] 095 · Add crafting, repairs and recoverable materials.
+- [ ] 096 · Add a skill tree, mastery rewards, earned skins and survivor outfits.
+- [ ] 097 · Add daily and optional challenges with selectable difficulty modifiers.
+- [ ] 098 · Prototype an infection meter with temporary powers, risk and treatment.
+- [ ] 099 · Add versioned autosaves, recovery checkpoints, export and import.
+- [ ] 100 · Add a separate hardcore ruleset with clearly explained loss conditions.
+
+**Phase check** — Loot a building, survive extraction and restore the inventory after relaunch.
+
+## 11. Connected districts and game modes
+
+- [ ] 101 · Link districts through streaming boundaries while retaining standalone Free Run.
+- [ ] 102 · Create an evolving headquarters with rescued survivors, upgrades and safe houses.
+- [ ] 103 · Add NPC factions, territory changes, rescue tasks and companion commands.
+- [ ] 104 · Allow tactical squad orders in 2.5D and direct combat in 3D within the same run.
+- [ ] 105 · Add driveable vehicles, fuel, damage and safe entry and exit points.
+- [ ] 106 · Add seeded helicopter crashes, supply convoys and extraction pickups.
+- [ ] 107 · Build Fortress mode with barricades, mines, electric fences and turrets.
+- [ ] 108 · Build Boss Rush and Last Stand with dedicated objectives and scoring.
+- [ ] 109 · Build Convoy and Nightmare with escort rules and limited visibility.
+- [ ] 110 · Expand Endless with optional Blood Moon attacks every seventh night.
+
+**Phase check** — Finish a round trip from headquarters without losing the existing arcade modes.
+
+## 12. Creator tools and co-op
+
+- [ ] 111 · Turn the arena into a player sandbox with configurable spawns and weapons.
+- [ ] 112 · Add a photo camera with free movement, filters and HUD hiding.
+- [ ] 113 · Build a map editor with prop snapping and spawn validation.
+- [ ] 114 · Add a mission editor with objective chains and local playtesting.
+- [ ] 115 · Define shared entity IDs, input messages and version compatibility for co-op.
+- [ ] 116 · Prototype two-player movement and combat in the test arena.
+- [ ] 117 · Synchronize enemy decisions, hit validation, drops and mission progress.
+- [ ] 118 · Add private lobbies, invitations, teammate markers and revives.
+- [ ] 119 · Test reconnects, high latency, dropped packets and duplicate reward prevention.
+- [ ] 120 · Pilot a complete co-op district and verify offline solo play still works.
+
+**Phase check** — Two players can finish one district with consistent rewards and recover from a disconnect.
+
+## Asset production alongside the roadmap
+
+Budget up to **500 additional GLBs** and approximately **150 shared animation clips**. These are planning estimates. Start with existing assets and request new models only as an upgrade needs them. The current unit folder has 11 GLBs and the released weapon archive has 40 forms. The archive contains standalone exports of weapons generated in the game.
+
+| Batch | Proposed allocation | Maximum new GLBs |
+|---|---|---:|
+| 1 | 15 playable characters, 20 infected, 15 firearms | 50 |
+| 2 | 50 building pieces, 35 interiors, 15 street props | 100 |
+| 3 | 30 firearms, 25 melee weapons, 35 attachments, 10 evolutions | 100 |
+| 4 | 25 vehicles, 30 loot items, 25 equipment pieces, 20 defenses | 100 |
+| 5 | 15 infected, 15 bosses, 15 NPCs, 15 evolutions, 30 street props, 25 plants and rocks, 15 destructibles, 10 military props, 10 mission objects | 150 |
+
+For each batch, test one representative model for scale, pivot, collision, rig compatibility and memory before making variants. Keep Bloodlathe output as standalone GLBs. Track provenance, reuse rigs and textures, and load only what the current district needs.
+
+## Release routine
+
+- Keep simulation and progression rules in Blood. Share them across camera modes. Keep rendering, touch input and menus in the web client.
+- Check the changed feature in the arena and in a normal run. Compare performance with the same device, scene and settings.
+- Run the relevant tests in [the build guide](README.md), including browser smoke and multi-touch tests. Check camera changes, rotation, pause, resume and saved settings.
+- Package web and Android from the same revision. Check offline launch and upgrade from the previous save. Record physical-device tests separately from browser emulation.
+- Keep the previous working release available until the new one passes. Update this list with completed IDs, evidence and any remaining limitations.

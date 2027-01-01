@@ -1,0 +1,147 @@
+namespace deadzone
+
+// Physical equipment families. The projectile kind and weapon index match for
+// these families, so trails and impacts can be rendered without guessing the source.
+priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, speed: f32, area: f32) {
+    if g.wep_lv[WEP_ROTARY]>0u16 {
+        g.spool=std.f32.clamp(g.spool+dt*(if ready { 1.45 } else { -2.1 }),0.0,1.0)
+    }
+    for wi in 10u64..WEAPON_COUNT {
+        let rank = g.wep_lv[wi]
+        if rank == 0u16 { continue }
+        g.wep_cd[wi] -= dt
+        if g.wep_cd[wi] > 0.0 || !ready { continue }
+        let evo = rank >= 6u16
+        let lv = rank.to_f32()
+        let count = 1u64
+        let spread: f32 = 0.0
+        let velocity: f32 = 1000.0
+        let damage: f32 = 14.0 + lv * 4.5
+        let interval: f32 = 0.095
+        let life: f32 = 0.65
+        let radius: f32 = 5.5
+        let pierce: u8 = 0u8
+        let sound: u8 = 1u8
+        if wi == WEP_SMG {
+            count = if evo { 3u64 } else if rank >= 4u16 { 2u64 } else { 1u64 }
+            spread = 0.07
+            interval = if evo { 0.07 } else { 0.095 }
+        } else if wi == WEP_MARKSMAN {
+            velocity = 1620.0
+            interval = if evo { 0.54 } else { 0.91 - lv * 0.06 }
+            damage = 110.0 + lv * 52.0
+            radius = if evo { 14.0 } else { 8.0 }
+            pierce = if evo { 12u8 } else { 4u8 }
+            sound = 8u8
+            g.shake_t = 0.11
+        } else if wi == WEP_CROSSBOW {
+            count = if evo { 5u64 } else if rank >= 3u16 { 3u64 } else { 1u64 }
+            spread = 0.11
+            interval = if evo { 0.33 } else { 0.58 }
+            velocity = 845.0
+            damage = 68.0 + lv * 26.0
+            life = 0.91
+            pierce = if evo { 6u8 } else { 2u8 }
+            sound = 4u8
+        } else if wi == WEP_GRENADE {
+            count = if evo { 3u64 } else { 1u64 }
+            spread = 0.28
+            interval = if evo { 0.9 } else { 1.3 - lv * 0.07 }
+            velocity = 690.0
+            damage = 90.0 + lv * 40.0
+            life = 0.80 / speed
+            radius = 12.0
+            sound = 2u8
+            g.shake_t = 0.16
+        } else if wi == WEP_FLECHETTE {
+            count = if evo { 13u64 } else { 4u64 + rank.to_u64() }
+            spread = 0.115
+            interval = if evo { 0.36 } else { 0.56 }
+            velocity = 1110.0
+            life = 0.42
+            damage = 22.0 + lv * 9.0
+            pierce = if evo { 3u8 } else { 1u8 }
+            sound = 2u8
+        } else if wi == WEP_HARPOON {
+            count=if evo { 3u64 } else { 1u64 }
+            spread=0.136
+            damage=116.0+lv*43.0
+            radius=10.0
+            velocity=1190.0
+            pierce=if evo { 8u8 } else { 3u8 }
+            interval=if evo { 0.62 } else { 1.02-lv*0.06 }
+            sound=2u8
+            g.shake_t=0.12
+        } else if wi == WEP_SHOCK {
+            damage=48.0+lv*17.0
+            interval=if evo { 0.32 } else { 0.58-lv*0.04 }
+            radius=7.0
+            velocity=1220.0
+            sound=8u8
+        } else if wi == WEP_ROTARY {
+            damage=11.0+lv*3.4
+            interval=(0.151-0.104*g.spool)*(if evo { 0.78 } else { 1.0 })
+            velocity=1280.0
+            pierce=if evo { 2u8 } else { 0u8 }
+            count=if evo { 2u64 } else { 1u64 }
+            spread=0.044
+        } else if wi == WEP_FROST {
+            count=if evo { 5u64 } else { 3u64 }
+            spread=0.123
+            damage=16.0+lv*7.5
+            radius=12.0*area
+            velocity=755.0
+            life=(if evo { 0.58 } else { 0.42 })/speed
+            interval=if evo { 0.21 } else { 0.34 }
+            pierce=2u8
+            sound=4u8
+        } else {
+            count = if evo { 3u64 } else { 1u64 }
+            spread = 0.21
+            interval = 0.105
+            velocity = 655.0
+            life = (if evo { 0.57 } else { 0.43 }) * area / speed
+            radius = 22.0 * area
+            damage = 21.0 + lv * 7.0
+            pierce = 6u8
+            sound = 2u8
+        }
+        g.wep_cd[wi] = interval * cd
+        cue(mut g,2u8,wi.to_u8(),g.px,g.py,aim,if wi == WEP_MARKSMAN { 1.7 } else { 0.8 })
+        g.muzzle_t = 0.055
+        g.sfx1 = g.sfx1 | sound
+        for i in 0u64..count {
+            let jitter: f32 = if wi == WEP_SMG || wi == WEP_FLAME || wi == WEP_ROTARY { rand_range(mut g, -0.065, 0.065) } else { 0.0 }
+            let angle = aim + (i.to_f32() - (count.to_f32() - 1.0) * 0.5) * spread + jitter
+            let dx = std.f32.cos(angle)
+            let dy = std.f32.sin(angle)
+            g.bullets.push(Bullet {
+                flight:false, vz:0.0, altitude: g.elevation, hit_id: 0u32, x: g.px + dx * 18.0, y: g.py + dy * 18.0
+                vx: dx * velocity * speed, vy: dy * velocity * speed
+                dmg: damage, life, radius, pierce, bounces: 0u8
+                kind: wi.to_u8(), evo: if evo { 1u8 } else { 0u8 }
+            })
+        }
+    }
+}
+
+// Shock arcs seek nearby targets. Evolved cryo fractures spread chill to the group.
+priv fn discharge(mut g: Game, index: u64, b: Bullet) {
+    let arc = b.kind==17u8
+    if !arc && b.evo==0u8 { return }
+    let limit = if !arc { 3u64 } else if b.evo!=0u8 { 5u64 } else { 2u64 }
+    let reach: f32 = if !arc { 84.0 } else if b.evo!=0u8 { 182.0 } else { 120.0 }
+    let x=g.zombies[index].x
+    let y=g.zombies[index].y
+    let left=limit
+    for i in 0u64..g.zombies.len() {
+        if i==index || g.zombies[i].hp<=0.0 { continue }
+        let zx=g.zombies[i].x
+        let zy=g.zombies[i].y
+        if (zx-x)*(zx-x)+(zy-y)*(zy-y)>reach*reach { continue }
+        hit_zombie(mut g,i,b.dmg*(if arc { 0.62 } else { 0.32 }),0.0,0.0,if arc {2u8} else {4u8})
+        g.beams.push(BeamFx{x1:x,y1:y,x2:zx,y2:zy,life:0.14,kind:if arc {0u8} else {1u8},evo:0u8})
+        left-=1u64
+        if left==0u64 { break }
+    }
+}

@@ -1,0 +1,260 @@
+/* The same camera switch lives in staging and combat. */
+#view-chip{position:absolute;top:max(68px,calc(env(safe-area-inset-top) + 52px));right:4vw;z-index:1;display:flex;align-items:center;gap:9px;font:11px Plex,monospace;letter-spacing:.04em;background:#091316cf;border:1px solid #d1f2ed47;border-left:2px solid var(--mint);height:36px;padding:0 10px;box-shadow:0 3px 12px #0003}
+#view-chip svg{width:17px;height:17px;color:var(--mint)}
+#view-chip:active,#route.selected{color:var(--mint);border-color:var(--mint)}
+.menu-top{z-index:2}
+.menu-top>button,.ctrl-btn,.hangar-nav button,.profile .h-btn,#mode{transition:background-color .17s,border-color .17s,transform .15s}
+#menu-screen .menu-card .brand h1{color:#fff9e9;text-shadow:0 4px 14px #0005}
+#btn-deploy{overflow:hidden}
+#btn-deploy:before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 33%,#fff4,transparent 65%);transform:translateX(-135%);animation:reflex 7s ease-in-out infinite}
+@keyframes reflex{0%,68%{transform:translateX(-135%)}90%,100%{transform:translateX(135%)}}
+#hero-trait-box b{color:#f9f7ed}
+#kit{cursor:pointer;border-color:#6f9c9369;text-overflow:ellipsis}
+#kit:focus{border-color:var(--mint)}
+#mode.hot{border-color:#ee8150;color:#ffb991}
+#options{scrollbar-width:thin}
+#options .option{border-radius:2px;font-size:12px}
+#options p{margin-bottom:12px;font-size:15px}
+.sensitivity{font:12px Plex;display:flex;justify-content:space-between;margin:12px 4px 2px}
+.sensitivity output{color:var(--mint)}
+#look-scale{width:100%;accent-color:var(--mint);height:28px;margin:0 0 10px;touch-action:pan-y}
+#route-panel{background:#05090ed9}
+#route-panel .modal-card{width:min(886px,100%);padding:0 clamp(10px,2vw,25px) 14px;border:1px solid #5b696966;text-align:left;background:linear-gradient(145deg,#19272b,#0b1418 65%);scrollbar-width:thin;scrollbar-color:#515e57 #101b1e;overscroll-behavior:contain}
+.map-heading{position:sticky;top:0;z-index:1;padding:14px 0 11px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(#132125 65%,#132125f0)}
+#route-panel h2{margin:4px 0 0;letter-spacing:.025em;font-size:clamp(23px,4vw,34px)}
+.map-heading .kicker{margin:0;padding:0}
+#back{width:42px;height:42px;line-height:1;background-color:#182c31;border:1px solid #8fa1a266;font-size:30px;color:var(--paper)}
+.campaign-line{display:flex;width:100%;justify-content:space-between;align-items:center;text-transform:uppercase;background:#253638;border:1px solid #e5eee630;border-left:4px solid #aaa;padding:10px 12px}
+.campaign-line.chosen{border-color:var(--orange);background:#542f1c}
+.campaign-line b{font:19px Barlow;letter-spacing:.03em}
+.campaign-line span{font:11px Plex;color:#ffe5c4}
+#route-panel #mode-desc{font:15px Barlow;margin:7px 0 15px;color:#c0cecd}
+.map-blurb{color:#d7e7e3;line-height:1.32;font-size:16px}
+.map-blurb strong{color:var(--mint);font:12px Plex;letter-spacing:.12em;margin-right:7px}
+#districts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:11px 0}
+.district-tile{position:relative;display:flex;justify-content:flex-end;align-items:flex-start;flex-direction:column;min-height:147px;text-align:left;padding:12px;border:1px solid #8caaa55c;background:linear-gradient(180deg,#020b1010 15%,#050d12c9 58%,#04090dec 100%),var(--photo) no-repeat center 28%/cover;overflow:hidden;isolation:isolate;touch-action:pan-y;color:white}
+.district-tile:after{content:'›';position:absolute;bottom:9px;right:9px;font:24px/1 Barlow;color:var(--mint)}
+#districts .map-ordinal{position:absolute;top:0;left:0;padding:6px 9px;background:#101e22e3;color:#fff2d6;font:12px Plex}
+.district-tile:is(:hover,[aria-pressed=true]){border-color:var(--mint);box-shadow:inset 0 -3px var(--mint)}
+#districts .district-tile[aria-pressed=true] span{background:var(--mint);color:#0e2322}
+.district-tile b{font:20px Anton;text-transform:uppercase;letter-spacing:.025em}
+.district-tile small{color:#cfdbde;font:15px Barlow;margin:3px 0}
+#districts em{font:10px Plex;text-align:left;text-transform:uppercase;max-width:90%}
+#random-map{padding:9px;font-size:19px}
+@media(max-width:740px){
+ #view-chip{top:max(57px,calc(env(safe-area-inset-top) + 48px));font-size:10px;gap:5px;right:4vw;height:32px;padding:0 7px}
+ #menu-screen .menu-top>span:after{content:'DZ / 10';white-space:nowrap}
+ #districts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .district-tile{min-height:130px;padding:8px}
+ .district-tile b{font-size:16px}
+ .district-tile small{font-size:14px}
+ #districts em{font-size:9px}
+}
+@media(max-width:365px){
+ #menu-screen .menu-top>span:after{content:'DZ'}
+ .district-tile b{font-size:14px}
+}
+@media(max-height:515px){
+ #view-chip{top:auto;bottom:9px}
+ #districts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .map-heading{padding:7px 0}
+ .map-heading .kicker{display:none}
+ .district-tile{min-height:111px;padding:8px}
+}
+/* A low-profile weapon strip doubles as the quick switch. */
+#gun-info,#focus-aim{pointer-events:auto;position:absolute;display:flex;align-items:center;justify-content:center;border:1px solid #c8e1ef46;background:#071318dc;color:#ebfaf4;touch-action:none}
+#gun-info{left:max(14px,env(safe-area-inset-left));top:168px;height:37px;gap:7px;padding:4px 9px;font:15px Barlow;letter-spacing:.03em;text-transform:uppercase;color:#b5d7d4}
+#gun-info:not(:disabled){border-color:#88f0d59e;color:#86f2d7}
+#gun-info:disabled{pointer-events:none}
+#gun-info:after{content:"";position:absolute;height:2px;bottom:0;left:0;background:var(--orange);width:var(--spool,0%)}
+#gun-info svg{width:20px;height:20px;flex:none}
+#gun-info span{color:#edf4ec}
+#gun-info b{font:10px Plex;letter-spacing:0}
+#focus-aim{display:none;border-radius:50%;width:44px;height:44px;right:max(134px,calc(116px + env(safe-area-inset-right)));bottom:max(186px,calc(178px + env(safe-area-inset-bottom)));color:var(--mint)}
+#hud.ground #focus-aim{display:flex}
+#focus-aim svg{width:24px;height:24px}
+#focus-aim[aria-pressed=true]{background:#92ffe2;color:#0a2723}
+#hud .ctrl-btn,#hud .glass{box-shadow:0 3px 12px #020c1040}
+#hud .wave-card{border-top:2px solid #ff9f61}
+#hud .lv-pill{background:#273c3e;font-family:Plex}
+#hp-val{background:linear-gradient(90deg,#e05b34,#ffa14a);transition:width .17s}
+#hud #mission{display:grid;gap:3px;font:16px/1.1 Barlow;color:#fffaf1;background:linear-gradient(95deg,#091215ed,#0b1619b8);min-width:min(180px,50vw);padding:8px 11px;border-left-color:var(--waypoint,#8bf0cc)}
+#mission small{font:10px Plex;letter-spacing:.08em;color:var(--waypoint,#8bf0cc)}
+#mission:after{content:'';position:absolute;left:0;height:2px;bottom:0;width:var(--percent,0%);background:var(--waypoint,#8bf0cc)}
+#hud .wave-tag,#hud .kills-sub{white-space:nowrap}
+#hud #alert-banner{padding:5px 9px;color:#ffcb95;text-shadow:0 1px 5px #111;font-size:clamp(16px,2vw,23px);background:linear-gradient(90deg,transparent,#511902c9,transparent)}
+#hud .ctrl-btn{border-color:#9fb4be55}
+#cycle-view:active{color:var(--mint)}
+#pause-guide,#pause-ability{font-size:16px}
+.modal.show .modal-card{animation:open-panel .15s ease-out both}
+@keyframes open-panel{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#options .deploy-btn{font-size:19px;margin-top:2px}
+#continue[hidden]{display:none}
+@media(max-width:740px),(max-height:640px){
+ #gun-info{top:max(76px,calc(env(safe-area-inset-top) + 64px));left:max(12px,env(safe-area-inset-left));gap:5px;height:34px;font-size:13px;padding:4px 7px;max-width:46vw}
+ #gun-info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #hud #mission{font-size:14px;padding:7px 9px}
+ #hud #mission small{font-size:9px}
+ #hud .sys-btns{gap:4px}
+ #hud .wave-card{padding:4px}
+}
+@media(max-width:365px){
+ #hud{padding-left:7px;padding-right:7px}
+ #hud .ctrl-btn{width:30px;padding:3px}
+ #hud .hp-card{min-width:94px;padding:5px}
+ #hud .wave-card{min-width:63px}
+ #hud .hp-hdr{gap:4px;font-size:8px}
+ #hud .lv-pill{padding:1px 4px}
+ #hud .sys-btns{gap:2px}
+ #focus-aim{right:113px}
+}
+@media(max-height:515px){
+ #focus-aim{right:max(222px,calc(env(safe-area-inset-right) + 211px));bottom:61px}
+ #hud #mission{min-width:0;max-width:calc(100% - 295px);left:12px;transform:none;bottom:12px;font-size:13px}
+ #gun-info{top:73px}
+}
+@media(prefers-reduced-motion:reduce){#btn-deploy:before,.modal.show .modal-card{animation:none}}
+@media(max-height:760px) and (orientation:portrait){
+ #menu-screen .profile .menu-line{display:flex;margin:3px 0}
+ #menu-screen .profile .h-btn{padding-block:6px}
+ .profile .h-btn svg{height:18px;width:18px}
+ #kit{height:30px}
+ .menu-card .brand h1{font-size:clamp(33px,6vh,46px)}
+ #hero-trait-box{padding-top:5px}
+ #menu-screen .profile{margin:6px 0}
+ #menu-screen .menu-layout{padding-bottom:7px}
+}
+@media(max-width:520px) and (min-height:541px){
+ .profile .hero-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .profile .h-btn{min-width:0;font-size:clamp(9px,3vw,13px)}
+}
+
+/* Dual trigger layout for the two over-the-shoulder / eye-level views. */
+#move-pad,#shoot-left{display:none}
+#gun-info:enabled::before{
+ content:"";order:1;width:19px;height:19px;flex:none;background:currentColor;
+ --swap:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 8h18l-5-5M21 16H3l5 5'/%3E%3C/svg%3E");
+ -webkit-mask:var(--swap) center/contain no-repeat;mask:var(--swap) center/contain no-repeat
+}
+@media(any-pointer:coarse){
+ #hud.ground{
+  --key:clamp(46px,min(14vh,14vw),64px);
+  --left:max(14px,env(safe-area-inset-left));
+  --right:max(14px,env(safe-area-inset-right));
+  --bottom:max(14px,env(safe-area-inset-bottom));
+  --base:var(--bottom);
+  --bullet:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M14 10l6-6Q24 1 31 1q0 7-3 11l-6 6zM5 19l7.5-7.5 8 8L13 27zM2 22l2-2 8 8-2 2zM1 15l11-9-6 7zM17 31l2-5 7-6z'/%3E%3C/svg%3E")
+ }
+ #hud.ground .slots-panel{display:none}
+ #hud.ground #mission{
+  left:var(--left);top:max(80px,calc(env(safe-area-inset-top) + 66px));bottom:auto;transform:none;
+  max-width:min(255px,calc(32vw - var(--left) - 9px));min-width:0;background:linear-gradient(90deg,#071115cd,#0711155c);
+  padding:6px 9px;font-size:14px;text-shadow:0 1px 3px #000
+ }
+ #hud.ground #boss-hud{width:min(36vw,380px)}
+ #hud.ground #gun-info{
+  top:auto;left:50%;bottom:var(--bottom);transform:translateX(-50%);
+  gap:8px;height:44px;max-width:min(42vw,250px,calc(100% - 2 * var(--right) - 5.9 * var(--key)));font-size:15px;
+  border-radius:5px;padding:4px 12px;background:#0b161cb8;
+  box-shadow:inset 0 -2px #dfe7da33,0 2px 6px #030b1038
+ }
+ #hud.ground #gun-info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #hud.ground #gun-info:enabled:active{background:#123f3eea;color:white}
+ #hud.ground #gun-info svg{width:23px;height:23px}
+ /* The pad and knob are visual only. The canvas owns movement touches. */
+ #hud.ground #move-pad{
+  display:grid;position:absolute;pointer-events:none;left:calc(var(--left) + clamp(68px,12vw,120px));
+  top:calc(100% - var(--base) - 1.62 * var(--key));
+  width:120px;height:120px;margin:-60px 0 0 -60px;color:#f3f6ecb3;border-radius:50%;
+  background:radial-gradient(circle,#0c131757 32%,#0c131724 63%,#0c131753 67%,transparent 69%)
+ }
+ #move-pad .sprint-chevron{position:absolute;width:26px;top:-19px;left:47px}
+ #move-pad .move-dial{width:100%;height:100%}
+ #move-knob{
+  position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;
+  border-radius:50%;border:2px solid currentColor;background:#edf5ed55;
+  box-shadow:inset 0 0 0 3px #06111745,0 1px 4px #0005
+ }
+ #hud.ground #move-pad.active{color:#fff}
+ #move-pad.active #move-knob{background:#ddfff7b3}
+ #hud.ground #move-pad:is(.sprint,.locked){color:var(--mint)}
+ #move-pad.sprint .sprint-chevron{transform:translateY(-4px) scale(1.2)}
+ #move-pad.sprint #move-knob{background:#6fe6bcbe}
+ #move-pad.locked:after{
+  content:"";position:absolute;top:-24px;left:77px;width:19px;height:19px;background:currentColor;
+  --lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5 10h1V7a6 6 0 0112 0v3h1a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2v-8a2 2 0 012-2Zm4 0h6V7a3 3 0 00-6 0Zm2 7v2h2v-2a2 2 0 10-2 0Z'/%3E%3C/svg%3E");
+  -webkit-mask:var(--lock) center/contain no-repeat;mask:var(--lock) center/contain no-repeat
+ }
+ /* Keep each key fixed while its action changes. The center stays clear for look gestures. */
+ #hud.ground .hud-bot{display:contents}
+ #hud.ground :is(#shoot-left,#focus-aim),
+ #hud.ground .hud-bot :is(#shoot,#jump,#btn-dash,#power){
+  --size:var(--key);
+  pointer-events:auto;touch-action:none;position:absolute;display:flex;
+  align-items:center;justify-content:center;flex-direction:column;
+  width:var(--size);height:var(--size);min-height:0!important;padding:0;gap:2px;
+  border-radius:50%;border:1.5px solid #f4f8ec99;color:#fffcf4;background:#101a206b;
+  box-shadow:inset 0 0 0 3px #10182055,inset 0 0 0 4px #ffffff2b,0 1px 4px #030a1044;
+  font:12px/1 Barlow,sans-serif;letter-spacing:.05em;text-shadow:0 1px 2px #0008
+ }
+ #hud.ground .hud-bot button[data-glyph]::before{
+  width:calc(.47 * var(--size));height:calc(.47 * var(--size))
+ }
+ #hud.ground .hud-bot #shoot{
+  --size:calc(1.47 * var(--key));right:calc(var(--right) + 1.26 * var(--key));
+  bottom:calc(var(--base) + 1.19 * var(--key));background:#59331b91;
+  color:#fff3d6;border:2px solid #ffbf83;letter-spacing:.12em;font-size:14px
+ }
+ #hud.ground #shoot-left{
+  --size:calc(1.1 * var(--key));left:calc(var(--left) + 6px);
+  bottom:calc(var(--base) + 1.62 * var(--key) + max(64px,1.4 * var(--key)));color:#fff3d6
+ }
+ #hud.ground #shoot-left::before,#hud.ground .hud-bot #shoot[data-glyph]::before{
+  content:"";background:currentColor;width:calc(.46 * var(--size));height:calc(.46 * var(--size));
+  -webkit-mask:var(--bullet) center/contain no-repeat;mask:var(--bullet) center/contain no-repeat
+ }
+ #hud.ground #focus-aim{
+  right:calc(var(--right) + .22 * var(--key));bottom:calc(var(--base) + 2.61 * var(--key))
+ }
+ #hud.ground #focus-aim svg{width:54%;height:54%}
+ #hud.ground #focus-aim[aria-pressed=true],#hud.ground .hud-bot #jump[data-glyph=climb]{
+  background:#93ffdeb8;color:#07221d;text-shadow:none;border-color:#dcfff7;gap:2px;font-size:12px
+ }
+ #hud.ground .hud-bot #jump{right:var(--right);bottom:calc(var(--base) + 1.32 * var(--key))}
+ #hud.ground .hud-bot #jump[data-glyph=jump]::before{
+  --control-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='14.5' cy='6' r='3.5'/%3E%3Cpath d='M3 13l8-2 6 1 6-9M13 13l2 7 7-3 4 6M15 20l-5 8-8-1' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M10 11l6 1 2 7-6 2zM20 30l5-4 5 4z'/%3E%3C/svg%3E")
+ }
+ #hud.ground .hud-bot #btn-dash{right:calc(var(--right) + .42 * var(--key));bottom:var(--base)}
+ #hud.ground .hud-bot #power{
+  bottom:var(--base);right:calc(var(--right) + 1.78 * var(--key));color:var(--skill);
+  background:#0e1b22a1;border-color:#ffffff66
+ }
+ #hud.ground .hud-bot #power b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #hud.ground .hud-bot #power-status{color:white;font:10px/1 Plex,monospace;letter-spacing:0}
+ #hud.ground .hud-bot #power::after{
+  position:absolute;inset:0;height:auto;width:auto;border-radius:50%;
+  background:conic-gradient(var(--skill) var(--fill),transparent 0);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));
+  mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))
+ }
+ #hud.ground .hud-bot #power.loaded:enabled{color:#081712;background:var(--skill);text-shadow:none}
+ #hud.ground .hud-bot #power.loaded:enabled #power-status{color:inherit}
+ #hud.ground :is(#focus-aim,#shoot-left,.ground-button,.dash-trigger,#power):enabled:active,
+ #hud.ground :is(#shoot,#shoot-left).pressed{
+  transform:scale(.95);border-color:white;background:#276559db;color:white;filter:none
+ }
+ #hud.ground :is(#shoot,#shoot-left):is(:active,.pressed){background:#e96723db}
+}
+@media(any-pointer:coarse) and (max-width:700px) and (min-height:500px),
+      (any-pointer:coarse) and (max-width:499px){
+ #hud.ground{--base:calc(var(--bottom) + 58px)}
+ #hud.ground #gun-info{max-width:80vw}
+ #hud.ground #mission{max-width:calc(100vw - 145px)}
+ #hud.ground #boss-hud{width:76vw;top:max(148px,calc(env(safe-area-inset-top) + 134px))}
+ #hud.ground #combo-tag{top:max(180px,calc(env(safe-area-inset-top) + 166px))}
+}
+@media(any-pointer:coarse) and (max-height:365px) and (min-width:500px){
+ #hud.ground{--key:45px;--base:max(9px,env(safe-area-inset-bottom))}
+ #hud.ground #focus-aim{bottom:calc(var(--base) + 2.46 * var(--key))}
+ #hud.ground #mission{top:73px;font-size:13px;padding-block:3px}
+}

@@ -1,0 +1,29 @@
+namespace deadzone
+
+test "infected route around a long obstruction and rejoin the chase" {
+    let g=Game.new(735u32)
+    g.start_run()
+    let z=g.zombies[0]
+    g.zombies.clear()
+    g.obstacles.clear()
+    g.obstacles.push(Obstacle{x:g.px-95.0,y:g.py-145.0,w:190.0,h:50.0,kind:0u8})
+    z.kind=Z_WALKER
+    z.x=g.px; z.y=g.py-202.0; z.speed=130.0; z.radius=16.0
+    g.zombies.push(z)
+    g.wep_lv[WEP_RIFLE]=0u16
+    g.spawn_t=20.0
+    for _ in 0u64..10u64 { g.step(0.10,0.0,0.0,0.0,false) }
+    assert std.f32.abs(g.zombies[0].x-g.px)>85.0
+    for _ in 0u64..22u64 { g.step(0.10,0.0,0.0,0.0,false) }
+    assert g.zombies[0].y>g.py-65.0
+}
+
+test "roof warning is stationary and overlapping simultaneous lobs are suppressed" {
+    let g=Game.new(849u32)
+    g.start_run()
+    let x=g.px
+    lob_at_perch(mut g,12.0)
+    g.px+=110.0
+    lob_at_perch(mut g,12.0)
+    assert g.zones.len()==1u64 && g.zones[0].x==x
+}

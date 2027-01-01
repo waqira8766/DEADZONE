@@ -1,0 +1,345 @@
+namespace deadzone
+
+test "selectable heroes configure starting arsenal and run starts" {
+    let g = Game.new(42u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    assert g.phase == PHASE_PLAYING
+    assert g.wep_lv[WEP_KATANA] == 1u16
+    let x0 = g.px
+    g.step(1.0 / 60.0, 1.0, 0.0, 0.0, false)
+    assert g.px > x0
+}
+
+test "tesla electric weapon chains lightning and shocks zombies" {
+    let g = Game.new(11u32)
+    g.start_run()
+    g.zombies.clear()
+    g.wep_lv[WEP_TESLA] = 2u16
+    g.wep_cd[WEP_TESLA] = 0.0
+    g.zombies.push(Zombie {
+        id: 1u32,
+        x: g.px + 100.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
+        radius: 16.0, speed: 80.0, dmg: 10.0, hit_t: 0.0, atk_cd: 1.0, atk_anim: 0.0
+        burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+    })
+    g.step(1.0 / 60.0, 0.0, 0.0, 0.0, false)
+    assert g.beams.len() >= 1u64
+    assert g.zombies[0].hp < 100.0
+}
+
+test "synergy EVO unlocks superweapon at level 6 when paired passive is owned" {
+    let g = Game.new(77u32)
+    g.start_run()
+    g.wep_lv[WEP_RIFLE] = 5u16
+    g.pas_lv[PAS_BULLET] = 1u8
+    roll_upgrades(mut g)
+    assert g.upg_opts[0] == 0u8
+    g.phase = PHASE_LEVELUP
+    g.pick_upgrade(0u8)
+    assert g.wep_lv[WEP_RIFLE] == 6u16
+}
+
+test "boss spawn activates laser cage arena and killing boss drops chest" {
+    let g = Game.new(55u32)
+    g.start_run()
+    g.zombies.clear()
+    spawn_zombie(mut g, 2u8)
+    assert g.cage_active
+    g.zombies[0].hp = 0.0
+    g.step(1.0 / 60.0, 0.0, 0.0, 0.0, false)
+    assert !g.cage_active
+    assert g.pickups.len() >= 1u64
+}
+
+test "encode_frame writes DZ10 header" {
+    let g = Game.new(99u32)
+    g.start_run()
+    let out = std.bytes.Bytes.new()
+    g.encode_frame(mut out)
+    let v = out.view_of()
+    assert v.len() > 100u64
+    assert v[0] == 0x30u8 && v[1] == 0x31u8 && v[2] == 0x5Au8 && v[3] == 0x44u8
+}
+
+test "nine objectives and boss fights lead to extraction with earned kits" {
+    let g = Game.new(2026u32)
+    g.start_run()
+    for d in 0u8..9u8 {
+        assert g.district == d
+        assert g.stage == 0u8
+        for _ in 0u64..g.objective_goal.to_u64() {
+            g.px = g.target_x
+            g.py = g.target_y
+            g.target_progress = 0.9999
+            sector_tick(mut g, 0.02)
+        }
+        assert g.objective_done == g.objective_goal
+        g.zombies.clear()
+        g.district_t = 100.0
+        sector_tick(mut g, 0.02)
+        assert g.cage_active && g.stage == 1u8
+        assert g.zombies[0].kind == Z_BOSS
+        g.zombies[0].phase_t = 0.001
+        g.step(0.02, 0.0, 0.0, 0.0, false)
+        assert g.salvo == 1u32
+        if g.phase == PHASE_LEVELUP { g.pick_upgrade(0u8) }
+        g.zombies[0].hp = 0.0
+        g.step(0.02, 0.0, 0.0, 0.0, false)
+        assert g.cleared == d.to_u32() + 1u32
+        if d < 8u8 { sector_tick(mut g, 4.1) }
+    }
+    assert g.phase == PHASE_EXTRACTION
+    assert g.unlocks == 9u32
+    g.hangar()
+    g.select_hero(HERO_RANGER)
+    g.choose_starter(15u8)
+    g.start_run()
+    assert g.hero_id == HERO_RANGER
+    assert g.wep_lv[WEP_FLAME] == 1u16 && g.wep_lv[WEP_CROSSBOW] == 0u16
+    assert g.cleared == 0u32 && g.unlocks == 9u32
+}
+
+test "equipment hits chill burn or detonate on contact" {
+    let g = Game.new(71u32)
+    g.unlocks = 6u32
+    for gun in [12u8, 13u8, 15u8] {
+        g.hangar()
+        g.choose_starter(gun)
+        g.start_run()
+        g.zombies.clear()
+        spawn_zombie(mut g, 1u8)
+        g.zombies[0].x = g.px + 56.0
+        g.zombies[0].y = g.py
+        g.step(0.05, 0.0, 0.0, 0.0, false)
+        if gun == 12u8 { assert g.zombies[0].chill_t > 0.0 }
+        if gun == 13u8 { assert g.zones.len() > 0u64 }
+        if gun == 15u8 { assert g.zombies[0].burn_t > 0.0 }
+    }
+}
+
+test "all six specials spend once and respect pause and reset" {
+    for id in 0u8..6u8 {
+        let g = Game.new(13u32)
+        g.unlocks = 6u32
+        g.select_hero(id)
+        g.start_run()
+        activate(mut g)
+        assert g.power_t == 0.0
+        g.zombies[0].x = g.px + 90.0
+        g.zombies[0].y = g.py
+        g.p_hp = 20.0
+        g.energy = 100.0
+        g.phase = PHASE_LEVELUP
+        activate(mut g)
+        assert g.energy == 100.0
+        g.phase = PHASE_PLAYING
+        activate(mut g)
+        assert g.energy == 0.0 && g.power_t == 5.0
+        if id == HERO_VOLT { assert g.zombies[0].shock_t > 1.9 }
+        if id == HERO_RONIN { assert g.zombies[0].hp < 0.0 }
+        if id == HERO_PYRO { assert g.zones.len() == 6u64 }
+        if id == HERO_RANGER { assert crit_chance(g) == 1.0 }
+        if id == HERO_MEDIC {
+            assert g.p_hp == 80.0
+            g.trigger_dash(1.0,0.0)
+            assert g.invuln_t == 5.0
+        }
+        charge(mut g,100.0)
+        assert g.energy == 0.0
+        g.start_run()
+        assert g.energy == 65.0 && g.power_t == 0.0
+    }
+}
+
+test "workshop and blitz persist, while earnings and rerolls reset" {
+    let g = Game.new(85u32)
+    g.mods = 255u32
+    g.blitz = true
+    g.start_run()
+    assert g.p_max_hp == 171.0 && magnet_radius(g) == 240.0
+    g.px = g.target_x
+    g.py = g.target_y
+    sector_tick(mut g,2.1)
+    assert g.earned == 20u32
+    g.phase = PHASE_LEVELUP
+    roll_upgrades(mut g)
+    for _ in 0u64..3u64 { reroll(mut g) }
+    assert g.rerolls == 0u8
+    g.start_run()
+    assert g.blitz && g.earned == 0u32 && g.rerolls == 2u8
+}
+
+test "relay triggers a boss early and rewards only once" {
+    let g = Game.new(12u32)
+    g.start_run()
+    g.objective_done = g.objective_goal
+    sector_tick(mut g,2.0)
+    assert !g.cage_active && g.relay > 0.0
+    sector_tick(mut g,3.1)
+    assert g.stage == 1u8 && g.cage_active
+    sector_tick(mut g,1.0)
+    assert g.earned == 20u32 && g.energy == 100.0
+}
+
+test "delayed strike can be dodged and does not damage allies of the boss" {
+    let g = Game.new(338u32)
+    g.start_run()
+    g.zombies.clear()
+    g.spawn_t = 5.0
+    g.invuln_t = 0.0
+    bombard(mut g,false)
+    for _ in 0u64..12u64 { g.step(0.1,0.0,0.0,0.0,false) }
+    assert g.p_hp == g.p_max_hp
+    for _ in 0u64..4u64 { g.step(0.1,0.0,0.0,0.0,false) }
+    assert g.p_hp < g.p_max_hp
+    let hp = g.p_hp
+    bombard(mut g,false)
+    for _ in 0u64..16u64 { g.step(0.1,0.0,1.0,0.0,false) }
+    assert g.p_hp == hp
+}
+
+test "katana winds up and releases once along its committed angle" {
+    let g = Game.new(994u32)
+    g.select_hero(HERO_RONIN)
+    g.start_run()
+    g.wep_cd[WEP_KATANA] = 0.0
+    g.step(0.08,0.0,0.0,0.0,true)
+    assert g.cut == 1u32
+    assert g.blade_time > g.blade_period * 0.64
+    assert g.bullets.len() == 0u64
+    g.step(0.15,0.0,0.0,1.57,true)
+    assert g.blade_angle == 0.0
+    assert g.cues.len() >= 1u64
+    assert g.cues[0].kind == 6u8
+    g.step(0.01,0.0,0.0,1.57,true)
+    for i in 0u64..g.cues.len() { assert g.cues[i].kind != 6u8 }
+}
+
+test "movement sets unopposed heading and manual aim does not reverse velocity" {
+    let g = Game.new(487u32)
+    g.start_run()
+    g.zombies.clear()
+    g.step(0.04,0.0,-1.0,0.0,false)
+    assert g.pvy < 0.0 && g.p_aim < -1.55 && g.p_aim > -1.59
+    let y = g.py
+    g.step(0.04,0.0,-1.0,1.57,true)
+    assert g.py < y && g.p_aim > 1.55
+}
+
+test "infected windup gives time to evade before contact" {
+    for evade in 0u64..2u64 {
+        let g = Game.new(91u32)
+        g.start_run()
+        g.invuln_t = 0.0
+        g.wep_lv[WEP_RIFLE] = 0u16
+        g.zombies.clear()
+        g.zombies.push(Zombie {
+            id: 500u32,
+            x: g.px + 29.0, y: g.py, vx: 0.0, vy: 0.0, hp: 100.0, max_hp: 100.0
+            radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
+            burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+        })
+        g.step(0.1,0.0,0.0,0.0,false)
+        assert g.zombies[0].atk_anim > 0.55 && g.p_hp == g.p_max_hp
+        for _ in 0u64..2u64 { g.step(0.1,-evade.to_f32(),0.0,0.0,false) }
+        if evade == 1u64 { assert g.p_hp == g.p_max_hp }
+        else { assert g.p_hp < g.p_max_hp }
+    }
+}
+
+test "manual mode waits for input across the entire loadout" {
+    let g = Game.new(45u32)
+    g.auto_attack = false
+    g.start_run()
+    g.zombies.clear()
+    g.zombies.push(Zombie {
+        id: 550u32, x: g.px + 91.0, y: g.py, vx: 0.0, vy: 0.0, hp: 1000.0, max_hp: 1000.0
+        radius: 16.0, speed: 1.0, dmg: 12.0, hit_t: 0.0, atk_cd: 0.0, atk_anim: 0.0
+        burn_t: 0.0, shock_t: 0.0, chill_t: 0.0, anim_t: 0.0, phase_t: 1.0, charge_vx: 0.0, charge_vy: 0.0, kind: Z_WALKER
+    })
+    for i in 0u64..WEAPON_COUNT { g.wep_lv[i] = 1u16; g.wep_cd[i] = 0.0 }
+    g.step(0.10,0.0,0.0,0.0,false)
+    assert g.cues.len() == 0u64 && g.bullets.len() == 0u64 && g.beams.len() == 0u64
+    assert g.zombies[0].hp == 1000.0 && g.cut == 0u32
+    g.step(0.04,0.0,0.0,0.0,true)
+    assert g.cues.len() > 0u64 && g.bullets.len() > 0u64 && g.cut == 1u32
+}
+
+test "jump only in immersive mode and recover on touchdown" {
+    let g=Game.new(819u32)
+    g.start_run()
+    g.jump(0.0,-1.0)
+    assert g.lift==0.0
+    g.immersive=true
+    g.jump(0.0,-1.0)
+    for _ in 0u64..4u64 { g.step(0.1,0.0,0.0,0.0,false) }
+    assert g.elevation>30.0
+    g.trigger_dash(1.0,0.0)
+    assert g.roll==0.0
+    for _ in 0u64..6u64 { g.step(0.1,0.0,0.0,0.0,false) }
+    assert g.elevation==0.0
+    g.trigger_dash(1.0,0.0)
+    assert g.roll>0.0
+}
+
+test "climb deployment crate, fire from cover and step down" {
+    let g=Game.new(52u32)
+    g.start_run()
+    g.immersive=true
+    g.py=1042.0
+    g.jump(0.0,-1.0)
+    assert g.mantle>0.0
+    for _ in 0u64..7u64 { g.step(0.1,0.0,0.0,0.0,false) }
+    assert g.elevation==30.0 && g.py<1023.0
+    for _ in 0u64..9u64 { g.step(0.1,1.0,0.0,0.0,true) }
+    assert g.elevation==0.0 && g.px>1570.0
+}
+
+test "random duo gives one handheld and one support without changing unlocks" {
+    let g=Game.new(911u32)
+    g.choose_starter(254u8)
+    g.start_run()
+    assert g.starter==254u8 && g.unlocks==0u32
+    assert g.wep_lv[g.active_gun.to_u64()]==1u16
+    assert g.wep_lv[WEP_DRONE]+g.wep_lv[WEP_CHAKRAM]==1u16
+}
+
+test "immersive rounds follow pitch and hit the ground or pass overhead" {
+    for tilt in [-0.6f32,0.0,0.6] {
+        let g=Game.new(12u32)
+        g.start_run()
+        g.immersive=true
+        g.slope=tilt
+        g.obstacles.clear()
+        g.zombies.clear()
+        g.spawn_t=4.0
+        spawn_zombie(mut g,1u8)
+        g.zombies[0].x=g.px+100.0
+        g.zombies[0].y=g.py
+        g.wep_cd[0]=0.0
+        let hp=g.zombies[0].hp
+        g.step(0.12,0.0,0.0,0.0,true)
+        assert (g.zombies[0].hp<hp)==(g.slope==0.0)
+    }
+}
+
+test "specialist weapons and their evolutions use matching upgrade cards" {
+    for i in 16u64..WEAPON_COUNT {
+        let g=Game.new(177u32)
+        g.practice=true
+        g.choose_starter(i.to_u8())
+        g.start_run()
+        assert g.active_gun==i.to_u8()
+        g.pas_lv[paired_passive(i)]=1u8
+        g.wep_lv[i]=5u16
+        roll_upgrades(mut g)
+        assert g.upg_opts[0]==weapon_card(i)
+        g.phase=PHASE_LEVELUP
+        g.pick_upgrade(0u8)
+        assert g.wep_lv[i]==6u16
+        g.zombies.clear()
+        g.step(0.05,0.0,0.0,0.0,true)
+        assert g.bullets.len()>0u64 && g.bullets[0].kind==i.to_u8()
+    }
+}

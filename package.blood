@@ -1,0 +1,9 @@
+/// DEADZONE: Top-down zombie wave survival shooter written in Blood (wasm32-unknown-unknown).
+Package {
+    name: "deadzone"
+    src: "src"
+    entry: "deadzone.dz_new"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["dz_*"] }
+}

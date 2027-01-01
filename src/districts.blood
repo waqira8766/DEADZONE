@@ -1,0 +1,382 @@
+namespace deadzone
+
+// Centre the rendered footprint and its collider on the same surveyed spot.
+priv fn place_prop(mut g: Game, cx: f32, cy: f32, kind: u8) {
+    let w: f32 = if kind == 1u8 { 68.0 } else if kind == 2u8 { 20.0 }
+        else if kind == 3u8 || kind == 4u8 { 138.0 } else if kind == 5u8 { 230.0 }
+        else if kind == 6u8 { 180.0 } else if kind == 8u8 { 123.0 } else { 80.0 }
+    let h: f32 = if kind == 1u8 { 68.0 } else if kind == 2u8 { 20.0 }
+        else if kind == 3u8 || kind == 4u8 { 64.0 } else if kind == 5u8 { 78.0 }
+        else if kind == 7u8 { 35.0 } else { 54.0 }
+    g.obstacles.push(Obstacle { x:cx-w*0.5, y:cy-h*0.5, w, h, kind })
+}
+
+priv fn fuel(mut g: Game, x: f32, y: f32) {
+    g.barrels.push(Barrel { x,y,hp:28.0,respawn_t:0.0 })
+}
+
+priv fn waterfront(mut g: Game) {
+    g.obstacles.clear()
+    g.barrels.clear()
+    for corner in 0u64..4u64 {
+        let sx: f32 = if corner%2u64 == 0u64 { -1.0 } else { 1.0 }
+        let sy: f32 = if corner<2u64 { -1.0 } else { 1.0 }
+        if g.district == 6u8 {
+            // Four trading courts. Keep both main aisles clear on foot.
+            let x = 1500.0+sx*800.0
+            let y = 1100.0+sy*450.0
+            place_prop(mut g,x+sx*375.0,y+sy*317.0,5u8)
+            place_prop(mut g,x+sx*246.0,y,if sx==sy { 3u8 } else { 4u8 })
+            place_prop(mut g,x+sx*380.0,y-sy*239.0,1u8)
+            place_prop(mut g,x,y+sy*242.0,6u8)
+            place_prop(mut g,x-sx*255.0,y+sy*225.0,8u8)
+            place_prop(mut g,x-sx*556.0,y+sy*330.0,0u8)
+            place_prop(mut g,x-sx*566.0,y+sy*145.0,2u8)
+            place_prop(mut g,x-sx*240.0,y-sy*173.0,0u8)
+            place_prop(mut g,x-sx*485.0,y-sy*210.0,7u8)
+            place_prop(mut g,x+sx*185.0,y-sy*254.0,7u8)
+            place_prop(mut g,x-sx*242.0,y-sy*334.0,7u8)
+            fuel(mut g,x+sx*210.0,y+sy*161.0)
+            fuel(mut g,x-sx*415.0,y-sy*102.0)
+        } else if g.district == 7u8 {
+            // Offset loading docks leave a continuous Z-shaped tug channel.
+            let y = 1100.0+sy*400.0
+            for bay in 0u64..4u64 {
+                let x = 1500.0+sx*(320.0+bay.to_f32()*290.0)
+                place_prop(mut g,x,y+sy*221.0,if bay==1u64 { 6u8 } else { 8u8 })
+                place_prop(mut g,x,y-sy*210.0,if bay==0u64 { 7u8 } else { 8u8 })
+                place_prop(mut g,x+sx*86.0,y+sy*419.0,if bay%2u64 == 0u64 { 0u8 } else { 8u8 })
+            }
+            if sx != sy {
+                place_prop(mut g,1500.0+sx*600.0,y,5u8)
+                place_prop(mut g,1500.0+sx*998.0,y,4u8)
+            }
+            place_prop(mut g,1500.0+sx*1328.0,y,1u8)
+            fuel(mut g,1500.0+sx*752.0,y+sy*191.0)
+            fuel(mut g,1500.0+sx*1040.0,y-sy*177.0)
+        } else {
+            // Nested flood banks frame the sluices. Low crests can be vaulted.
+            let x = 1500.0+sx*840.0
+            let y = 1100.0+sy*252.0
+            place_prop(mut g,x,y,6u8)
+            place_prop(mut g,x+sx*312.0,y-sy*106.0,1u8)
+            place_prop(mut g,x+sx*389.0,y+sy*217.0,4u8)
+            place_prop(mut g,x+sx*220.0,y+sy*516.0,8u8)
+            place_prop(mut g,x-sx*118.0,y+sy*411.0,5u8)
+            place_prop(mut g,x-sx*248.0,y+sy*129.0,7u8)
+            place_prop(mut g,x-sx*379.0,y-sy*47.0,0u8)
+            place_prop(mut g,x-sx*547.0,y+sy*221.0,1u8)
+            place_prop(mut g,x-sx*619.0,y+sy*25.0,7u8)
+            place_prop(mut g,x-sx*508.0,y+sy*547.0,6u8)
+            place_prop(mut g,x-sx*112.0,y+sy*644.0,2u8)
+            fuel(mut g,x+sx*195.0,y+sy*107.0)
+            fuel(mut g,x-sx*449.0,y+sy*316.0)
+        }
+    }
+}
+
+// The tug moves at a constant 120 units/s. Each leg joins exactly at the
+// central lock, so stopping for loot never strands the player behind a gate.
+priv fn tug_target(mut g: Game) {
+    let distance = g.target_progress*1320.0
+    if g.objective_done == 0u8 {
+        g.target_x = 580.0+std.f32.min(920.0,distance)
+        g.target_y = 700.0+std.f32.max(0.0,distance-920.0)
+    } else {
+        g.target_x = 1500.0+std.f32.max(0.0,distance-400.0)
+        g.target_y = 1100.0+std.f32.min(400.0,distance)
+    }
+}
+
+priv fn set_target(mut g: Game) {
+    let d = g.district
+    let n = g.objective_done
+    g.objective_goal = if d == 0u8 { 2u8 } else if d == 1u8 || d == 4u8 { 1u8 } else { 3u8 }
+    g.target_r = if d == 1u8 || d == 4u8 || (d == 5u8 && n == 2u8) { 210.0 } else { 110.0 }
+    g.target_x = if n == 0u8 { 760.0 } else if n == 1u8 { 2220.0 } else { 1500.0 }
+    g.target_y = if n == 0u8 { 770.0 } else if n == 1u8 { 1470.0 } else { 1100.0 }
+    if d == 6u8 {
+        g.objective_goal = 4u8
+        g.target_x = if n == 0u8 || n == 3u8 { 700.0 } else { 2300.0 }
+        g.target_y = if n < 2u8 { 650.0 } else { 1550.0 }
+    }
+    if d == 7u8 {
+        g.objective_goal = 2u8
+        g.target_r = 158.0
+        tug_target(mut g)
+    }
+    if d == 8u8 {
+        g.target_x = if n == 0u8 { 660.0 } else if n == 1u8 { 2340.0 } else { 1500.0 }
+        g.target_y = if n < 2u8 { 1100.0 } else { 600.0 }
+        g.target_r = if n < 2u8 { 126.0 } else { 189.0 }
+    }
+    if d == 1u8 { g.target_x = 1500.0; g.target_y = 810.0 }
+    if d == 3u8 { g.target_y = if n == 0u8 { 1470.0 } else if n == 1u8 { 770.0 } else { 1900.0 } }
+    if d == 4u8 {
+        g.target_x = 520.0 + 1960.0 * g.target_progress
+        g.target_y = 1100.0
+    }
+}
+
+priv fn enter_sector(mut g: Game, d: u8) {
+    g.phase = PHASE_PLAYING
+    g.stage = 0u8
+    g.relay = 0.0
+    g.rerolls = 2u8
+    g.district = d
+    g.district_t = 0.0
+    g.objective_done = 0u8
+    g.target_progress = 0.0
+    g.wave_t = 0.0
+    g.wave = if d == 0u8 && g.cleared == 0u32 { 1u32 } else { g.wave+1u32 }
+    g.salvo = 0u32
+    g.px = 1500.0
+    g.py = 1100.0
+    g.pvx = 0.0
+    g.pvy = 0.0
+    g.invuln_t = 2.0
+    g.dash_cd = 0.0
+    g.dash_t = 0.0
+    reset_motion(mut g)
+    g.p_hp = std.f32.min(g.p_hp + 50.0, g.p_max_hp)
+    g.zombies.clear()
+    g.spawn_t = 0.1
+    if d >= 6u8 {
+        waterfront(mut g)
+        g.spawn_t = 1.25
+    } else {
+        original_district(mut g,d)
+    }
+    set_target(mut g)
+    let count = if d == 0u8 { 14u64 } else { 12u64 }
+    for _ in 0u64..count { spawn_zombie(mut g, 0u8) }
+}
+
+priv fn original_district(mut g: Game, d: u8) {
+    g.obstacles = make_obstacles()
+    g.barrels = make_barrels()
+    if d == 0u8 { add_cover(mut g); return }
+    // Rebuild the roadblocks around a navigable central lane.
+    for i in 0u64..g.obstacles.len() {
+        let o = g.obstacles[i]
+        if o.y > 1000.0 && o.y < 1200.0 {
+            o.y = if i % 2u64 == 0u64 { 510.0 - d.to_f32() * 58.0 } else { 1610.0 + d.to_f32() * 58.0 }
+        } else if o.kind != 2u8 {
+            o.y += if o.y < 1100.0 { -d.to_f32() * 42.0 } else { d.to_f32() * 42.0 }
+        }
+        if o.kind == 3u8 && d % 2u8 == 0u8 { o.kind = 0u8 }
+        if o.kind == 4u8 && d >= 3u8 { o.kind = 6u8 }
+        g.obstacles[i] = o
+    }
+    for i in 0u64..d.to_u64() + 2u64 {
+        let x = 280.0 + i.to_f32() * 362.0
+        g.obstacles.push(Obstacle { x, y: if i % 2u64 == 0u64 { 870.0 } else { 1290.0 }, w: 84.0, h: 48.0, kind: 0u8 })
+    }
+    add_cover(mut g)
+}
+
+priv fn clear_sector(mut g: Game) {
+    g.cleared += 1u32
+    // Bank the chest on kill before purging the district's pickup list.
+    gain_xp(mut g,g.xp_next)
+    g.upgrade_cd = 0.0
+    g.energy = 100.0
+    if !g.practice { g.unlocks = std.num.max(g.unlocks, std.num.min(9u32, g.cleared)) }
+    g.stage = 2u8
+    g.transition_t = 4.0
+    g.cage_active = false
+    g.boss_hp = 0.0
+    g.boss_max_hp = 0.0
+    g.zombies.clear()
+    g.bullets.clear()
+    g.beams.clear()
+    g.particles.clear()
+    g.zones.clear()
+    g.pickups.clear()
+    g.corpses.clear()
+    g.decals.clear()
+    g.popups.clear()
+    g.sfx2 = g.sfx2 | 8u8
+    if g.practice || g.cleared >= 9u32 { g.phase = PHASE_EXTRACTION }
+}
+
+// Favor the route to the current objective. Rotate around a blocked approach,
+// then try the nearer ring when a survivor is cornered. All drops use the usual
+// pickup rules and stay out of cover, exploding barrels and the spawn border.
+priv fn field_cache(mut g: Game) {
+    if g.pickups.len() >= 105u64 { return }
+    let facing = std.f32.atan2(g.target_y-g.py,g.target_x-g.px)
+    let a = facing+rand_range(mut g,-0.78,0.78)
+    for i in 0u64..24u64 {
+        let b = a+i.to_f32()*2.399963
+        let r:f32 = if i < 12u64 { 222.0 } else { 118.0 }
+        let x = g.px+std.f32.cos(b)*r
+        let y = g.py+std.f32.sin(b)*r
+        if x < 58.0 || y < 58.0 || x > WORLD_W-58.0 || y > WORLD_H-58.0 { continue }
+        let open = for o in g.obstacles {
+            if point_in_rect(x,y,32.0,o) { break false }
+        } else { true }
+        if !open { continue }
+        let safe = for barrel in g.barrels {
+            if (x-barrel.x)*(x-barrel.x)+(y-barrel.y)*(y-barrel.y) < 92.0*92.0 { break false }
+        } else { true }
+        if !safe { continue }
+        let roll = rand_u32(mut g)%3u32
+        let kind = if g.p_hp <= g.p_max_hp*0.45 { PICK_MEDKIT }
+            else if roll == 0u32 { PICK_NUKE } else if roll == 1u32 { PICK_MAGNET } else { PICK_CHEST }
+        g.pickups.push(Pickup { x,y,life:18.0,pulse:0.0,magnetized:false,kind })
+        spawn_burst(mut g,x,y,0.0,0.0,9u64,3u8)
+        g.sfx2 = g.sfx2 | 8u8
+        return
+    }
+}
+
+// A quick escort earns an EMP at each halfway mark. Re-entering the radius
+// after a detour does not retrigger it. Late arrivals still finish normally.
+priv fn escort_bonus(mut g: Game) {
+    let limit:f32 = if g.district == 4u8 { 24.0 } else if g.objective_done == 0u8 { 13.0 } else { 25.0 }
+    if g.district_t > limit { return }
+    g.earned += if g.blitz { 20u32 } else { 10u32 }
+    g.score += 300u32
+    charge(mut g,25.0)
+    g.sfx2 = g.sfx2 | 8u8
+    spawn_burst(mut g,g.target_x,g.target_y,0.0,0.0,10u64,3u8)
+    let arcs = 0u64
+    for i in 0u64..g.zombies.len() {
+        let z = g.zombies[i]
+        let x = z.x-g.target_x
+        let y = z.y-g.target_y
+        if z.kind == Z_BOSS || z.hp <= 0.0 || x*x+y*y > 316.0*316.0 { continue }
+        g.zombies[i].shock_t = std.f32.max(z.shock_t,1.85)
+        if arcs < 8u64 {
+            g.beams.push(BeamFx { x1:g.target_x,y1:g.target_y,x2:z.x,y2:z.y,life:0.26,kind:2u8,evo:1u8 })
+            arcs += 1u64
+        }
+    }
+}
+
+priv fn objective_seconds(g: Game) -> f32 {
+    let d = g.district
+    if d == 1u8 { 18.0 }
+    else if d == 2u8 { 0.2 }
+    else if d == 3u8 { 4.5 }
+    else if d == 4u8 { 28.0 }
+    else if d == 5u8 && g.objective_done == 2u8 { 12.0 }
+    else if d == 6u8 { 1.35 }
+    else if d == 7u8 { 11.0 }
+    else if d == 8u8 { if g.objective_done == 2u8 { 10.0 } else { 2.8 } }
+    else { 2.0 }
+}
+
+// Warnings are keyed to crossing progress markers, never to wall time.
+// Stepping out and back in cannot repeat a strike or erase earned progress.
+priv fn pressure_tick(mut g: Game, before: f32) {
+    if g.district == 8u8 && g.objective_done == 2u8 {
+        for i in 0u64..4u64 {
+            let mark = 0.09+i.to_f32()*0.24
+            if before < mark && g.target_progress >= mark {
+                strike(mut g,g.px,g.py,82.0,21.0,1.35)
+            }
+        }
+    }
+    if g.district == 7u8 && before < 0.45 && g.target_progress >= 0.45 {
+        // Shells land behind and alongside the lock. Stay with the tug.
+        for i in 0u64..3u64 {
+            strike(mut g,g.target_x-32.0,g.target_y+(i.to_f32()-1.0)*128.0,74.0,20.0,1.45)
+        }
+    }
+}
+
+priv fn resupply(mut g: Game) {
+    // A short regroup window at each handoff, with a workshop bonus on the
+    // last pickup. No reroll goes to waste when the player saves theirs.
+    g.spawn_t = 2.25
+    g.dash_cd = 0.0
+    if g.objective_done == g.objective_goal {
+        g.earned += if g.blitz { 40u32 } else { 20u32 }
+        g.energy = 100.0
+    } else if g.objective_done == 1u8 {
+        g.rerolls += 1u8
+    }
+}
+
+priv fn sector_tick(mut g: Game, dt: f32) {
+    if g.stage == 2u8 {
+        g.transition_t -= dt
+        if g.transition_t <= 0.0 { enter_sector(mut g, g.district + 1u8) }
+        return
+    }
+    let elapsed = g.district_t
+    g.district_t += dt
+    if g.stage == 1u8 { return }
+    let supply_at:f32 = if g.blitz { 6.0 } else { 9.0 }
+    if elapsed < supply_at && g.district_t >= supply_at { field_cache(mut g) }
+    if g.objective_done < g.objective_goal {
+        let dx = g.px - g.target_x
+        let dy = g.py - g.target_y
+        if dx*dx + dy*dy <= g.target_r*g.target_r {
+            let before = g.target_progress
+            g.target_progress += dt / objective_seconds(g)
+            if g.district >= 7u8 { pressure_tick(mut g,before) }
+            if (g.district == 4u8 || g.district == 7u8) && before < 0.5 && g.target_progress >= 0.5 {
+                escort_bonus(mut g)
+            }
+            if g.target_progress >= 1.0 {
+                g.objective_done += 1u8
+                g.target_progress = 0.0
+                g.score += 500u32
+                g.earned += if g.blitz { 20u32 } else { 10u32 }
+                if g.district >= 6u8 { resupply(mut g) }
+                charge(mut g,20.0)
+                gain_xp(mut g,32u32)
+                g.sfx2 = g.sfx2 | 8u8
+                g.p_hp = std.f32.min(g.p_max_hp, g.p_hp + 24.0)
+            }
+            set_target(mut g)
+        }
+    }
+    let deadline: f32 = if g.blitz { 42.0 } else { 100.0 }
+    if g.objective_done >= g.objective_goal && g.district_t < deadline {
+        g.target_x = if g.district == 2u8 || g.district == 5u8 { 940.0 } else { 1500.0 }
+        g.target_y = 1100.0
+        g.target_r = 126.0
+        let dx = g.px - g.target_x
+        let dy = g.py - g.target_y
+        if dx*dx+dy*dy <= g.target_r*g.target_r {
+            g.relay = std.f32.min(1.0,g.relay + dt / 5.0)
+            if g.relay >= 1.0 {
+                g.score += ((deadline-g.district_t)*25.0).to_u32()
+                g.earned += if g.blitz { 40u32 } else { 20u32 }
+                g.energy = 100.0
+            }
+        } else { g.relay = std.f32.max(0.0,g.relay-dt*0.35) }
+    }
+    if (g.district_t >= deadline || g.relay >= 1.0) && g.objective_done >= g.objective_goal {
+        g.stage = 1u8
+        if g.district >= 6u8 { g.spawn_t = 3.5 }
+        spawn_zombie(mut g, 2u8)
+        // Free Run has no prior clear count to scale the boss. Count upgrades
+        // earned on this route, so a fresh recruit still gets a fair duel.
+        if g.practice && g.district >= 6u8 {
+            let boss = g.zombies.len()-1u64
+            let scale = 1.0+clamp_f32((g.level.to_f32()-3.0)*0.48,0.0,3.0)
+            let hp = g.zombies[boss].max_hp*scale
+            g.zombies[boss].hp = hp
+            g.zombies[boss].max_hp = hp
+        }
+        return
+    }
+    g.wave_t += dt
+    let interval: f32 = if g.blitz { 13.0 } else { 20.0 }
+    if g.district >= 6u8 { interval += 3.0 }
+    if g.wave_t >= interval {
+        g.wave_t = 0.0
+        g.wave += 1u32
+        g.swarm_warn_t = 2.6
+        g.sfx2 = g.sfx2 | 4u8
+        if g.zombies.len() < 80u64 { spawn_zombie(mut g, 1u8) }
+        for _ in 0u64..7u64 + g.district.to_u64() {
+            if g.zombies.len() < 88u64 { spawn_zombie(mut g, 0u8) }
+        }
+    }
+}

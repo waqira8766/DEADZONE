@@ -1,0 +1,11 @@
+/dist/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+__pycache__/
+node_modules/
+.DS_Store

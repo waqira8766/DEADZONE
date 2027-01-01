@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "DEADZONE • Extraction",
+  "short_name": "DEADZONE",
+  "description": "Fight through the quarantine, collect weapons, and reach extraction. An offline 3D survival game.",
+  "lang": "en",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#090d10",
+  "theme_color": "#121718",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {"src": "./icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any"},
+    {"src": "./icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any"},
+    {"src": "./icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
+  ]
+}

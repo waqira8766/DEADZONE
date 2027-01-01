@@ -1,0 +1,113 @@
+namespace deadzone
+
+// The collision field uses 20 units per metre. Tall columns and streetlights
+// remain solid even at the apex of a jump.
+priv fn roof(kind: u8) -> f32 {
+    if kind == 0u8 { 30.0 }
+    else if kind == 3u8 || kind == 4u8 { 34.0 }
+    else if kind == 5u8 { 53.0 }
+    else if kind == 6u8 { 29.0 }
+    else if kind == 7u8 { 18.0 }
+    else if kind == 8u8 { 46.0 }
+    else { 200.0 }
+}
+
+priv fn add_cover(mut g: Game) {
+    // Fixed staging area in front of deployment, then staggered freight bays.
+    // Reject overlapping footprints and leave the convoy route open.
+    for i in 0u64..49u64 {
+        let lane = (i % 8u64).to_f32()
+        let row = (i / 8u64).to_f32()
+        let x = if i == 0u64 { 1460.0 } else { 100.0 + lane * 367.0 + ((i*37u64 + g.district.to_u64()*67u64)%139u64).to_f32() }
+        let y = if i == 0u64 { 969.0 } else { 86.0 + row*374.0 + ((i*71u64)%162u64).to_f32() }
+        let kind: u8 = if i == 0u64 || i%5u64 == 0u64 { 0u8 } else if i%3u64 == 0u64 { 8u8 } else { 7u8 }
+        let w: f32 = if kind == 8u8 { 123.0 } else { 80.0 }
+        let h: f32 = if kind == 7u8 { 35.0 } else { 54.0 }
+        if y > 2020.0 || x+w>2920.0 || (y+h>1025.0 && y<1180.0) { continue }
+        if i>0u64 && ((x<864.0 && x+w>660.0) || (x<2320.0 && x+w>2120.0) || (x<1610.0 && x+w>1390.0)) { continue }
+        let clear = true
+        for o in g.obstacles {
+            if x < o.x+o.w+46.0 && x+w+46.0 > o.x && y < o.y+o.h+46.0 && y+h+46.0 > o.y { clear = false }
+        }
+        for b in g.barrels {
+            if b.x>x-42.0 && b.x<x+w+42.0 && b.y>y-42.0 && b.y<y+h+42.0 { clear = false }
+        }
+        if clear { g.obstacles.push(Obstacle { x,y,w,h,kind }) }
+    }
+}
+
+priv fn reset_motion(mut g: Game) {
+    g.elevation = 0.0
+    g.lift = 0.0
+    g.mantle = 0.0
+    g.roll = 0.0
+    g.land = 0.0
+}
+
+// One action either vaults a reachable lip or performs a free jump.
+pub fn Game.jump(mut g: Game, dx: f32, dy: f32) {
+    if !g.immersive || g.phase!=PHASE_PLAYING || g.stage==2u8 || g.lift!=0.0 || g.mantle>0.0 || g.dash_t>0.0 || g.land>0.09 { return }
+    let length = std.f32.sqrt(dx*dx+dy*dy)
+    if length<0.01 { return }
+    let fx=dx/length
+    let fy=dy/length
+    for step in 1u64..10u64 {
+        let distance=step.to_f32()*5.0
+        let x=g.px+fx*distance
+        let y=g.py+fy*distance
+        for o in g.obstacles {
+            let top=roof(o.kind)
+            if top<=g.elevation+0.1 || top>g.elevation+54.0 || !point_in_rect(x,y,0.0,o) { continue }
+            let tx=clamp_f32(x,o.x+14.0,o.x+o.w-14.0)
+            let ty=clamp_f32(y,o.y+14.0,o.y+o.h-14.0)
+            let safe=true
+            if g.cage_active && (tx-g.cage_x)*(tx-g.cage_x)+(ty-g.cage_y)*(ty-g.cage_y) > (g.cage_r-26.0)*(g.cage_r-26.0) { safe=false }
+            for other in g.obstacles {
+                if roof(other.kind)>top && point_in_rect(tx,ty,PLAYER_RADIUS,other) { safe=false }
+            }
+            if !safe { continue }
+            g.mantle=0.62
+            g.from_x=g.px; g.from_y=g.py; g.from_z=g.elevation
+            g.to_x=tx; g.to_y=ty; g.to_z=top
+            g.p_aim=std.f32.atan2(ty-g.py,tx-g.px)
+            return
+        }
+    }
+    g.lift=169.0
+}
+
+priv fn mantle_tick(mut g: Game,dt:f32) {
+    g.mantle=std.f32.max(0.0,g.mantle-dt)
+    let u=1.0-g.mantle/0.62
+    let t=clamp_f32((u-0.25)/0.7,0.0,1.0)
+    let forward=t*t*(3.0-2.0*t)
+    let v=clamp_f32(u/0.77,0.0,1.0)
+    g.elevation=g.from_z+(g.to_z-g.from_z)*v*v*(3.0-2.0*v)+std.f32.sin(3.14159*u)*5.0
+    g.px=g.from_x+(g.to_x-g.from_x)*forward
+    g.py=g.from_y+(g.to_y-g.from_y)*forward
+    g.pvx=0.0; g.pvy=0.0
+    if g.mantle<=0.0 { g.elevation=g.to_z; g.land=0.12 }
+}
+
+priv fn terrain_tick(mut g: Game,dt:f32) {
+    let floor: f32=0.0
+    let old=g.elevation
+    if g.immersive && (old>0.0 || g.lift>0.0) {
+        g.lift-=383.0*dt
+        g.elevation+=g.lift*dt
+    }
+    for o in g.obstacles {
+        if !point_in_rect(g.px,g.py,PLAYER_RADIUS+0.1,o) { continue }
+        let level=roof(o.kind)
+        if g.immersive && std.f32.max(old,g.elevation)+0.01>=level {
+            if point_in_rect(g.px,g.py,2.0,o) { floor=std.f32.max(floor,level) }
+        } else {
+            let res=push_circle_out_of_rect(g.px,g.py,PLAYER_RADIUS,o)
+            g.px=res.0; g.py=res.1
+        }
+    }
+    if g.elevation<=floor {
+        if g.lift < -48.0 { g.land=0.17 }
+        g.elevation=floor; g.lift=0.0
+    }
+}
