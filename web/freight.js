@@ -1,3 +1,5 @@
+import {roadside} from './roadside.js';
+
 // A reusable set of freight, skyline and overhead sign batches. All ground
 // details follow collision footprints supplied by the simulation.
 export function freight(T,city,obstacles,district){
@@ -13,7 +15,9 @@ export function freight(T,city,obstacles,district){
   }
   const opaque=new T.MeshStandardMaterial({metalness:.18,roughness:.71});
   const signal=new T.MeshBasicMaterial({toneMapped:false});
-  let boxes=batch(new T.BoxGeometry(),opaque,2300);
+  // Shipbreaker's 32 corrugated containers already use 2,240 instances.
+  // Reserve room for all the street furniture and the two crossing sites.
+  let boxes=batch(new T.BoxGeometry(),opaque,district===7?3200:2300);
   let lit=batch(new T.BoxGeometry(),signal,260);
   const bridge=batch(new T.BoxGeometry(),opaque,1350,high);
   const leds=batch(new T.BoxGeometry(),signal,400,high);
@@ -78,20 +82,14 @@ export function freight(T,city,obstacles,district){
     }else if(kind===11){
       box(x,.95,z,w,.1,l+.12,steel);
       for(const s of [-1,1]){
-        box(x+s*(w/2-.045),2.37,z,.095,2.76,l+.05,steel);
-        box(x+.01,3.8,z+s*l/2,w+.44,.14,.085,iron);
+        place(bridge,x+s*(w/2-.045),2.37,z,.095,2.76,l+.05,steel);
+        place(bridge,x+.01,3.8,z+s*l/2,w+.44,.14,.085,iron);
         glow(x,.97,z+s*(l/2+.066),1.38,.06,.024,0x8bffda);
         for(const edge of [-1,1]){
           const px=x+edge*(w/2-.24);
           for(const y of [.34,.5,.66])box(px,y,z+s*(l/2+.012),.48,.08,.036,steel);
           box(px,.81,z+s*(l/2+.012),.48,.1,.036,orange);
         }
-      }
-    }else if(kind===12){
-      for(const s of [-1,1]){
-        box(x,.19,z+s*l/2,w,.38,.05,steel);
-        box(x,.85,z+s*l/2,w,.19,.05,orange);
-        place(placards,x,1.87,z+s*(l/2+.015),1,.5,1,0xffffff,s<0?pi:0);
       }
     }else if(kind===7){
       // Reinforced highway blocks.
@@ -166,6 +164,8 @@ export function freight(T,city,obstacles,district){
       for(const s of [-1,1])glow(x-.19,kind===5?2.657:1.712,z+s*l*.32,.64,.043,.065,lip);
     }
   }
+  const stock=roadside(T,city,high,obstacles,district,{box,canvas,
+    upper:(...args)=>place(bridge,...args),light:(...args)=>place(leds,...args)});
   // Separate outer architecture so tactical cameras can skip it entirely.
   boxes=batch(new T.BoxGeometry(),opaque,2350,rim);
   lit=batch(new T.BoxGeometry(),signal,390,rim);
@@ -459,6 +459,7 @@ export function freight(T,city,obstacles,district){
   const animateAir=air(T,high,obstacles,d,beam,r,place,batch);
   return (st,low)=>{
     high.visible=!!st.immersive;
+    stock(st);
     rim.visible=high.visible||st.px<700||st.px>2300||st.py<580||st.py>1830;
     if(high.visible)animateAir(st.timeS,low);
   };

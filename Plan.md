@@ -2,7 +2,7 @@
 
 **Decision:** Ek persistent, offline city banao. Safehouse se niklo, apna route chuno, supplies dhundo aur decide karo ki abhi loot secure karna hai ya boss territory mein aur aage jaana hai.
 
-**Baseline:** Local v1.14.0 (`4f88168`), 1 January 2027. **Status:** Planning only. Neeche diye budgets, multipliers aur features proposed hain. Is document se koi runtime change apply nahi hota.
+**Baseline:** Local v1.14.0 (`4f88168`), 1 January 2027. **Status:** Implementation chal rahi hai. Unchecked items aur combat multipliers abhi targets hain.
 
 **Architecture:** Blood 0.0.28 mein 60 Hz authoritative simulation, WASM ke through browser aur Android WebView mein same rules. Three.js rendering, SVG/CSS controls, Web Audio aur local persistence existing client mein. [Build guide](README.md) · [Runtime notes](docs/ecosystem.md) · [Controls](docs/playing.md)
 
@@ -73,9 +73,11 @@ Har checkbox ek independently reviewable deliverable hai. Pehle failing test ya 
 
 ### Phase A — Baseline aur cleanup
 
-- [ ] **A1. Recovery baseline:** `web/saves.js`, `tools/records.cjs`, `tools/offline.cjs`. Existing profile export, APK aur web ZIP preserve karo. Imported profile ka balance, unlocks, loadout aur controls reload ke baad match hone chahiye.
+- [x] **A1. Recovery baseline:** `web/saves.js`, `tools/records.cjs`, `tools/offline.cjs`. Existing profile export, APK aur web ZIP preserve karo. Imported profile ka balance, unlocks, loadout aur controls reload ke baad match hone chahiye.
 - [ ] **A2. Performance:** `tools/benchmark.cjs`, `tools/swarm.mjs`, `web/telemetry.js`. Same seed aur inputs se four cameras, 50/100/200/500 infected record karo. Frame time, memory, simulation time aur draw calls alag log karo. Android crash ke liye device model, WebView version, reproduction steps aur logcat capture karo.
-- [ ] **A3. Geometry:** `src/traversal.blood`, `src/districts.blood`, `web/freight.js`, `web/index.html`. Authored shop aur checkpoint sockets par crossings move karo. `src/traversal_tests.blood`, `src/sector_tests.blood`, `tools/vault.cjs` se both directions, blocked landings, shots aur overhead bypass verify karo.
+- [x] **A3. Geometry:** `src/traversal.blood`, `src/districts.blood`, `web/freight.js`, `web/index.html`. Authored shop aur checkpoint sockets par crossings move karo. `src/traversal_tests.blood`, `src/sector_tests.blood`, `tools/vault.cjs` se both directions, blocked landings, shots aur overhead bypass verify karo.
+
+**Phase A evidence (local):** `dist/v1.14.0/` mein verified package backups, test profile aur performance baseline hain. `dist/phase-a/overpass.jpg` mein left original, right updated gameplay hai. Offline build `8bf901fe587049f7e607` par 102/102 native tests aur Chromium smoke, vault, movement, touch, fieldkit, records, offline aur memory pass hue. 45 district loads par warm-up ke baad 94–108 geometries, 68–71 textures aur 1,179,648 WASM bytes stable rahe. Physical Android device ke bina A2 ka crash/logcat check pending hai.
 
 ### Phase B — Connected city aur accessible interiors
 

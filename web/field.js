@@ -23,7 +23,7 @@ const hands=[0,1,2,3,6,7];
 const glyph=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${catalog[i][4]}"/></svg>`;
 const $=id=>document.getElementById(id);
 function label(node,s){if(node.textContent!==s)node.textContent=s}
-const roofs=[30,200,200,34,34,53,29,18,46,28];
+const roofs=[30,200,200,34,34,53,29,18,46,28,24,20,80,80,80];
 export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,icon,pause,ready}){
   const pack=$('pack'),dialog=document.createElement('dialog'),point=new T.Vector3();
   dialog.id='satchel';
@@ -218,20 +218,27 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     for(let i=0;i<Math.min(st.obstacles.length,32);i++){
       const o=st.obstacles[i];
       if(o.kind===1||o.kind===2||o.kind===6||((st.field.opened>>>i)&1))continue;
+      if(o.kind===14&&(st.py>=o.y||st.px<o.x+12||st.px>o.x+o.w-12||st.py<=o.y-120))continue;
       const dx=Math.max(o.x-st.px,st.px-o.x-o.w,0),dy=Math.max(o.y-st.py,st.py-o.y-o.h,0),d=dx*dx+dy*dy;
       if(d>340**2)continue;
       if(dx<68&&dy<68&&d<best){nearby=i;best=d}
       active.push(i);
     }
     near.hidden=st.field.toss.state===1||nearby<0&&!st.nearSwitch;
-    if(!near.hidden)label(near,nearby>=0?'Search '+(nearby===29?'trauma kit':['crate','','','car','patrol','bus','','cache','crate','locker'][st.obstacles[nearby].kind]||'cache'):(st.lampPower?'Cut power':'Restore power'));
+    if(!near.hidden){
+      const kind=st.obstacles[nearby]?.kind;
+      const name=nearby===29?'trauma kit':kind===14?'shelves':['crate','','','car','patrol','bus','','cache','crate','locker'][kind]||'cache';
+      label(near,nearby>=0?'Search '+name:(st.lampPower?'Cut power':'Restore power'));
+    }
   }
   function overlay(st,c,w,h){
     if(!enabled)return;
     c.save();c.lineWidth=1.6;c.shadowBlur=3;c.shadowColor='#000';
     for(const i of active){
       const o=st.obstacles[i];
-      point.set((o.x+o.w/2)*.05,roofs[o.kind]*.05+.58,(o.y+o.h/2)*.05).project(camera);
+      if(o.kind===14)point.set((o.x+o.w/2)*.05,1.96,o.y*.05-.2);
+      else point.set((o.x+o.w/2)*.05,roofs[o.kind]*.05+.58,(o.y+o.h/2)*.05);
+      point.project(camera);
       if(Math.abs(point.x)>.94||Math.abs(point.y)>.84||Math.abs(point.z)>1)continue;
       const x=(point.x+1)*w*.5,y=(1-point.y)*h*.5;
       c.strokeStyle=i===nearby?'#fff1bc':'#e9c386b8';

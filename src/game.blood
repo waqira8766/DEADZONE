@@ -1543,10 +1543,10 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     kit_tick(mut g,dt)
     sword_tick(mut g,dt)
     fusion_tick(mut g,dt)
+    let start=g.bullets.len()
     if g.kit.heal>0.0 {
         g.blade_time=0.0
     } else if g.mantle<=0.0 && g.roll<=0.0 {
-        let start=g.bullets.len()
         step_weapons(mut g, dt, aim_angle, fire_held)
         kit_shots(mut g,start)
         if g.immersive {
@@ -1658,9 +1658,26 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
 
     // Bullets & Special Projectiles
     let aoem = aoe_mult(g)
+    // New shots start at the muzzle, which can already be inside a thin
+    // wall. Check the path from the shooter before swap-removing any rounds.
+    for i in start..g.bullets.len() {
+        let b=g.bullets[i]
+        if b.kind>2u8 && (b.kind<10u8 || b.kind==13u8) {continue}
+        let h=if b.flight {g.elevation+30.0-11.5*g.stance-10.5*g.prone} else {g.elevation+25.6}
+        for o in g.obstacles {
+            if o.kind<FENCE {continue}
+            let t=crossing_hit(o,g.px,g.py,h,b.x-g.px,b.y-g.py,b.altitude+25.6-h)
+            if t<=1.0 {
+                g.bullets[i].life=0.0
+                cue(mut g,4u8,b.kind,g.px+(b.x-g.px)*t,g.py+(b.y-g.py)*t,std.f32.atan2(-b.vy,-b.vx),1.0)
+                break
+            }
+        }
+    }
     let bi: u64 = 0u64
     while bi < g.bullets.len() {
         let b = g.bullets[bi]
+        let old_height=b.altitude+25.6
         if b.flight { b.altitude+=b.vz*dt }
         else { b.altitude = std.f32.max(0.0,b.altitude-95.0*dt) }
         b.x = b.x + b.vx * dt
@@ -1679,13 +1696,22 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             cue(mut g,4u8,b.kind,b.x,b.y,std.f32.atan2(-b.vy,-b.vx),0.0)
         }
         if !dead && b.kind != 3u8 && b.kind != 5u8 && b.kind != 7u8 {
+            let height=b.altitude+25.6
             for oi in 0u64..g.obstacles.len() {
                 let o=g.obstacles[oi]
+                if o.kind>=FENCE && b.kind!=8u8 {
+                    let dx=b.vx*dt
+                    let dy=b.vy*dt
+                    let t=crossing_hit(o,b.x-dx,b.y-dy,old_height,dx,dy,height-old_height)
+                    if t>1.0 {continue}
+                    b.x-=dx*(1.0-t);b.y-=dy*(1.0-t)
+                    dead=true
+                    cue(mut g,4u8,b.kind,b.x,b.y,std.f32.atan2(-b.vy,-b.vx),1.0)
+                    spawn_burst(mut g,b.x,b.y,-b.vx,-b.vy,3u64,1u8)
+                    break
+                }
                 if o.kind==2u8 || !point_in_rect(b.x,b.y,b.radius,o) {continue}
-                let height=b.altitude+25.6
-                // The opening ends at the underside of the 28 cm lintel.
-                let lintel=o.kind==SILL && height>=74.4 && height<=80.0
-                if (!b.flight && b.altitude<=0.0) || height<roof(o.kind) || lintel {
+                if (!b.flight && b.altitude<=0.0) || height<roof(o.kind) {
                     if b.through==oi+1u64 {continue}
                     if penetrate(mut b,g.obstacles[oi],oi,dt) {
                         cue(mut g,9u8,3u8,b.x,b.y,std.f32.atan2(b.vy,b.vx),b.energy)

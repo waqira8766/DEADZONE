@@ -217,10 +217,15 @@
   right:calc(var(--right) + .22 * var(--key));bottom:calc(var(--base) + 2.61 * var(--key))
  }
  #hud.ground #focus-aim svg{width:54%;height:54%}
- #hud.ground #focus-aim[aria-pressed=true],#hud.ground .hud-bot #jump[data-glyph=climb]{
+ #hud.ground #focus-aim[aria-pressed=true],#hud.ground .hud-bot #jump:is([data-glyph=climb],[data-glyph=vault]){
   background:#93ffdeb8;color:#07221d;text-shadow:none;border-color:#dcfff7;gap:2px;font-size:12px
  }
  #hud.ground .hud-bot #jump{right:var(--right);bottom:calc(var(--base) + 1.32 * var(--key))}
+ #hud.ground .hud-bot #jump[data-glyph=blocked]{background:#451f1ca6;color:#ffd4bd}
+ @media(prefers-reduced-motion:no-preference){
+  :root:not(.quiet) #hud.ground .hud-bot #jump[data-glyph=vault]:enabled::before{animation:clear-rail .17s ease-out}
+  @keyframes clear-rail{from{transform:translate(-16%,15%)}60%{transform:translate(-5%,-9%)}}
+ }
  #hud.ground .hud-bot #jump[data-glyph=jump]::before{
   --control-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='14.5' cy='6' r='3.5'/%3E%3Cpath d='M3 13l8-2 6 1 6-9M13 13l2 7 7-3 4 6M15 20l-5 8-8-1' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M10 11l6 1 2 7-6 2zM20 30l5-4 5 4z'/%3E%3C/svg%3E")
  }

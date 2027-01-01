@@ -3,6 +3,8 @@ namespace deadzone
 priv const FENCE:u8=10u8
 priv const SILL:u8=11u8
 priv const JAMB:u8=12u8
+priv const GATEHOUSE:u8=13u8
+priv const SHELVES:u8=14u8
 
 // The collision field uses 20 units per metre. Tall columns and streetlights
 // remain solid even at the apex of a jump.
@@ -16,37 +18,86 @@ priv fn roof(kind: u8) -> f32 {
     else if kind == 9u8 { 28.0 }
     else if kind == FENCE { 24.0 }
     else if kind == SILL { 20.0 }
-    else if kind == JAMB { 80.0 }
+    else if kind == JAMB || kind == GATEHOUSE || kind == SHELVES { 80.0 }
     else { 200.0 }
 }
 
-// Add shortcuts after the searchable slots. Leave the central road, objective
-// lanes and a full approach on either side clear, even on the waterfront.
+// Authored lots, in district order. Append them after the 32 searchable slots.
+// Keep both pavements clear of the convoy, tug route and deployment circle.
 priv fn add_crossings(mut g:Game) {
-    for kind in [FENCE,SILL] {
-        for x in [1350.0f32,1650.0,1080.0,1920.0,990.0,2010.0,460.0,2540.0] {
-            // The waterfront reserves a wider area for the boss encounter.
-            let offset:f32=if g.district>=6u8 {150.0} else {100.0}
-            let y=if kind==FENCE {1100.0-offset} else {1100.0+offset}
-            let clear=for o in g.obstacles {
-                if o.x<x+99.0 && o.x+o.w>x-99.0 && o.y<y+68.0 && o.y+o.h>y-68.0 {break false}
-            } else {true}
-            if !clear {continue}
-            let fuel_clear=for b in g.barrels {
-                if std.f32.abs(b.x-x)<92.0 && std.f32.abs(b.y-y)<72.0 {break false}
-            } else {true}
-            if !fuel_clear {continue}
-            if kind==FENCE {
-                g.obstacles.push(Obstacle{x:x-60.0,y:y-5.0,w:120.0,h:10.0,kind})
-            } else {
-                g.obstacles.push(Obstacle{x:x-40.0,y:y-6.0,w:80.0,h:12.0,kind})
-                for offset in [-64.0f32,40.0] {
-                    g.obstacles.push(Obstacle{x:x+offset,y:y-6.0,w:24.0,h:12.0,kind:JAMB})
-                }
-            }
-            break
+    let gates=[990.0f32,1020.0,1950.0,1020.0,1990.0,1020.0,1320.0,1360.0,1350.0]
+    let shops=[1380.0f32,1400.0,1920.0,1080.0,1920.0,2600.0,1375.0,1630.0,1500.0]
+    let offset:f32=if g.district>=6u8 {150.0} else {100.0}
+    let gate=gates[g.district.to_u64()]
+    let lane=1100.0-offset
+    g.obstacles.push(Obstacle{x:gate-60.0,y:lane-5.0,w:120.0,h:10.0,kind:FENCE})
+    for dx in [-102.0f32,60.0] {
+        g.obstacles.push(Obstacle{x:gate+dx,y:lane-24.0,w:42.0,h:48.0,kind:GATEHOUSE})
+    }
+
+    // 9 m wide, 7.2 m deep. The two 4.2 m side openings allow a heavy
+    // infected to follow the player and provide a route in tactical views.
+    let x=shops[g.district.to_u64()]
+    let y=1100.0+offset
+    g.obstacles.push(Obstacle{x:x-40.0,y:y-6.0,w:80.0,h:12.0,kind:SILL})
+    for dx in [-90.0f32,40.0] {
+        g.obstacles.push(Obstacle{x:x+dx,y:y-6.0,w:50.0,h:12.0,kind:JAMB})
+    }
+    for dx in [-90.0f32,78.0] {
+        g.obstacles.push(Obstacle{x:x+dx,y:y+6.0,w:12.0,h:24.0,kind:JAMB})
+        g.obstacles.push(Obstacle{x:x+dx,y:y+114.0,w:12.0,h:12.0,kind:JAMB})
+    }
+    // The rear shelving doubles as a supply cache. Reuse an unsearchable
+    // prop's bit without moving any loot, locker or trauma-case indices.
+    let wall=Obstacle{x:x-90.0,y:y+126.0,w:180.0,h:12.0,kind:SHELVES}
+    for i in 0u64..std.num.min(29u64,g.obstacles.len()) {
+        let prop=g.obstacles[i]
+        if prop.kind==1u8 || prop.kind==6u8 {
+            g.obstacles[i]=wall
+            g.obstacles.push(prop)
+            return
         }
     }
+    g.obstacles.push(wall)
+}
+
+// Clip the entire shot against each solid span. A fast round can pass both
+// faces of a wall or roof between ticks. Return 2 for no hit in [0,1].
+priv fn clip_span(x:f32,dx:f32,lo:f32,hi:f32,t:(f32,f32)) -> (f32,f32) {
+    if std.f32.abs(dx)<0.00001 {
+        if x<lo || x>hi {return (2.0,0.0)}
+        return t
+    }
+    let a=(lo-x)/dx
+    let b=(hi-x)/dx
+    (std.f32.max(t.0,std.f32.min(a,b)),std.f32.min(t.1,std.f32.max(a,b)))
+}
+
+priv fn crossing_hit(o:Obstacle,x:f32,y:f32,h:f32,dx:f32,dy:f32,dh:f32) -> f32 {
+    let t=(0.0f32,1.0f32)
+    let first:f32=2.0
+    if (o.kind==SILL || o.kind==FENCE) && std.f32.max(h,h+dh)>=80.0 {
+        let shop=o.kind==SILL
+        let base:f32=if shop {80.0} else {88.0}
+        let pad:f32=if shop {50.0} else {42.0}
+        let front=o.y-(if shop {0.0} else {19.0})
+        let back=o.y+o.h+(if shop {132.0} else {19.0})
+        let slab=clip_span(h,dh,base,base+6.0,t)
+        slab=clip_span(x,dx,o.x-pad,o.x+o.w+pad,slab)
+        slab=clip_span(y,dy,front,back,slab)
+        if slab.0<=slab.1 {first=slab.0}
+    }
+    t=clip_span(x,dx,o.x,o.x+o.w,t)
+    if t.0>t.1 {return first}
+    t=clip_span(y,dy,o.y,o.y+o.h,t)
+    if t.0>t.1 {return first}
+    let wall=clip_span(h,dh,0.0,roof(o.kind),t)
+    if wall.0<=wall.1 {first=std.f32.min(first,wall.0)}
+    if o.kind==SILL {
+        let lintel=clip_span(h,dh,74.4,80.0,t)
+        if lintel.0<=lintel.1 {first=std.f32.min(first,lintel.0)}
+    }
+    first
 }
 
 priv fn add_cover(mut g: Game) {
@@ -124,7 +175,7 @@ priv fn traversal_target(g:Game,dx:f32,dy:f32) -> (u32,f32,f32,f32) {
         for i in 0u64..g.obstacles.len() {
             let o=g.obstacles[i]
             if !point_in_rect(x,y,0.0,o) {continue}
-            if o.kind==JAMB {return blocked}
+            if o.kind==JAMB || o.kind==GATEHOUSE || o.kind==SHELVES {return blocked}
             if o.kind==FENCE || o.kind==SILL {
                 // Approach across the short axis. Carry the full player width
                 // through the opening and never snap sideways around a post.

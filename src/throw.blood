@@ -28,6 +28,7 @@ priv fn plan_throw(mut g:Game) {
     t.dx=range*std.f32.cos(g.p_aim)
     t.dy=range*std.f32.sin(g.p_aim)
     t.end=1.0
+    let prev=t.z
     for i in 1u64..25u64 {
         let f=i.to_f32()/24.0
         let x=t.x+t.dx*f
@@ -36,8 +37,10 @@ priv fn plan_throw(mut g:Game) {
         let collision=x<5.0 || y<5.0 || x>WORLD_W-5.0 || y>WORLD_H-5.0
         for o in g.obstacles {
             if h<roof(o.kind) && point_in_rect(x,y,2.0,o) {collision=true;break}
+            if o.kind>=FENCE && crossing_hit(o,x-t.dx/24.0,y-t.dy/24.0,prev,t.dx/24.0,t.dy/24.0,h-prev)<=1.0 {collision=true;break}
         }
         if collision {t.end=(i-1u64).to_f32()/24.0;break}
+        prev=h
     }
     g.kit.toss=t
 }

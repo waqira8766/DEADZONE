@@ -202,8 +202,9 @@ priv fn search_box(mut g:Game,index:u64) {
     if (g.kit.opened & mask)!=0u32 {return}
     let o=g.obstacles[index]
     if o.kind==1u8 || o.kind==2u8 || o.kind==6u8 || !point_in_rect(g.px,g.py,68.0,o) {return}
+    if o.kind==SHELVES && (g.py>=o.y || g.px<o.x+12.0 || g.px>o.x+o.w-12.0) {return}
     let roll=(g.kit.seed+index.to_u32()*173u32+g.district.to_u32()*19u32)%7u32
-    let item=if index==29u64 && o.kind==0u8 {0u64} else if o.kind==9u8 {1u64} else if roll==2u32 && !limited(g) {3u64} else {roll.to_u64()}
+    let item=if o.kind==SHELVES || (index==29u64 && o.kind==0u8) {0u64} else if o.kind==9u8 {1u64} else if roll==2u32 && !limited(g) {3u64} else {roll.to_u64()}
     if !stow(mut g,item) {return}
     let _=stow(mut g,4u64)
     let _=stow(mut g,5u64)

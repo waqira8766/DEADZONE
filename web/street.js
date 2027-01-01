@@ -1,5 +1,5 @@
 // Seeded set dressing. Details stay on the road surface or inside existing cover.
-export function street(T,city,d,obstacles,rand){
+export function street(T,city,d,obstacles,rand,sheltered){
   const node=new T.Object3D(),tint=new T.Color(),pi=Math.PI;
   const amber=0xffac48,ink=0x121b22,steel=0x677077;
   const accent=[0xffb847,0xff6732,0x53e5c4,0xff6028,0x77c6ff,0xfcca71,0xf2ac79,0xffb756,0x57f1b9][d];
@@ -228,9 +228,10 @@ export function street(T,city,d,obstacles,rand){
     for(let i=0;i<(low?22:48);i++){
       const [x,z,t]=rain[i],f=(time*1.38+t)%1,r=.033+.22*f;
       const px=x+22*Math.round((cx-x)/22),pz=z+20*Math.round((cz-z)/20);
+      if(sheltered(px,pz))continue;
       place(waves,px,.058,pz,r,1,r,0xbadffd);
-      waves.instanceColor.setXYZ(i,.48*(1-f),.73*(1-f),1-f);
+      waves.instanceColor.setXYZ(waves.count-1,.48*(1-f),.73*(1-f),1-f);
     }
-    waves.instanceMatrix.needsUpdate=waves.instanceColor.needsUpdate=true;
+    if(waves.count)waves.instanceMatrix.needsUpdate=waves.instanceColor.needsUpdate=true;
   };
 }

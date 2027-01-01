@@ -1,5 +1,92 @@
 namespace deadzone
 
+test "each checkpoint has two solid gatehouses and an open lane behind the rail" {
+    let g=Game.new(901u32)
+    g.start_run()
+    for d in 0u8..9u8 {
+        enter_sector(mut g,d)
+        let gates=0u32
+        for rail in g.obstacles {
+            if rail.kind!=10u8 {continue}
+            gates+=1u32
+            let x=rail.x+rail.w*0.5
+            let y=rail.y+rail.h*0.5
+            for sign in [-1.0f32,1.0] {
+                assert !clear_sight(g,x+sign*80.0,y-50.0,x+sign*80.0,y+50.0,50.0)
+                assert clear_sight(g,x,y+sign*32.0,x,y+sign*66.0,0.0)
+            }
+        }
+        assert gates==1u32
+    }
+}
+
+test "shop window belongs to a room with a solid back and two walkable side exits" {
+    let g=Game.new(902u32)
+    g.start_run()
+    for d in 0u8..9u8 {
+        enter_sector(mut g,d)
+        let shops=0u32
+        for sill in g.obstacles {
+            if sill.kind!=11u8 {continue}
+            shops+=1u32
+            let x=sill.x+sill.w*0.5
+            let y=sill.y+sill.h*0.5
+            assert clear_sight(g,x,y-40.0,x,y+80.0,32.0)
+            assert !clear_sight(g,x,y+80.0,x,y+170.0,32.0)
+            for sign in [-1.0f32,1.0] {
+                assert !clear_sight(g,x,y+18.0,x+sign*120.0,y+18.0,32.0)
+                for i in 0u64..27u64 {
+                    let px=x+sign*i.to_f32()*5.0
+                    for o in g.obstacles {
+                        assert !point_in_rect(px,y+72.0,PLAYER_RADIUS,o)
+                    }
+                    for b in g.barrels {assert std.f32.abs(b.x-px)>32.0 || std.f32.abs(b.y-y-72.0)>32.0}
+                }
+            }
+        }
+        assert shops==1u32
+    }
+}
+
+test "a round cannot skip a thin shop wall on its first tick" {
+    for aimed in [true,false] {
+        let g=Game.new(881u32)
+        g.start_run()
+        g.immersive=aimed
+        g.auto_attack=false
+        g.zombies.clear()
+        g.spawn_t=5.0
+        g.px=1380.0
+        g.py=1326.0-PLAYER_RADIUS
+        g.wep_cd[WEP_RIFLE]=0.0
+        g.step(1.0/60.0,0.0,0.0,1.5707963,true)
+        assert g.muzzle_t>0.0 && g.bullets.is_empty()
+    }
+}
+
+test "walkers can pursue through either shop entrance from the street" {
+    for side in [-1.0f32,1.0] {
+        let g=Game.new(103u32)
+        g.start_run()
+        g.auto_attack=false
+        g.spawn_t=10.0
+        let z=g.zombies[0]
+        g.zombies.clear()
+        g.px=1380.0;g.py=1272.0
+        z.kind=Z_WALKER
+        z.x=g.px+side*19.0;z.y=1140.0;z.speed=130.0;z.radius=16.0
+        z.mind=fresh_mind()
+        g.zombies.push(z)
+        let entered=false
+        for _ in 0u64..240u64 {
+            g.step(1.0/60.0,0.0,0.0,0.0,false)
+            let walker=g.zombies[0]
+            if walker.y>1240.0 && std.f32.abs(walker.x-g.px)<50.0 {entered=true;break}
+        }
+        assert entered
+    }
+}
+
 test "window passes aimed fire through the opening but stops shots at the sill and lintel" {
     let g=Game.new(881u32)
     g.start_run()
@@ -22,6 +109,12 @@ test "window passes aimed fire through the opening but stops shots at the sill a
         g.step(1.0/60.0,0.0,0.0,0.0,false)
         assert g.bullets.is_empty()==(height==14.0 || height==77.0)
     }
+    // A steep shot can cross the entire shop roof in a single simulation tick.
+    shot.y=1120.0;shot.altitude=48.0;shot.vz=1100.0
+    g.bullets.clear()
+    g.bullets.push(shot)
+    g.step(1.0/60.0,0.0,0.0,0.0,false)
+    assert g.bullets.is_empty()
 }
 
 test "vault crosses fences and window sills both ways without perching" {

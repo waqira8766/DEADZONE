@@ -15,7 +15,14 @@ priv fn steer_cover(g: Game, z: Zombie, vx: f32, vy: f32) -> (f32, f32) {
     let sx=vx
     let sy=vy
     let bias: f32=if z.id%2u32==0u32 { 15.0 } else { -15.0 }
-    for o in g.obstacles {
+    for i in 0u64..g.obstacles.len() {
+        let o=g.obstacles[i]
+        // A rail, shutter or window isn't a separate route for infected.
+        // Steer around the joined frontage, including both corner returns.
+        if o.kind==GATEHOUSE || o.kind==JAMB {continue}
+        if o.kind==FENCE {o.x-=42.0;o.y-=19.0;o.w+=84.0;o.h+=38.0}
+        if o.kind==SILL {o.x-=50.0;o.w+=100.0;o.h+=24.0}
+        if o.kind==SHELVES {o.y-=12.0;o.h+=12.0}
         if !point_in_rect(z.x,z.y,r+lead,o) { continue }
         let left=o.x-r
         let right=o.x+o.w+r

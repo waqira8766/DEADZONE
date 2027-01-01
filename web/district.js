@@ -3,6 +3,17 @@ import {freight} from './freight.js';
 import {street} from './street.js';
 export function detailWorld(T,city,district,obstacles){
  const d=district%9,loader=new T.TextureLoader();
+ const spans=obstacles.filter(o=>o.kind===10||o.kind===11).map(o=>{
+   const shop=o.kind===11;
+   return {x:(o.x+o.w/2)/20,z:(o.y+o.h/2)/20+(shop?3.3:0),
+     halfW:shop?4.5:5.1,halfL:shop?3.6:1.2,top:shop?4.3:4.7};
+ });
+ function sheltered(x,z,y=0){
+   for(const span of spans){
+     if(y<=span.top&&Math.abs(x-span.x)<=span.halfW&&Math.abs(z-span.z)<=span.halfL)return true;
+   }
+   return false;
+ }
  function texture(name,c=false){
   const t=loader.load('./world/'+name+'.jpg');t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(13.7,10.04);t.rotation=.146;
   if(c)t.colorSpace=T.SRGBColorSpace;
@@ -32,10 +43,11 @@ export function detailWorld(T,city,district,obstacles){
  }
  for(let i=0;i<620;i++){
    const x=rand()*149,z=rand()*109,r=.043+rand()**4*.35;
-   box(x,z,r,.017+rand()*.14,r*.71,[0x4d4844,0x757168,0x383738,0x857365][i%4],rand()*6.28)
+   const h=.017+rand()*.14,yaw=rand()*6.28;
+   if(!sheltered(x,z))box(x,z,r,h,r*.71,[0x4d4844,0x757168,0x383738,0x857365][i%4],yaw);
  }
  city.add(m);
- const animateStreet=street(T,city,d,obstacles,rand);
+ const animateStreet=street(T,city,d,obstacles,rand,sheltered);
  // Switchable lamp halos are emitted with combat lighting, not the permanent signage.
  const animateFreight=freight(T,city,obstacles.filter(o=>o.kind!==2),d);
  // Faded stencils on the asphalt and a broken diagonal safety stripe.
@@ -69,20 +81,23 @@ export function detailWorld(T,city,district,obstacles){
    rain.material.color.setHex(embers?0xff8833:d===8?0x9eeed5:0xbddfff);
    rain.material.opacity=(embers?.76:.19+.064*st.mist)*(st.reduced?.63:1);
    const n=Math.floor((low?295:count)*Math.sqrt(amount));
-   rainGeo.setDrawRange(0,2*n);
+   let k=0;
    const cx=st.px*.05,cz=st.py*.05,time=st.runTimeS,scale=st.immersive?31:38;
    const wind=embers?.47:2.3+1.6*Math.sin(time*.47+d);
    for(let i=0;i<n;i++){
-     const j=i*3,k=i*6;
+     const j=i*3;
      const v=(coords[j+1]+time*(embers?.136:1.47+coords[j]*.4))%1;
      // Wrap a stable world-space tile. Running through rain must not drag it.
      const dx=coords[j]*scale+wind*v,dz=coords[j+2]*scale;
      const x=dx+scale*Math.round((cx-dx)/scale),z=dz+scale*Math.round((cz-dz)/scale);
      const y=embers?v*7:10*(1-v);
+     if(sheltered(x,z,y-.32)||sheltered(x+wind*.023,z,y-.32))continue;
      streaks[k]=x;streaks[k+1]=y;streaks[k+2]=z;
      streaks[k+3]=x+wind*.023;streaks[k+4]=y+(embers?.061:-.32);streaks[k+5]=z;
+     k+=6;
    }
-   attrib.clearUpdateRanges();attrib.addUpdateRange(0,n*6);attrib.needsUpdate=true;
+   rainGeo.setDrawRange(0,k/3);
+   attrib.clearUpdateRanges();attrib.addUpdateRange(0,k);attrib.needsUpdate=true;
  }
  const marker=new T.Group();city.add(marker);
  const glow=new T.MeshBasicMaterial({color:0x79ffd2,transparent:true,opacity:.88,depthWrite:false,side:T.DoubleSide});

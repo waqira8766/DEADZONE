@@ -286,6 +286,15 @@ export function perspective(scene,camera){
       const z0=head.z+min(0,boom.z)-.38,z1=head.z+max(0,boom.z)+.38;
       for(const o of st.obstacles){
         const x=o.x*.05,z=o.y*.05,w=o.w*.05,l=o.h*.05;
+        // The shop and checkpoint spans sit above a walkable footprint.
+        // Check them before the narrow-phase cull of the sill or rail.
+        if(o.kind===11||o.kind===10){
+          const shop=o.kind===11,midX=x+w*.5,midZ=z+l*.5;
+          const half=shop?4.5:5.1,ceiling=shop?4:4.4;
+          bounds.min.set(midX-half-.14,ceiling-.14,midZ-(shop?.3:1.2)-.14);
+          bounds.max.set(midX+half+.14,ceiling+.44,midZ+(shop?6.9:1.2)+.14);
+          if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        }
         if(x>x1||z>z1||x+w<x0||z+l<z0)continue;
         bounds.min.set(x-.22,-.3,z-.22);
         bounds.max.set(x+w+.22,heights[o.kind]+.18,z+l+.22);

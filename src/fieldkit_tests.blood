@@ -113,6 +113,30 @@ test "high cover blocks a grenade and dry reserves limit ammo use" {
     assert g.kit.count[2]==1u8
 }
 
+test "shop supplies can only be collected once from inside, never through the back wall" {
+    let g=Game.new(104u32)
+    g.start_run()
+    for d in 0u8..9u8 {
+        enter_sector(mut g,d)
+        g.kit=new_kit()
+        let slot=for i in 0u64..29u64 {
+            if g.obstacles[i].kind==14u8 {break i}
+        } else {32u64}
+        assert slot<29u64
+        let shelf=g.obstacles[slot]
+        g.px=shelf.x+shelf.w*0.5
+        g.py=shelf.y+shelf.h+22.0
+        search_box(mut g,slot)
+        g.px=shelf.x-22.0;g.py=shelf.y-27.0
+        search_box(mut g,slot)
+        assert g.kit.opened==0u32
+        g.px=shelf.x+90.0;g.py=shelf.y-52.0
+        search_box(mut g,slot)
+        search_box(mut g,slot)
+        assert g.kit.count[0]==2u8 && g.kit.opened==1u32<<slot.to_u32()
+    }
+}
+
 test "all districts deploy a searchable armor locker and trauma case on real cover" {
     let g=Game.new(255u32)
     g.start_run()

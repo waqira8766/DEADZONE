@@ -4,7 +4,14 @@ const assert=require('node:assert/strict');
  const b=await chromium.launch({executablePath:process.env.CHROME_BINARY,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
  const p=await b.newPage({viewport:{width:640,height:360},hasTouch:true,serviceWorkers:'block'});
- const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+  await p.route('**/freight.js*',async r=>{
+    const res=await r.fetch();
+    const source=await res.text(),guard='if(m.count>=m.instanceMatrix.count)return;';
+    assert.ok(source.includes(guard));
+    await r.fulfill({response:res,body:source.replace(guard,
+      "if(m.count>=m.instanceMatrix.count)throw Error('District '+district+' overflow at '+m.count);")});
+  });
  await p.route('**/index.html',async r=>{
  const res=await r.fetch();
  const html=(await res.text()).replace('requestAnimationFrame(loop);\n}).catch',`
