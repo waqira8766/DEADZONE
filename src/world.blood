@@ -11,7 +11,7 @@ priv const EXIT_RADIUS:f32=78.0
 priv const CITY_EDGE:f32=6000.0
 priv const LOT_SIZE:f32=1000.0
 priv const LAYOUT_SEED:u32=1729u32
-priv const LAYOUT_VERSION:u32=1u32
+priv const LAYOUT_VERSION:u32=2u32
 
 // The small prototype keeps the static footprint table resident for long
 // shots, distant actors and the pause map. Local collision gets a 3x3 window.
@@ -20,6 +20,9 @@ pub struct Blocks {
     pub starts:Vec<u64>
     pub nearby:Vec<Obstacle>
     pub searched:u32
+    pub floor:u8
+    pub doors:u8
+    pub caches:u8
 }
 
 priv fn world_w(g:Game) -> f32 {if g.city {CITY_EDGE} else {WORLD_W}}
@@ -60,7 +63,9 @@ priv fn city_lot(key:u64) -> Vec<Obstacle> {
     }
     // The first 10 m of row C overlap the authored 150 x 110 m core.
     let front=top+(if key>=12u64 && key<=14u64 {299.0} else {110.0})
-    if variant==1u64 || variant==4u64 {
+    if key==9u64 || key==13u64 || key==14u64 {
+        room_walls(key.to_u8(),mut lot)
+    } else if variant==1u64 || variant==4u64 {
         lot.push(Obstacle{x:opposite,y:front,w:267.0,h:25.0,kind:15u8})
         lot.push(Obstacle{x:opposite+133.0,y:top+392.0,w:123.0,h:48.0,kind:8u8})
         lot.push(Obstacle{x:bay+110.0,y:top+325.0,w:39.0,h:119.0,kind:7u8})

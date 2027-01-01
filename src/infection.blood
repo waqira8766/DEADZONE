@@ -32,7 +32,7 @@ priv fn infected_strike(mut g:Game,damage:f32) {
 }
 
 priv fn drive_ready(g:Game) -> bool {
-    g.phase==PHASE_PLAYING && g.stage!=2u8 && !g.arena &&
+    g.phase==PHASE_PLAYING && g.stage!=2u8 && !g.arena && g.blocks.floor==0u8 &&
         g.infection.dose>=40u16*DOSE_UNIT && g.infection.cooldown==0u16 &&
         g.kit.heal<=0.0 && g.kit.toss.state!=1u8 && !busy(g) && g.dash_t<=0.0
 }

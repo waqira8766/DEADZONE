@@ -83,7 +83,7 @@ const assert=require('node:assert/strict');
         const next=await move(sign,0,5);
         assert.equal(next.chunk,sign<0?8:9);
         assert.equal(next.stream.focus,next.chunk);
-        assert.equal(next.stream.solids,211);
+        assert.equal(next.stream.solids,202);
         assert.deepEqual(next.meshes,start.meshes);
         assert.equal(next.field.searched,8);
         assert.equal(next.objectiveDone,start.objectiveDone);

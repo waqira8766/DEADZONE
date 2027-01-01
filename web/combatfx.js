@@ -466,7 +466,7 @@ export function createCombatFX(scene,camera,light){
       const edge=new V(b.p.z-a.p.z,0,a.p.x-b.p.x).normalize();
       for(const sign of [-1,1]){
         const left=offset(a.p,edge,sign*.38),right=offset(b.p,edge,sign*.38);
-        left.y=right.y=.61;
+      left.y=right.y=.61+st.elevation*.05;
         line(left,right,.18,ice,fade*.3);
         line(left,right,.035,0xa5fff2,fade*.88);
       }
@@ -477,7 +477,7 @@ export function createCombatFX(scene,camera,light){
     right.setFromMatrixColumn(camera.matrixWorld,0);
     up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
-    if(!st.phase||st.runTimeS<lastTime){
+    if(!st.phase||st.runTimeS<lastTime||previousState?.field.floor!==st.field.floor){
       motes.length=history.length=trail.length=0;flash=stepDistance=0;previous=null;
     }
     lastTime=st.runTimeS;
@@ -486,7 +486,9 @@ export function createCombatFX(scene,camera,light){
       const p=new V(st.px*.05,.085,st.py*.05);
       const reach=(st.immersive?(low?33:49):low?24:33)**2;
       const near=(o,extra=0)=>(o.x-st.px)**2+(o.y-st.py)**2<reach*400+extra;
-      shafts(st,p);dashTrail(st,p);
+      shafts(st,p);
+      p.y+=st.elevation*.05;
+      dashTrail(st,p);
       if(previous){
         const distance=p.distanceTo(previous);
         stepDistance+=distance;
@@ -502,7 +504,7 @@ export function createCombatFX(scene,camera,light){
       sword(st,held);
       for(const b of st.beams)beam(b);
       const count=min(6,st.wepLv[5]+1);
-      if(st.wepLv[5])for(let i=0;i<count;i++){
+      if(!st.field.floor&&st.wepLv[5])for(let i=0;i<count;i++){
         const a=st.orbitAng+i*TAU/count;
         const radius=(86+st.wepLv[5]*5)*.05*(1+.15*st.pasLv[4])*(st.heroId===3?1.22:1);
         const center=new V(p.x,.91,p.z);

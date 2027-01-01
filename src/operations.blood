@@ -12,6 +12,7 @@ priv fn charge(mut g: Game, amount: f32) {
 }
 
 priv fn activate(mut g: Game) {
+    if g.blocks.floor!=0u8 {return}
     if g.phase != PHASE_PLAYING || g.stage == 2u8 || g.energy < 100.0 || g.power_t > 0.0 { return }
     g.energy = 0.0
     g.power_t = 5.0

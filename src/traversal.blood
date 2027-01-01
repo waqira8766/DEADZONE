@@ -17,7 +17,9 @@ priv fn roof(kind: u8) -> f32 {
     else if kind == 8u8 { 46.0 }
     else if kind == 9u8 { 28.0 }
     else if kind == FENCE { 24.0 }
-    else if kind == SILL { 20.0 }
+    else if kind == SILL || kind==ROOM_WINDOW { 20.0 }
+    else if kind==COUNTER {21.0}
+    else if kind>=ROOM_WALL && kind<=STAIR {80.0}
     else if kind == 15u8 { 64.0 }
     else if kind == JAMB || kind == GATEHOUSE || kind == SHELVES { 80.0 }
     else { 200.0 }
@@ -77,12 +79,12 @@ priv fn clip_span(x:f32,dx:f32,lo:f32,hi:f32,t:(f32,f32)) -> (f32,f32) {
 priv fn crossing_hit(o:Obstacle,x:f32,y:f32,h:f32,dx:f32,dy:f32,dh:f32) -> f32 {
     let t=(0.0f32,1.0f32)
     let first:f32=2.0
-    if (o.kind==SILL || o.kind==FENCE) && std.f32.max(h,h+dh)>=80.0 {
-        let shop=o.kind==SILL
+    if (o.kind==SILL || o.kind==FENCE || o.kind==ROOM_WINDOW) && std.f32.max(h,h+dh)>=80.0 {
+        let shop=o.kind!=FENCE
         let base:f32=if shop {80.0} else {88.0}
-        let pad:f32=if shop {50.0} else {42.0}
+        let pad:f32=if o.kind==ROOM_WINDOW {120.0} else if shop {50.0} else {42.0}
         let front=o.y-(if shop {0.0} else {19.0})
-        let back=o.y+o.h+(if shop {132.0} else {19.0})
+        let back=o.y+o.h+(if o.kind==ROOM_WINDOW {208.0} else if shop {132.0} else {19.0})
         let slab=clip_span(h,dh,base,base+6.0,t)
         slab=clip_span(x,dx,o.x-pad,o.x+o.w+pad,slab)
         slab=clip_span(y,dy,front,back,slab)
@@ -94,7 +96,7 @@ priv fn crossing_hit(o:Obstacle,x:f32,y:f32,h:f32,dx:f32,dy:f32,dh:f32) -> f32 {
     if t.0>t.1 {return first}
     let wall=clip_span(h,dh,0.0,roof(o.kind),t)
     if wall.0<=wall.1 {first=std.f32.min(first,wall.0)}
-    if o.kind==SILL {
+    if o.kind==SILL || o.kind==ROOM_WINDOW {
         let lintel=clip_span(h,dh,74.4,80.0,t)
         if lintel.0<=lintel.1 {first=std.f32.min(first,lintel.0)}
     }
@@ -126,7 +128,7 @@ priv fn add_cover(mut g: Game) {
 }
 
 priv fn reset_motion(mut g: Game) {
-    g.elevation = 0.0
+    g.elevation = floor_height(g)
     g.lift = 0.0
     g.mantle = 0.0
     g.roll = 0.0
@@ -166,7 +168,7 @@ priv fn safe_exit(g:Game,x:f32,y:f32) -> bool {
 priv fn traversal_target(g:Game,dx:f32,dy:f32) -> (u32,f32,f32,f32) {
     let length = std.f32.sqrt(dx*dx+dy*dy)
     let blocked=(3u32,0.0f32,0.0f32,0.0f32)
-    if !length.is_finite() || length<0.01 {return blocked}
+    if g.blocks.floor!=0u8 || !length.is_finite() || length<0.01 {return blocked}
     let fx=dx/length
     let fy=dy/length
     for step in 1u64..10u64 {
@@ -177,7 +179,8 @@ priv fn traversal_target(g:Game,dx:f32,dy:f32) -> (u32,f32,f32,f32) {
             let o=g.obstacles[i]
             if !point_in_rect(x,y,0.0,o) {continue}
             if o.kind==JAMB || o.kind==GATEHOUSE || o.kind==SHELVES {return blocked}
-            if o.kind==FENCE || o.kind==SILL {
+            if o.kind==ROOM_WALL || o.kind==SHUTTER || o.kind==STAIR {return blocked}
+            if o.kind==FENCE || o.kind==SILL || o.kind==ROOM_WINDOW {
                 // Approach across the short axis. Carry the full player width
                 // through the opening and never snap sideways around a post.
                 let margin=PLAYER_RADIUS+2.0
@@ -262,7 +265,7 @@ priv fn terrain_tick(mut g: Game,dt:f32) {
     for o in cover_at(g,px,py) {
         if !point_in_rect(px,py,radius+0.1,o) { continue }
         let level=roof(o.kind)
-        if g.immersive && o.kind!=FENCE && o.kind!=SILL && std.f32.max(old,g.elevation)+0.01>=level {
+        if g.immersive && o.kind!=FENCE && o.kind!=SILL && o.kind!=ROOM_WINDOW && std.f32.max(old,g.elevation)+0.01>=level {
             if point_in_rect(px,py,2.0,o) { floor=std.f32.max(floor,level) }
         } else {
             let res=push_circle_out_of_rect(px,py,radius,o)

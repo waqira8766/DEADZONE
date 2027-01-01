@@ -802,12 +802,16 @@ function decodeFrame(memBuf, spanBig, source) {
     fusionMask=u32();fusionDamage=Array.from({length:8},num);
     exposure=num();drive=num();cooldown=num();canDrive=!!byte();
     if(startDistrict===254){
+      field.floor=byte();field.doors=byte();field.caches=byte();field.roomAction=byte();
       const version=u32(),seed=u32();chunk=byte();field.searched=u32();
       // The WASM slot reuses its byte buffer; read static data last.
       if(phase){
         layout=cityLayout(wasm,source??handle,version,seed);
-        obstacles=layout.cover;
+        obstacles=layout.obstacles(field.doors);
         exits=layout.exits;
+        if(field.floor===2){
+          for(const list of [zombies,bullets,corpses,pickups,decals,barrels,zones,beams,cues,popups])list.length=0;
+        }
       }
     }
     if(o!==len)throw Error("Invalid game frame");
@@ -944,6 +948,7 @@ function buildRuinedCity(st) {
     city.userData.count=obstacles.length;
     const geometry=new Set(),materials=new Set();
     city.traverse(o=>{if(o.geometry)geometry.add(o.geometry);if(o.material)materials.add(o.material);if(o.isInstancedMesh)o.dispose()});
+    delete city.userData.basement;
     city.clear();geometry.forEach(g=>g.dispose());materials.forEach(m=>{
       for(const t of new Set([m.map,m.normalMap,m.roughnessMap]))if(t)t.dispose();
       m.dispose();
@@ -1653,8 +1658,11 @@ function syncUI(st) {
     action+'   '+st.objectiveDone+'/'+st.objectiveGoal+(st.targetProgress>0?' · '+Math.floor(st.targetProgress*100)+'%':'');
   const title=st.city?blockCode(st.chunk)+'   /   OVERPASS':recover?'LAST FLIGHT   /   '+sectors[sector]:lab?sectors[sector]+'  /  ARENA':st.contract?((st.contract&32?'HC   /   ':'')+missions[st.contract&3]+'  /  '+((st.contract&3)===1?Math.min(3,st.cleared+1)+' of 3':sectors[sector])):(st.endless?'∞ ':'0'+(sector+1)+'  /  ')+sectors[sector];
   const mission=$('mission');
-  if(mission.firstChild.textContent!==title)mission.firstChild.textContent=title;
-  if(mission.lastChild.textContent!==order)mission.lastChild.textContent=order;
+  elHud.classList.toggle('sheltered',!!st.field.floor);
+  const location=st.field.floor===1?'C2   /   ROOFTOP':st.field.floor===2?'C3   /   BASEMENT':title;
+  const task=st.field.floor?(st.field.caches>>(3+st.field.floor)&1?'Return via either stair':'Search the supply case'):order;
+  if(mission.firstChild.textContent!==location)mission.firstChild.textContent=location;
+  if(mission.lastChild.textContent!==task)mission.lastChild.textContent=task;
   mission.style.setProperty('--waypoint',st.stage===1?'#ff814b':complete?'#ffce77':'#8bf0cc');
   mission.style.setProperty('--percent',Math.floor(100*(st.contract&&st.stage===3?Math.min(1,st.districtTime/90):complete?st.relay:st.targetProgress))+'%');
   $('gun-info').style.setProperty('--spool',(st.activeGun===18?Math.floor(100*st.spool):0)+'%');
@@ -1887,12 +1895,15 @@ function render3DFrame(st, dt) {
     }
     const distanceFactor=1+Math.min(.24,Math.max(0,nearby-12)*.012);
     crowdZoom+=(distanceFactor-crowdZoom)*(1-Math.exp(-dt*(distanceFactor>crowdZoom?3:1.3)));
-    const zoom=crowdZoom*mapControls.zoom*Math.min(1.19,Math.max(.97,.65/camera.aspect));
+    const roomZoom=st.field.floor===2&&!closeCamera?Math.min(1,Math.max(.67,.92/camera.aspect)):1;
+    const zoom=roomZoom*crowdZoom*mapControls.zoom*Math.min(1.19,Math.max(.97,.65/camera.aspect));
     const depth=(closeCamera?13.8:20.5)*zoom;
-    camTarget.set(hx+sx+Math.sin(mapControls.angle)*depth,(closeCamera?11.1:26.5)*zoom,hz+depth*Math.cos(mapControls.angle)+sz);
+    const floor=st.field.floor?st.elevation*.05:0;
+    camTarget.set(hx+sx+Math.sin(mapControls.angle)*depth,floor+(closeCamera?11.1:26.5)*zoom,hz+depth*Math.cos(mapControls.angle)+sz);
     st.mapYaw=mapControls.angle;
-    if(st.blending||camera.position.y<10||camera.position.distanceToSquared(camTarget)>64)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-12*dt));
-    camera.lookAt(hx, 0.7, hz);
+    if(st.blending||camera.userData.floor!==st.field.floor||camera.position.y<10||camera.position.distanceToSquared(camTarget)>64)camera.position.copy(camTarget);else camera.position.lerp(camTarget,1-Math.exp(-12*dt));
+    camera.userData.floor=st.field.floor;
+    camera.lookAt(hx, floor+.7, hz);
   }
 
   const held=pov.update(st,dt,actors.held);
@@ -1903,7 +1914,13 @@ function render3DFrame(st, dt) {
   renderer.info.autoReset=false;renderer.info.reset();
   const lens=entrance.lens(st,camera);
   if(lens!==camera)pov.skyAt(lens);
-  renderer.render(scene,lens);
+  if(st.field.floor===2){
+    scene.background.setHex(0x081217);
+    const hidden=city.children.filter(o=>o.visible&&o!==city.userData.basement);
+    for(const obj of hidden)obj.visible=false;
+    renderer.render(scene,lens);
+    for(const obj of hidden)obj.visible=true;
+  }else renderer.render(scene,lens);
   if(lens===camera)pov.renderWeapon(renderer,st);
   const view=['wide','close','third','first'][pov.mode];
   teach(!lab&&prefs.tips&&!preview?pov.mode:-1);
@@ -1914,8 +1931,8 @@ function render3DFrame(st, dt) {
   if (st.phase === 0||lens!==camera) return;
 
   if(!st.blending){if(st.immersive)pov.overlay(st,ovCtx,W,H);else {drawField(st,W,H);mapControls.paint(st,W,H,stickL,stickR)}}
-  if(!st.blending&&st.phase===1)routeMap.compass(st,ovCtx,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
-  if(!autoAttack&&st.phase===1){
+  if(!st.blending&&st.phase===1&&st.field.floor!==2)routeMap.compass(st,ovCtx,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
+  if(!autoAttack&&st.phase===1&&!st.field.floor){
     const firing=mouseDown||stickR.firing||trigger;
     ovCtx.save();ovCtx.textAlign='center';ovCtx.font='bold 11px monospace';
     ovCtx.fillStyle='#071217db';ovCtx.fillRect(W/2-42,70,84,18);
@@ -1925,7 +1942,7 @@ function render3DFrame(st, dt) {
   if(!st.blending){drawField.feedback(st,W,H);station.overlay(st,ovCtx,W,H)}
 
   // Diegetic World-Space HP Bar under Hero
-  projVec.set(hx, 0.05, hz + 0.85).project(camera);
+  projVec.set(hx, st.elevation*.05+.05, hz + .85).project(camera);
   if (!st.immersive&&!st.blending&&projVec.z < 1) {
     const px2 = (projVec.x * 0.5 + 0.5) * W, py2 = (-projVec.y * 0.5 + 0.5) * H;
     ovCtx.fillStyle = "rgba(0,0,0,0.78)"; ovCtx.fillRect(px2 - 27, py2, 54, 6);
@@ -1962,7 +1979,7 @@ function render3DFrame(st, dt) {
   ovCtx.globalAlpha = 1;
 
   radar(ovCtx,st,W,H,st.immersive?-pov.yaw-Math.PI/2:mapControls.angle);
-  if(st.stage===0){
+  if(st.stage===0&&!st.field.floor){
    const x=st.targetX,y=st.targetY;
    const a=Math.atan2(y-st.py,x-st.px)+mapControls.angle,d=Math.hypot(y-st.py,x-st.px)*S;
    if(!st.immersive&&d>st.targetRadius*S){ovCtx.save();ovCtx.translate(W*.5,H*.5);ovCtx.rotate(Math.atan2(Math.sin(a)*.8,Math.cos(a)));ovCtx.fillStyle=st.objectiveDone===st.objectiveGoal?'#ffba53':'#67ffda';ovCtx.shadowColor='#082820';ovCtx.shadowBlur=4;ovCtx.beginPath();ovCtx.moveTo(55,0);ovCtx.lineTo(42,-8);ovCtx.lineTo(45,0);ovCtx.lineTo(42,8);ovCtx.fill();ovCtx.restore()}

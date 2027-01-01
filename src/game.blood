@@ -589,7 +589,7 @@ pub fn Game.new(seed: u32) -> Game {
         sfx1: 0u8
         sfx2: 0u8
         obstacles: make_obstacles()
-        blocks: Blocks{focus:255u8,starts:[],nearby:[],searched:0u32}
+        blocks: Blocks{focus:255u8,starts:[],nearby:[],searched:0u32,floor:0u8,doors:0u8,caches:0u8}
         barrels: make_barrels()
         zombies: []
         corpses: []
@@ -1411,7 +1411,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
 }
 
 priv fn damage_player(mut g: Game, raw_amount: f32) {
-    if g.arena || g.invuln_t > 0.0 || g.phase != PHASE_PLAYING { return }
+    if g.arena || g.blocks.floor!=0u8 || g.invuln_t > 0.0 || g.phase != PHASE_PLAYING { return }
     let mit = clamp_f32(1.0 - g.pas_lv[PAS_ARMOR].to_f32() * 0.08, 0.5, 1.0)
     let incoming=raw_amount*mit
     let absorbed=std.f32.min(incoming,g.kit.plates)
@@ -1550,13 +1550,19 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     g.px = clamp_f32(g.px, PLAYER_RADIUS + 20.0, world_w(g) - PLAYER_RADIUS - 20.0)
     g.py = clamp_f32(g.py, PLAYER_RADIUS + 20.0, world_h(g) - PLAYER_RADIUS - 20.0)
     if g.city {stream_city(mut g)}
-    if g.mantle<=0.0 { terrain_tick(mut g,dt) }
+    if g.blocks.floor!=0u8 {deck_tick(mut g)}
+    else if g.mantle<=0.0 { terrain_tick(mut g,dt) }
     if g.city {stream_city(mut g)}
     kit_tick(mut g,dt)
     sword_tick(mut g,dt)
-    fusion_tick(mut g,dt)
+    if g.blocks.floor==0u8 {
+        fusion_tick(mut g,dt)
+    }
     let start=g.bullets.len()
-    if g.kit.heal>0.0 {
+    if g.blocks.floor!=0u8 {
+        g.p_aim=aim_angle
+        g.blade_time=0.0
+    } else if g.kit.heal>0.0 {
         g.blade_time=0.0
     } else if g.mantle<=0.0 && g.roll<=0.0 {
         step_weapons(mut g, dt, aim_angle, fire_held)
@@ -1772,7 +1778,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             let rr = b.radius + PLAYER_RADIUS
             let low_target=(g.stance>0.85 && b.kind==4u8) || g.prone>0.85
             let overhead=g.immersive && low_target && 25.6+b.altitude-b.radius > g.elevation+18.0-8.0*g.prone
-            if !overhead && dx * dx + dy * dy <= rr * rr && (g.lift==0.0 || g.elevation < 25.0) {
+            if g.blocks.floor==0u8 && !overhead && dx * dx + dy * dy <= rr * rr && (g.lift==0.0 || g.elevation < 25.0) {
                 let scale=blade_defense(mut g,-b.vx,-b.vy)
                 if scale>0.0 {
                     damage_player(mut g,b.dmg*scale)
@@ -1960,7 +1966,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                             z.charge_vy=dir_y
                         }
                     }
-                    if z.mind.ranged && previous_attack>0.55 && z.atk_anim<=0.55 {
+                    if g.blocks.floor==0u8 && z.mind.ranged && previous_attack>0.55 && z.atk_anim<=0.55 {
                         if perch {
                             lob_at_perch(mut g,z.dmg)
                         } else {
@@ -2017,7 +2023,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             let contact_x=g.px-z.x
             let contact_y=g.py-z.y
             let close=contact_x*contact_x+contact_y*contact_y
-            if dist<rr+7.0 && z.atk_cd<=0.0 && z.atk_anim<=0.0 && z.shock_t<=0.0 && !rushing && (z.kind!=Z_BOSS || z.phase_t>1.52) {
+            if g.blocks.floor==0u8 && dist<rr+7.0 && z.atk_cd<=0.0 && z.atk_anim<=0.0 && z.shock_t<=0.0 && !rushing && (z.kind!=Z_BOSS || z.phase_t>1.52) {
                 z.atk_cd=if z.kind==Z_BRUTE || z.kind==Z_ELITE {1.32} else {0.82}
                 z.atk_anim=1.0
                 z.mind.ranged=false
@@ -2026,8 +2032,9 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             }
             let facing=contact_x*z.charge_vx+contact_y*z.charge_vy>=0.0
             let contact=previous_attack>0.55 && z.atk_anim<=0.55 && z.mind.exposed<=0.0 && !z.mind.ranged && facing && z.atk_cd>0.0
-            let ground=g.elevation<21.0 || z.kind==Z_BOSS
-            if ground && z.shock_t<=0.0 && ((rushing && !z.mind.rush_hit && close<rr*rr) || (contact && close<(rr+15.0)*(rr+15.0))) {
+            let ground=g.blocks.floor==0u8 && (g.elevation<21.0 || z.kind==Z_BOSS)
+            if ground && z.shock_t<=0.0 && ((rushing && !z.mind.rush_hit && close<rr*rr) || (contact && close<(rr+15.0)*(rr+15.0))) &&
+                (!g.city || clear_sight(g,z.x,z.y,g.px,g.py,21.0)) {
                 if rushing {z.mind.rush_hit=true}
                 let before=g.p_hp+g.kit.plates
                 let scale=blade_defense(mut g,-contact_x,-contact_y)
@@ -2046,7 +2053,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                     cue(mut g,8u8,z.kind,g.px,g.py,std.f32.atan2(dir_y,dir_x),z.radius)
                 }
             }
-            if !rushing && dist < rr && dist > 0.001 {
+            if g.blocks.floor==0u8 && !rushing && dist < rr && dist > 0.001 {
                 let push = (rr - dist) * 0.55
                 z.x = z.x - dir_x * push; z.y = z.y - dir_y * push
             }
@@ -2088,13 +2095,14 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         let dx = g.px - p.x
         let dy = g.py - p.y
         let d2 = dx * dx + dy * dy
-        if d2 < mag_r * mag_r { p.magnetized = true }
+        if g.blocks.floor!=0u8 {p.magnetized=false}
+        else if d2 < mag_r * mag_r { p.magnetized = true }
         if p.magnetized && d2 > 1.0 {
             let d = std.f32.sqrt(d2)
             p.x = p.x + (dx / d) * 500.0 * dt
             p.y = p.y + (dy / d) * 500.0 * dt
         }
-        let picked = d2 <= (PLAYER_RADIUS + 20.0) * (PLAYER_RADIUS + 20.0)
+        let picked = g.blocks.floor==0u8 && d2 <= (PLAYER_RADIUS + 20.0) * (PLAYER_RADIUS + 20.0)
         if picked {
             kit_pickup(mut g,p.kind)
             if p.kind<7u8 {g.loot[p.kind.to_u64()]+=1u32}
@@ -2173,6 +2181,14 @@ priv fn push_f32_le(mut out: std.bytes.Bytes, v: f32) {
 priv fn write_cover(g:Game,mut out:std.bytes.Bytes) {
     out.push_u16_le(g.obstacles.len().to_u16())
     for o in g.obstacles {
+        // The City descriptor is immutable, even if first requested after
+        // a shutter moved. Per-frame door bits select its live footprint.
+        if o.kind==SHUTTER && o.h<80.0 {
+            push_f32_le(mut out,o.x);push_f32_le(mut out,o.y+56.0)
+            push_f32_le(mut out,o.w);push_f32_le(mut out,80.0)
+            out.push_byte(o.kind)
+            continue
+        }
         push_f32_le(mut out, o.x); push_f32_le(mut out, o.y)
         push_f32_le(mut out, o.w); push_f32_le(mut out, o.h)
         out.push_byte(o.kind)
@@ -2396,6 +2412,10 @@ pub fn Game.encode_frame(g: Game, mut out: std.bytes.Bytes) {
     for i in 0u64..8u64 {push_f32_le(mut out,g.fusions.damage[i])}
     write_infection(g,mut out)
     if g.city {
+        out.push_byte(g.blocks.floor)
+        out.push_byte(g.blocks.doors)
+        out.push_byte(g.blocks.caches)
+        out.push_byte(room_prompt(g))
         out.push_u32_le(LAYOUT_VERSION)
         out.push_u32_le(LAYOUT_SEED)
         out.push_byte(g.blocks.focus)

@@ -150,11 +150,13 @@ export function perspective(scene,camera){
   // mid-blend begins from the interpolated pose, including the current lens.
   const start=new V(),startQ=new T.Quaternion(),anchor=new V(),destination=new V();
   let startFov=33,blend=1,progress=1,lastMode=-1,wasFirst=false,firstVisible=false;
+  let roofAlpha=0,startAlpha=0;
   function begin(st,dt){
     if(!st.phase){lastMode=-1;blend=1}
     else if(lastMode!==mode){
       if(lastMode!==-1){
         start.copy(camera.position).sub(anchor);
+        startAlpha=roofAlpha;
         startQ.copy(camera.quaternion);startFov=camera.fov;blend=0;
         wasFirst=firstVisible;
       }
@@ -163,6 +165,11 @@ export function perspective(scene,camera){
     anchor.set(st.px*.05,st.elevation*.05,st.py*.05);
     blend=min(1,blend+min(.06,dt)/.52);
     progress=blend*blend*(3-2*blend);
+    // Cut away during the player-height part of the camera sweep. Never leave
+    // an opaque ceiling between a tactical camera and the landing.
+    roofAlpha=st.reduced||!st.city||blend===1?Number(st.immersive):
+      st.immersive?startAlpha+(1-startAlpha)*max(0,1-5*(1-blend)):startAlpha*max(0,1-5*blend);
+    st.roofAlpha=roofAlpha;
     st.first=!!st.phase&&((mode===3&&progress>.79)||(mode!==3&&wasFirst&&progress<.074));
     firstVisible=st.first;
     st.blending=blend<1;
@@ -202,7 +209,7 @@ export function perspective(scene,camera){
       if(o.kind===2||o.x>x1||o.y>z1||o.x+o.w<x0||o.y+o.h<z0)continue;
       bounds.min.set(o.x,0,o.y);bounds.max.set(o.x+o.w,heights[o.kind]*20,o.y+o.h);
       if(ray.intersectBox(bounds,point)&&muzzle.distanceToSquared(point)<limit)return true;
-      if(o.kind===11){
+      if(o.kind===11||o.kind===17){
         bounds.min.y=74.4;bounds.max.y=80;
         if(ray.intersectBox(bounds,point)&&muzzle.distanceToSquared(point)<limit)return true;
       }
@@ -218,7 +225,7 @@ export function perspective(scene,camera){
     const tangent=Math.tan(pitch);
     const pivot=260*cos(pitch);
     const answer={angle:yaw,slope:(eye-barrel)/pivot+tangent,fire:!!pressed};
-    if(!pressed&&!auto||st.roll||st.mantle)return answer;
+    if(!pressed&&!auto||st.roll||st.mantle||st.field.floor)return answer;
     const reach=pressed?840:(st.activeGun===9||st.activeGun===11||st.activeGun===16)?630:385;
     let best=Infinity;
     for(const z of st.zombies){
@@ -250,7 +257,7 @@ export function perspective(scene,camera){
     }
 
     const active=mode>=2&&st.phase!==0;
-    sky.visible=active||st.blending||st.intro;
+    sky.visible=st.field.floor!==2&&(active||st.blending||st.intro);
     if(sky.visible){
       sky.material.uniforms.haze.value.copy(scene.fog.color).convertLinearToSRGB();
       sky.material.uniforms.light.value.copy(st.sunColor||sky.material.uniforms.light.value.setHex(sunlight[st.district]));
@@ -258,7 +265,7 @@ export function perspective(scene,camera){
       sky.material.uniforms.climate.value.set(st.daylight||0,st.rain||0,st.mist||0);
       sky.material.uniforms.wind.value=st.timeS*.013;
     }
-    zoom+=(Number(active&&focus&&!st.roll&&!st.mantle)-zoom)*(1-Math.exp(-14*dt));
+    zoom+=(Number(active&&focus&&!st.roll&&!st.mantle&&!st.field.floor)-zoom)*(1-Math.exp(-14*dt));
     if(Math.abs(zoom-Math.round(zoom))<.001)zoom=Math.round(zoom);
     const fov=active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*(st.kitMask&1?.43:.31)):33;
     if(camera.fov!==fov||camera.near!==(active?.064:1)){camera.fov=fov;camera.near=active?.064:1;camera.updateProjectionMatrix()}
@@ -284,22 +291,36 @@ export function perspective(scene,camera){
       // Include the extra 16 cm of contact padding beyond the boom tip.
       const x0=head.x+min(0,boom.x)-.38,x1=head.x+max(0,boom.x)+.38;
       const z0=head.z+min(0,boom.z)-.38,z1=head.z+max(0,boom.z)+.38;
-      for(const o of st.obstacles){
+      if(st.field.floor){
+        const room=st.layout.rooms[st.field.floor];
+        const x=room.x*.05,z=room.y*.05;
+        bounds.min.set(x-7.24,h+.16,z-4.74);
+        bounds.max.set(x+7.24,h+(st.field.floor===2?3.58:20),z+4.74);
+        if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        bounds.min.set(x-2.49,h,z+3.09);
+        bounds.max.set(x+2.49,h+1.91,z+5);
+        if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        for(const sign of [-1,1]){
+          bounds.min.set(x+sign*5.25-1.68,h,z+1.82);
+          bounds.max.set(x+sign*5.25+1.68,h+4,z+5);
+          if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
+        }
+      }else for(const o of st.obstacles){
         const x=o.x*.05,z=o.y*.05,w=o.w*.05,l=o.h*.05;
         // The shop and checkpoint spans sit above a walkable footprint.
         // Check them before the narrow-phase cull of the sill or rail.
-        if(o.kind===11||o.kind===10){
-          const shop=o.kind===11,midX=x+w*.5,midZ=z+l*.5;
-          const half=shop?4.5:5.1,ceiling=shop?4:4.4;
+        if(o.kind===11||o.kind===10||o.kind===17){
+          const shop=o.kind!==10,midX=x+w*.5,midZ=z+l*.5;
+          const half=o.kind===17?8:shop?4.5:5.1,ceiling=shop?4:4.4;
           bounds.min.set(midX-half-.14,ceiling-.14,midZ-(shop?.3:1.2)-.14);
-          bounds.max.set(midX+half+.14,ceiling+.44,midZ+(shop?6.9:1.2)+.14);
+          bounds.max.set(midX+half+.14,ceiling+.44,midZ+(o.kind===17?10.7:shop?6.9:1.2)+.14);
           if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
         }
         if(x>x1||z>z1||x+w<x0||z+l<z0)continue;
         bounds.min.set(x-.22,-.3,z-.22);
         bounds.max.set(x+w+.22,heights[o.kind]+.18,z+l+.22);
         if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
-        if(o.kind===11){
+        if(o.kind===11||o.kind===17){
           bounds.min.y=3.72-.18;bounds.max.y=4.18;
           if(ray.intersectBox(bounds,point))clear=min(clear,head.distanceTo(point)-.16);
         }
@@ -328,6 +349,36 @@ export function perspective(scene,camera){
     renderer.render(armsScene,eyes);renderer.autoClear=clear;
   }
   function overlay(st,ctx,w,h){
+    if(st.field.floor===1){
+      // Sight one landmark at a time. Use the actual horizontal field of view,
+      // so turning towards a route works in portrait and on wide screens.
+      const span=Math.tan(camera.fov*pi/360)*camera.aspect;
+      let closest=.72,label;
+      function sight(name,x,y){
+        const dx=x-st.px,dy=y-st.py,a=wrap(Math.atan2(dy,dx)-yaw);
+        if(abs(a)>=pi/2)return;
+        const offset=Math.tan(a)/span;
+        if(abs(offset)>=closest)return;
+        closest=abs(offset);
+        label={text:name+'  ·  '+Math.round(Math.hypot(dx,dy)/20)+' m',x:w*(1+offset)/2};
+      }
+      const mart=st.layout.core.find(o=>o.kind===11);
+      sight('Night Mart',mart.x+mart.w/2,mart.y+72);
+      for(const r of st.layout.rooms)if(r.key!==st.chunk)sight(r.name,r.x,r.y);
+      sight('Checkpoint',...st.exits.points[0]);
+      sight('East exit',...st.exits.points[1]);
+      if(label){
+        ctx.save();ctx.font='bold 12px monospace';ctx.textAlign='center';
+        const width=ctx.measureText(label.text).width+20;
+        const x=cap(label.x,width/2+8,w-width/2-8),y=h<420?106:134;
+        ctx.fillStyle='#0b1925ed';ctx.fillRect(x-width/2,y-14,width,24);
+        ctx.fillStyle='#bffde7';ctx.fillText(label.text,x,y+2);
+        ctx.beginPath();ctx.moveTo(label.x-5,y+10);ctx.lineTo(label.x+5,y+10);
+        ctx.lineTo(label.x,y+16);ctx.fill();ctx.restore();
+      }
+      return;
+    }
+    if(st.field.floor)return;
     const x=w/2,y=h/2,dir=Math.atan2(st.targetY-st.py,st.targetX-st.px);
     ctx.save();ctx.textAlign='center';ctx.lineCap='round';
     if(!st.roll&&!st.mantle&&!st.blending){

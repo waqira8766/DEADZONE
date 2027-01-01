@@ -12,14 +12,14 @@ export function fieldEffects(T,camera,ctx){
     ctx.beginPath();ctx.ellipse(x,y,r,r*ratio,0,-Math.PI/2,-Math.PI/2+tau*amount);
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   }
-  function ground(x,y,r,color,amount,width){
-    const p=project(x,y);
+  function ground(x,y,r,color,amount,width,height=.045){
+    const p=project(x,y,height);
     if(p.z>1)return;
     // Project the perimeter itself so contact and warning rings also fit the close camera.
     ctx.beginPath();
     for(let i=0;i<=40;i++){
       const theta=tau*i*amount/40-Math.PI/2;
-      const q=project(x+r*Math.cos(theta),y+r*Math.sin(theta));
+      const q=project(x+r*Math.cos(theta),y+r*Math.sin(theta),height);
       if(i)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y);
     }
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
@@ -38,10 +38,12 @@ export function fieldEffects(T,camera,ctx){
     ctx.save();ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
     ctx.lineCap='round';
     const skill=accents[st.heroId],t=st.timeS;
-    const center=project(st.px,st.py);
+    const floor=st.elevation*.05;
+    const center=project(st.px,st.py,floor+.045);
     const cx=center.x,cy=center.y;
-    ground(st.px,st.py,23,'#06131988',1,3);
-    ground(st.px,st.py,23,st.powerT>0?skill:'#94feddb3',1,1.2);
+    ground(st.px,st.py,23,'#06131988',1,3,floor+.045);
+    ground(st.px,st.py,23,st.powerT>0?skill:'#94feddb3',1,1.2,floor+.045);
+    if(st.field.floor){ctx.restore();return}
     if(st.powerT>0){
       const elapsed=5-st.powerT;
       ground(st.px,st.py,29+2*Math.sin(9*t),skill,st.powerT/5,2);

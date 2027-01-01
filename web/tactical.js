@@ -36,6 +36,7 @@ export function tactical(T,camera,ctx){
     return true;
   }
   function mark(x,y,st,w,h){
+    if(st.field.floor)return false;
     let closest=34,id=null;
     for(const z of st.zombies){
       const p=project(z,w,h),d=Math.hypot(p.x-x,p.y-y);
@@ -50,6 +51,7 @@ export function tactical(T,camera,ctx){
     points.delete(t.identifier);
   }
   function target(st){
+    if(st.field.floor)lock=null;
     if(lock===null)return;
     const z=st.zombies.find(z=>z.id===lock&&z.hp>0);
     if(!z)lock=null;
@@ -71,6 +73,7 @@ export function tactical(T,camera,ctx){
     if(!coarse.matches)return;
     const radius=Math.max(33,Math.min(w*.114,h*.12,54));
     for(const [i,s] of [left,right].entries()){
+      if(i&&st.field.floor)continue;
       const x=i?w-radius-20:radius+20;
       const y=h-radius-(w<580?76:26);
       ctx.save();ctx.translate(s.id===null?x:s.ox,s.id===null?y:s.oy);

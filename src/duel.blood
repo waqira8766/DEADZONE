@@ -15,6 +15,7 @@ priv fn new_sword() -> Sword {
 }
 
 priv fn guard_blade(mut g:Game) {
+    if g.blocks.floor!=0u8 {return}
     if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.active_gun.to_u64()!=WEP_KATANA || g.wep_lv[WEP_KATANA]==0u16 {return}
     if busy(g) || g.dash_t>0.0 || g.lift!=0.0 || g.sword.cooldown>0.0 || g.kit.heal>0.0 {return}
     if g.immersive {

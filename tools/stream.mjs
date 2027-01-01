@@ -16,11 +16,23 @@ const version=d.getUint32(d.byteLength-13,true),seed=d.getUint32(d.byteLength-9,
 const layout=cityLayout(api,handle,version,seed);
 assert.equal(layout.lots.length,36);
 assert.equal(layout.lockers.length,30);
-assert.equal(layout.core.length+211,layout.cover.length);
+const yards=layout.cover.slice(layout.core.length).filter(o=>o.kind<16);
+assert.equal(yards.length,202);
+assert.deepEqual(layout.rooms.map(r=>[r.key,r.name]),[[9,'Clinic'],[13,'Flats'],[14,'Safehouse']]);
+assert.equal(layout.cover.length,layout.core.length+yards.length+36);
+for(const room of layout.rooms){
+  assert.equal(room.parts.length,12);
+  const open=layout.obstacles(1<<room.id);
+  assert.equal(open[room.door].h,12);
+  assert.equal(layout.cover[room.door].h,80);
+  assert.equal(layout.obstacles(0),layout.cover);
+  assert.equal(open,layout.obstacles(1<<room.id));
+  for(const other of layout.rooms)if(other!==room)assert.equal(open[other.door].h,80);
+}
 assert.deepEqual(layout.exits.points,[[990,890],[2220,1470]]);
 const city=new T.Group(),update=streamBlocks(T,city,layout);
 const matrix=new T.Matrix4();
-for(const [i,o] of layout.cover.slice(layout.core.length).entries()){
+for(const [i,o] of yards.entries()){
   city.children[0].getMatrixAt(i,matrix);
   const e=matrix.elements;
   const actual=[e[12]-e[0]/2,e[14]-e[10]/2,e[0],e[10],e[5]];
@@ -38,7 +50,7 @@ for(let i=0;i<36*3;i++){
   assert.equal(block.focus,chunk);
   assert.ok(block.active.length<=9&&block.active.includes(chunk));
   assert.equal(new Set(block.active).size,block.active.length);
-  assert.equal(block.solids,layout.cover.length-layout.core.length);
+  assert.equal(block.solids,yards.length);
   for(const m of city.children)assert.ok(m.count<=m.instanceMatrix.count);
   if(i<36)counts[chunk]=city.children.map(m=>m.count);
   if(i>=72)assert.deepEqual(city.children.map(m=>m.count),counts[chunk]);

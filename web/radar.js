@@ -4,7 +4,8 @@ import {supplyMark} from './stream.js';
 export function radar(ctx,st,w,h,angle){
   const r=w<600?35:h<500?40:54;
   const x=w-14-r,y=(w<600?91:61)+r;
-  const scale=(r-3)/(st.immersive?560:750);
+  const deck=st.field.floor;
+  const scale=(r-3)/(deck?355:st.immersive?560:750);
   const dot=(x,y,n)=>ctx.fillRect(x-n*.5,y-n*.5,n,n);
   ctx.save();ctx.translate(x,y);
   ctx.fillStyle='#071316dc';ctx.strokeStyle='#93b8b193';ctx.lineWidth=1;
@@ -15,6 +16,15 @@ export function radar(ctx,st,w,h,angle){
   ctx.fillStyle='#80decd24';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,st.aim-.55,st.aim+.55);ctx.closePath();ctx.fill();
   ctx.fillStyle='#536669';
   const range=r/scale;
+  if(deck){
+    const room=st.layout.rooms[deck],dx=room.x-st.px,dy=room.y-st.py;
+    ctx.strokeStyle='#8cb7b1';ctx.lineWidth=1.4;
+    ctx.strokeRect((dx-160)*scale,(dy-110)*scale,320*scale,220*scale);
+    ctx.fillStyle='#87f1ce';
+    for(const s of [-1,1])for(let i=0;i<3;i++)
+      ctx.fillRect((dx+105*s-26)*scale,(dy+32+i*26)*scale,52*scale,1.35);
+    if(!(st.field.caches>>(3+deck)&1))supplyMark(ctx,dx*scale,(dy+70)*scale,deck===1?2:1,3);
+  }else{
   for(const o of st.obstacles){
     const dx=o.x-st.px,dy=o.y-st.py;
     if(dx>range||dy>range||dx+o.w<-range||dy+o.h<-range)continue;
@@ -48,6 +58,7 @@ export function radar(ctx,st,w,h,angle){
     ctx.fillStyle=st.objectiveDone===st.objectiveGoal?'#ffbf68':'#82f7cd';
     ctx.strokeStyle='#0e1916';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.arc(dx*k,dy*k,3.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
   }
   ctx.rotate(st.aim);ctx.fillStyle='#f8ffff';ctx.beginPath();
   ctx.moveTo(6,0);ctx.lineTo(-4,-3.2);ctx.lineTo(-2,0);ctx.lineTo(-4,3.2);ctx.closePath();ctx.fill();

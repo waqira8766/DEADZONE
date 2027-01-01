@@ -177,7 +177,7 @@ priv fn treat(mut g:Game,k:u64) {
         if g.energy>=100.0 || g.power_t>0.0 {return}
         charge(mut g,45.0)
     } else if k==6u64 || k==7u64 {
-        if g.kit.toss.state!=0u8 {return}
+        if g.blocks.floor!=0u8 || g.kit.toss.state!=0u8 {return}
         g.kit.toss.state=1u8
         g.kit.toss.item=k.to_u8()
         plan_throw(mut g)
@@ -217,6 +217,7 @@ priv fn kit_action(mut g:Game,action:u32,value:u64) {
     if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.arena {return}
     if action==22u32 {start_reload(mut g,g.active_gun.to_u64())}
     if action==23u32 {
+        if g.blocks.floor!=0u8 {return}
         if value>=32u64 {search_lot(mut g,value-32u64)} else {search_box(mut g,value)}
     }
     if value>=8u64 {return}

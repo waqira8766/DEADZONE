@@ -142,6 +142,7 @@ priv fn clear_sight(g:Game,x:f32,y:f32,tx:f32,ty:f32,height:f32) -> bool {
 priv fn investigate(g:Game,mut z:Zombie,dist:f32,dt:f32) {
     z.mind.scan-=dt
     z.mind.memory=std.f32.max(0.0,z.mind.memory-dt)
+    if g.blocks.floor!=0u8 {z.mind.seen=false;return}
     if z.mind.scan>0.0 && dist>78.0 {return}
     z.mind.scan=0.11+(z.id%7u32).to_f32()*0.012
     let light=g.kit.streetlight || g.kit.light || g.power_t>0.0 || g.muzzle_t>0.0
@@ -192,7 +193,7 @@ priv fn escape_lane(mut g:Game) {
 priv fn direct_horde(mut g:Game,dt:f32) {
     g.director.surge=false
     g.director.charge_cd=std.f32.max(0.0,g.director.charge_cd-dt)
-    if g.arena {return}
+    if g.arena || g.blocks.floor!=0u8 {return}
     g.director.shot_t-=dt
     g.director.noise_t-=dt
     g.director.blood_t-=dt

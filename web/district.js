@@ -2,6 +2,7 @@ import {stormRoad,dressVehicles} from './scenery.js';
 import {freight} from './freight.js';
 import {street} from './street.js';
 import {streamBlocks,reliefSigns} from './stream.js';
+import {interiors} from './interiors.js';
 export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110){
  const d=district%9,loader=new T.TextureLoader();
  const spans=obstacles.filter(o=>o.kind===10||o.kind===11).map(o=>{
@@ -9,6 +10,7 @@ export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110
    return {x:(o.x+o.w/2)/20,z:(o.y+o.h/2)/20+(shop?3.3:0),
      halfW:shop?4.5:5.1,halfL:shop?3.6:1.2,top:shop?4.3:4.7};
  });
+ if(layout)for(const room of layout.rooms)spans.push({x:room.x/20,z:room.y/20,halfW:8,halfL:5.5,top:4.3});
  function sheltered(x,z,y=0){
    for(const span of spans){
      if(y<=span.top&&Math.abs(x-span.x)<=span.halfW&&Math.abs(z-span.z)<=span.halfL)return true;
@@ -26,6 +28,7 @@ export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110
  const road=new T.Mesh(new T.PlaneGeometry(width,depth),mat);road.rotation.x=-Math.PI/2;road.position.set(width/2,0,depth/2);road.receiveShadow=true;city.add(road);
   const stream=layout&&streamBlocks(T,city,layout);
   if(layout)reliefSigns(T,city,layout);
+  const rooms=layout&&interiors(T,city,layout);
  let seed=328+d;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const m=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.78}),1600),a=new T.Object3D(),col=new T.Color();m.count=0;
@@ -121,6 +124,7 @@ export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110
    if(!dressed){dressVehicles(T,city,obstacles);dressed=true}
    roadSurface(st,low);weather(st,low);animateStreet(st,low);animateFreight(st,low);
    stream?.(st);
+   rooms?.(st);
    marker.visible=st.phase!==0&&st.stage===0;
    mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
    if(marker.visible){

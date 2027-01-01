@@ -70,6 +70,8 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
         s.game.kit.options=arg1.to_u64() | (arg2.to_u64() << 28)
     } else if kind>=22u32 && kind<=26u32 && arg1>=0i32 {
         kit_action(mut s.game,kind,arg1.to_u64())
+    } else if kind==34u32 && arg1>0i32 && arg1<=6i32 {
+        use_room(mut s.game,arg1.to_u8())
     } else if kind==33u32 {
         overdrive(mut s.game)
     } else if kind==31u32 || kind==32u32 {
@@ -123,7 +125,7 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
                 break
             }
         }
-    } else if kind == 10u32 {
+    } else if kind == 10u32 && s.game.blocks.floor==0u8 {
         activate(mut s.game)
     } else if kind == 11u32 {
         reroll(mut s.game)

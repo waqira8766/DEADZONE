@@ -78,6 +78,12 @@ export function createAtmosphere(T,scene,city,key,fill,spot){
     bounce.color.setHex(0x8ca6d1).lerp(tint.setHex(0xcce1ee),day);
     bounce.groundColor.setHex(0x574555).lerp(tint.setHex(0x897766),day);
     bounce.intensity=1.05+day*.42+lightning*.4;
+    if(st.field.floor===2){
+      key.position.set(x+4,5,z-2);key.color.setHex(0x99ffea);key.intensity=2.4;
+      fill.color.setHex(0xffdec2);fill.intensity=1.5;
+      bounce.color.setHex(0xd4fff3);bounce.groundColor.setHex(0x75878e);bounce.intensity=2;
+      scene.fog.density=.006;
+    }
     // Select at most two powered lamps without reordering their switch IDs.
     let first=-1,second=-1,near=3.6**2,a=24**2,b=a;
     switchIndex=-1;

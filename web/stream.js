@@ -15,7 +15,7 @@ export function cityLayout(api,handle,version,seed){
   const exits={points:[[num(),num()],[num(),num()]],radius:num()},size=num();
   const lots=Array.from({length:36},(_,key)=>({key,start:short(),slot:byte(),supply:byte()}));
   const cover=Array.from({length:short()},()=>({x:num(),y:num(),w:num(),h:num(),kind:byte()}));
-  const core=cover.slice(0,lots[0].start),lockers=[];
+  const core=cover.slice(0,lots[0].start),lockers=[],rooms=[];
   for(const lot of lots){
     lot.end=lots[lot.key+1]?.start??cover.length;
     if(lot.slot===255)continue;
@@ -23,9 +23,27 @@ export function cityLayout(api,handle,version,seed){
     if(locker?.kind!==9||lot.slot!==lockers.length||lot.supply>2)throw Error('Invalid City locker');
     locker.supply=lot.supply;
     lockers.push(locker);
+    const door=lot.start+4;
+    if(cover[door].kind===18){
+      const wall=cover[door+1],id=rooms.length;
+      const room={id,door,key:lot.key,x:wall.x+wall.w/2,y:wall.y+110,
+        name:['Clinic','Flats','Safehouse'][id],parts:cover.slice(door,door+12)};
+      rooms.push(room);
+    }
   }
   if(at!==data.byteLength||lockers.length!==30||size<=0)throw Error('Invalid City layout');
-  cached={version,seed,size,exits,cover,core,lots,lockers};
+  // Only eight possible shutter combinations. The cached table is never
+  // mutated, so preview, live state and captured frames cannot affect one another.
+  const variants=[cover];
+  function obstacles(mask){
+    if(variants[mask])return variants[mask];
+    const result=cover.slice();
+    for(const {id,door} of rooms)if(mask>>id&1){
+      const o=cover[door];result[door]={...o,y:o.y-56,h:12};
+    }
+    return variants[mask]=result;
+  }
+  cached={version,seed,size,exits,cover,core,lots,lockers,rooms,obstacles};
   return cached;
 }
 
@@ -113,6 +131,7 @@ export function streamBlocks(T,city,layout){
   for(const lot of layout.lots){
     for(let i=lot.start;i<lot.end;i++){
       const o=layout.cover[i],h=coverHeights[o.kind];
+      if(o.kind>=16)continue;
       const c=o.kind===15?0x6a7779:o.kind===9?steel:o.kind===7?0x9a9586:
         [0x914932,0x397171,0x3b5268,0x86804c][(lot.key+i)%4];
       put(solids,(o.x+o.w/2)/20,h/2,(o.y+o.h/2)/20,o.w/20,h,o.h/20,c);
@@ -120,6 +139,7 @@ export function streamBlocks(T,city,layout){
   }
   status.solids=solids.count;flush(solids);
   function dress(o,opened,station){
+    if(o.kind>=16)return;
     const x=(o.x+o.w/2)/20,z=(o.y+o.h/2)/20,h=coverHeights[o.kind];
     const along=o.w>=o.h,w=Math.max(o.w,o.h)/20,d=Math.min(o.w,o.h)/20;
     function part(u,y,v,a,b,c,color,lit=false){
@@ -216,6 +236,7 @@ export function streamBlocks(T,city,layout){
       const x=col*size,z=row*size;
       for(let i=0;i<10;i++){
         const p=(i+.5)*size/10;
+        if(layout.rooms.some(room=>room.key===lot.key)&&p>4&&p<36)continue;
         put(details,x+p,.016,z+size/2,2.7,.01,.12,0xd6c38f);
         if(row!==2||col>=3||p>10)put(details,x+size/2,.016,z+p,.12,.01,2.7,0xa6aeaa);
       }

@@ -23,7 +23,7 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 | Crawl or rise | Hold the stance button | N |
 | Field kit | Backpack icon | B |
 | Weapon wheel | Hold the weapon strip with multiple weapons | Tab |
-| Search a supply or switch a nearby lamp | Context button | G |
+| Search, operate a shutter, take stairs or switch a lamp | Context button | G |
 | Flashlight | Lamp in Field kit | F |
 | Reload or guard | Ammo counter or Guard | R |
 | Quick use | Tap an assigned item | 1 or 2 |
@@ -55,6 +55,20 @@ Campaign has a 100-second boss timer per district. Blitz reduces it to 42 second
 
 There are six survivors and twenty weapon families. Each weapon evolves at level six with a paired passive and can reach level 36. The four new weapons are the Harpoon, Shock Pistol, Rotary Cannon and Frost Lance. Open Armory to inspect both forms, drag to rotate and tap the magnifier to zoom. Unlock additional starting kits by clearing districts.
 
+
+## City / Overpass trial
+
+Choose **Districts → City / Overpass → Deploy**. This separate 300 × 300 m trial uses limited ammunition. Campaign progress stays separate. Leaving the run resets City loot, doors and objectives. The trial has no permanent stash or save.
+
+Enter **Night Mart (B2)** from either side. Search the shelves on the south wall. Head to the **Checkpoint** northwest of the shop or the **East exit** southeast of it. Stay inside the ring for 12 seconds. Stepping out resets the timer and keeps the parcel. You can walk around the checkpoint booths.
+
+| Stop | Street supplies | Other floor |
+| --- | --- | --- |
+| Clinic (B4) | Dressing between the exam tables | — |
+| Flats (C2) | Cloth | Rooftop ammo and landmark bearings |
+| Safehouse (C3) | Power cell | Basement armor |
+
+Each of these three buildings has an open east door, a manual west shutter and a north window you can vault through. Clear the shutter before closing it. The roof and basement each have two stair landings. Use either one to return to street level. Street attacks cannot reach you on these floors. Firing, skills and throws resume when you return.
 
 ## Field settings
 

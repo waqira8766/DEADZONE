@@ -24,6 +24,10 @@ const glyph=i=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${catalog[i
 const $=id=>document.getElementById(id);
 function label(node,s){if(node.textContent!==s)node.textContent=s}
 const roofs=[30,200,200,34,34,53,29,18,46,28,24,20,80,80,80];
+const roomTasks=['','Open shutter','Close shutter','Up to roof','To basement','Street level','Search supplies'];
+const roomGlyph=['','M3 20V4h18v16M4 8h16M4 12h16M8 19l4-4 4 4','M3 20V4h18v16M4 8h16M4 12h16M8 15l4 4 4-4',
+  'M2 21h7v-5h6v-5h7M4 12l9-9m-7 0h7v7','M2 11h7v5h6v5h7M10 3l9 9m0-7v7h-7',
+  'M4 21V3h11v5M9 13h13m-5-5 5 5-5 5M15 18v3H4','M3 8h18v12H3zM8 8V4h8v4M3 13h18M11 12h2v3h-2z'];
 // City interaction IDs 32–61 index persistent supply slots, not the current
 // render window or the global obstacle array.
 const source=(st,i)=>i<32?st.obstacles[i]:st.layout.lockers[i-32];
@@ -60,6 +64,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
   };
   function use(i){
     const s=state(),old=s.field;
+    if(old.floor&&i>=6)return say('Use throwables at street level');
     if(!old.bag[i])return say(catalog[i][0]+' · empty');
     if(i===0&&s.hp>=s.maxHp&&!s.exposure)return say('Health full');
     if(i===1&&old.armor>=75)return say('Armor full');
@@ -95,7 +100,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
       content=`<div class="kit-body"><section><div class="kit-tools"><button data-filter>${['All items','In pack','Usable'][filter]} ▾</button><button data-sort>${['By type','By rarity','By weight'][sort]} ▾</button></div>
         <div class="kit-grid">${visible.map(i=>`<button data-item="${i}" class="tier${catalog[i][2]} ${bag[i]?'':'empty'}" aria-pressed="${i===selected}">${glyph(i)}<span>${catalog[i][0]}</span><em>${bag[i]}</em></button>`).join('')||'<p>Search a vehicle or crate.</p>'}</div></section>
         <aside class="tier${tier}"><small>${['STANDARD','SPECIAL','RARE'][tier]}   /   ${(wt*.1).toFixed(1)} kg</small><strong>${name}</strong><p>${description}</p>
-        <div><button data-use ${bag[selected]&&usable?'':'disabled'}>Use</button><button data-drop ${bag[selected]?'':'disabled'}>Discard</button></div>
+        <div><button data-use ${bag[selected]&&usable&&!(s.field.floor&&selected>=6)?'':'disabled'}>Use</button><button data-drop ${bag[selected]?'':'disabled'}>Discard</button></div>
         <small>DRAG OR TAP TO ASSIGN</small><div>${quick.map((i,k)=>`<button data-bind="${k}" title="${catalog[i][0]}" ${usable?'':'disabled'}>${k+1} ${glyph(i)} ×${bag[i]}</button>`).join('')}</div></aside></div>`;
     }
     const surge=s.canDrive?'<button data-surge>Surge</button>':'';
@@ -145,6 +150,18 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     if(slot)bind(+slot.dataset.bind);else if(moved)draw();
   };
   function interact(){
+    const task=state().field.roomAction;
+    if(task){
+      const old=state().field;
+      action(34,task);
+      const f=state().field;
+      if(task===6)say(f.caches===old.caches?'No space for this supply':
+        items.filter(k=>f.bag[k]>old.bag[k]).map(k=>'+1 '+catalog[k][0]).join('  ·  '));
+      else if(task===2&&old.doors===f.doors)say('Clear the doorway');
+      else if(f.floor!==old.floor)say(['Street level','Rooftop lookout','Shelter basement'][f.floor]);
+      return;
+    }
+    if(state().field.floor)return;
     if(nearby<0){atmosphere.togglePower();return}
     const i=nearby,old=state().field.bag;
     action(23,i);
@@ -195,7 +212,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     }
     for(let k=0;k<2;k++){
       const btn=quickButtons[k],item=quick[k],count=a.bag[item];
-      btn.hidden=!enabled||aiming||!count;
+      btn.hidden=!enabled||aiming||!count||!!a.floor&&item>=6;
       if(!btn.hidden&&btn.current!==item*256+count){
         btn.current=item*256+count;
         btn.innerHTML=glyph(item)+'<small>'+count+'</small>';
@@ -203,7 +220,7 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
       }
     }
     $('release').hidden=$('stow').hidden=!enabled||!aiming;
-    reload.hidden=aiming||!enabled||(!blade&&(!a.limited||!a.capacity));
+    reload.hidden=aiming||!enabled||(blade&&!!a.floor)||(!blade&&(!a.limited||!a.capacity));
     if(!reload.hidden){
       const p=blade?a.guardCd/1.05:a.reload/a.duration;
       label(reload,blade?(a.guard>0?'Guarding':(a.chain||0)+' / 3  ·  Guard'):(a.reload>0?'Reload  ':'')+a.rounds+' / '+a.reserve);
@@ -218,6 +235,16 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     place(st);
     active.length=0;nearby=-1;
     if(!enabled||lab)return;
+    if(st.field.roomAction||st.field.floor){
+      near.hidden=!st.field.roomAction;
+      const task=st.field.roomAction;
+      if(task&&near.dataset.room!==String(task)){
+        near.dataset.room=task;
+        near.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${roomGlyph[task]}"/></svg>${roomTasks[task]}`;
+      }
+      return;
+    }
+    if(near.hasAttribute('data-room'))near.removeAttribute('data-room');
     let best=Infinity;
     const count=Math.min(st.obstacles.length,32)+(st.layout?.lockers.length??0);
     for(let i=0;i<count;i++){

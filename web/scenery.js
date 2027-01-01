@@ -1,5 +1,5 @@
 // Metres, in simulation obstacle order. The window opening uses the sill height.
-export const coverHeights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4,1.2,1,4,4,4,3.2];
+export const coverHeights=[1.51,4.2,5.8,1.69,1.79,2.7,1.5,.9,2.3,1.4,1.2,1,4,4,4,3.2,4,1,4,1.05,4];
 
 // One baked field for contact shade, storm water and feathered tire wear.
 // R = incident light, G = water height. Reuses the asphalt normal map for

@@ -20,7 +20,7 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas}
     g.fillStyle='#fff1d0';g.font='900 90px sans-serif';g.fillText(name,188,104,756);
     for(let j=0;j<6;j++)g.fillRect(966,30+j*16,30,7);
   });
-  let supplies;
+  let supplies,roof;
   for(const o of obstacles){
     if(o.kind<10||o.kind>14)continue;
     const x=(o.x+o.w/2)/20,z=(o.y+o.h/2)/20,w=o.w/20,l=o.h/20;
@@ -74,9 +74,7 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas}
     if(o.kind===11){
       // Roof and floor span the two side entrances; there is no threshold
       // collider across either opening. Keep the floor above the road decals.
-      const slab=new T.Mesh(new T.BoxGeometry(9,.3,7.2),new T.MeshStandardMaterial({color:iron}));
-      slab.name='shop-roof';
-      slab.position.set(x,4.15,z+3.3);slab.castShadow=true;high.add(slab);
+      roof=ceiling(T,city,'shop-roof',iron,x,4.15,z+3.3,9,.3,7.2);
       upper(x,3.86,z,w,.28,l,steel);
       // Baked grout and contact shade avoid subpixel seams in overhead views.
       const tiles=canvas(640,512,(g,w,h)=>{
@@ -148,8 +146,23 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas}
   // This list omits street lamps. Use the unfiltered simulation slot for loot.
   let slot;
   return st=>{
+    roof?.(st);
     if(!supplies)return;
     slot??=st.obstacles.findIndex(o=>o.kind===14);
     supplies.visible=slot>=0&&slot<32&&!(st.field.opened>>>slot&1);
+  };
+}
+// Keep roofs outside the upper-wall batch: they fade independently as the
+// camera swaps between street and overhead, including a reversed transition.
+export function ceiling(T,parent,name,color,x,y,z,w,h,d){
+  const group=new T.Group(),mat=new T.MeshStandardMaterial({color});
+  const slab=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
+  slab.name=name;slab.castShadow=true;slab.position.set(x,y,z);
+  parent.add(group);group.add(slab);
+  return st=>{
+    group.visible=st.roofAlpha>0;
+    mat.opacity=st.roofAlpha;
+    mat.transparent=st.roofAlpha<1;
+    mat.depthWrite=!mat.transparent;
   };
 }
