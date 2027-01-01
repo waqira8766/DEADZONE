@@ -244,3 +244,5 @@ For each batch, test one representative model for scale, pivot, collision, rig c
 - Run the relevant tests in [the build guide](README.md), including browser smoke and multi-touch tests. Check camera changes, rotation, pause, resume and saved settings.
 - Package web and Android from the same revision. Check offline launch and upgrade from the previous save. Record physical-device tests separately from browser emulation.
 - Keep the previous working release available until the new one passes. Update this list with completed IDs, evidence and any remaining limitations.
+
+Build 1.11 progress on 040, 043, 044, 054 and 056 includes standard gamepad input, adjustable dead zones, alternate jump/roll bindings, optic and grip choices, automatic overhead pullback and segmented health. The gamepad test uses simulated input. Full remapping, physical controller verification, magazines and suppressors are still pending.

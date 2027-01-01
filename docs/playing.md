@@ -86,3 +86,7 @@ Open Armory and tap Explode to separate the weapon components. Drag to rotate an
 The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. Tap either option to equip it or remove it. Choices are stored locally per weapon. Arcade ammunition remains unlimited.
 
 Wide and Close pull back during dense encounters. Pinch to take manual zoom control. Reduced motion disables the automatic pullback. The health bar has ten segments. A warning appears at 25% health and the diamond shows damage reduction from armor. Exported profiles include saved optics and grips.
+
+## Standard gamepads
+
+Use the left stick to move. In overhead views, the right stick aims and fires. In ground views, use the right stick to look, LT to aim and RT to shoot. A jumps or dashes, B rolls or dashes, X crouches, Y switches weapon, LB changes camera, RB uses your skill and Start pauses. A, B and X select upgrades. Settings → Input lets you swap A and B during combat and adjust the stick dead zone. Run `node tools/gamepad.mjs` for simulated controller checks.

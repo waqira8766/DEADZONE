@@ -440,6 +440,7 @@ import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
 import {tactical} from './tactical.js';
 import {graph,teach} from './telemetry.js';
 import {tacticalInput} from './touch.js';
+import {controller} from './gamepad.js';
 import {armory} from './armory.js';
 import {fieldEffects} from './fieldfx.js';
 import {createBay} from './bay.js';
@@ -1159,8 +1160,9 @@ function doAction(kind, a1 = 0, a2 = 0) {
     playSfx(st.sfx1, st.sfx2); lastState = st; syncUI(st);
   }
 }
+const pad=controller(prefs,pov,setFocus);
 function getMoveVec() {
-  let mx = stickL.mx, my = stickL.my;
+  let mx = stickL.mx+pad.x, my = stickL.my+pad.y;
   if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
   if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
   if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
@@ -1937,6 +1939,7 @@ loadWasm().then(async (exports) => {
     let dt=Math.min(.15,elapsed);
     lastT = now;
     if(photo.active){photo.frame(dt);requestAnimationFrame(loop);return}
+    pad.poll(dt,lastState?.phase,paused,lab?.running||!!document.querySelector('dialog[open]'));
     fpsTimer += elapsed;
     if (fpsTimer >= 0.5) {
       const fps=fpsFrames/fpsTimer;
@@ -1971,7 +1974,7 @@ loadWasm().then(async (exports) => {
 
         if(pov.active)pov.look((Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.55,0);
         const [mx, my] = getMoveVec();
-        const pressed=mouseDown||stickR.firing||tapPending||trigger;
+        const pressed=pad.fire||mouseDown||stickR.firing||tapPending||trigger;
         let manualFire=(pressed?1:0)|(autoAttack?0:2);
         let slope=0;
         if(pov.active){
@@ -1980,6 +1983,7 @@ loadWasm().then(async (exports) => {
           aimAngle=aim.angle;slope=aim.slope;
         }else if(stickR.id===null&&(!tapPending||mouseDown))aimAngle=Math.atan2((mouseY-H*.5)/(closeCamera?.603:.79),mouseX-W*.5);
         if(!pov.active){
+          if(pad.angle!==null)aimAngle=pad.angle;
           const mark=mapControls.target(lastState);
           if(mark&&!pressed&&autoAttack){
             aimAngle=Math.atan2(mark.y-lastState.py,mark.x-lastState.px);

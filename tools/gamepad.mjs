@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {analog,controller} from '../web/gamepad.js';
+assert.deepEqual(analog(.05,.05,.16),[0,0]);
+assert.deepEqual(analog(0,-1,.16),[0,-1]);
+const actions=[],pad={mapping:'standard',buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,-1,1,0]};
+globalThis.document={getElementById:id=>({click:()=>actions.push(id)})};
+Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>[pad]}});
+const prefs={pad:true,deadzone:16},pov={active:false,look(){}};
+const state=controller(prefs,pov,v=>actions.push(v));
+state.poll(.02,1,false,false);
+assert.equal(state.y,-1);assert.equal(state.angle,0);assert.ok(state.fire);
+pov.active=true;pad.buttons[0].pressed=pad.buttons[6].pressed=true;
+state.poll(.02,1,false,false);state.poll(.02,1,false,false);
+state.poll(.02,1,false,true);
+assert.deepEqual(actions,[true,'jump',false]);assert.equal(state.y,0);
+prefs.padLayout='Alternate';pad.buttons[6].pressed=false;
+state.poll(.02,1,false,false);assert.equal(actions.at(-1),'btn-dash');
+console.log('PASS');

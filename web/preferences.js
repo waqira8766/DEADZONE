@@ -3,7 +3,7 @@ import {switchLayout} from './layout.js';
 const $=id=>document.getElementById(id);
 const root=document.documentElement;
 const defaults={
-  opacity:100,hudSize:100,display:'Full',palette:'Standard',contrast:false,
+  pad:true,padLayout:"Standard",deadzone:16,opacity:100,hudSize:100,display:'Full',palette:'Standard',contrast:false,
   shake:100,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,haptics:false,
   master:90,ambience:70,effects:100,scale:100,shadow:'Auto',particles:'Auto',battery:false,
   fps:'60',monitor:false,tips:false,cross:'Classic',reticle:'Mint',fov:0,
@@ -104,6 +104,12 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
     b.onclick=handler;group(page).append(b);return b;
   }
   field('Input','profile','Layout slot',['Standard','Precision','Custom']);
+  field('Input','pad','Gamepad');
+  field('Input','padLayout','A / B actions',['Standard','Alternate']);
+  field('Input','deadzone','Stick dead zone',[5,40,1]);
+  const guide=document.createElement('p');
+  guide.textContent='Standard A jumps, B rolls. Alternate swaps A and B. X crouches, Y swaps weapons, LB changes camera, RB activates skill, LT aims and RT fires. Start pauses. Pick upgrades with A, B or X.';
+  group('Input').append(guide);
   field('Input','tips','Show camera tips');
   field('Input','haptics','Vibrate on damage');
   if(!navigator.vibrate){$('pref-haptics').disabled=true;$('pref-haptics').previousElementSibling.textContent='Vibration unavailable'}
