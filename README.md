@@ -2,6 +2,8 @@
 
 **1.12.0** · Browser and Android · Single player
 
+**[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Download Android APK and web build](https://github.com/waqira8766/DEADZONE/releases/latest)
+
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 
 ![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
@@ -41,6 +43,10 @@ Run the relevant command from the repository root. Generated packages go in the 
 - `bash tools/package-android.sh` packages current web assets and signs dist/DEADZONE.apk with the local development key. Run the build first after simulation changes.
 - `python3 tools/package-web.py` refreshes web/sw.js and the offline archive after changes to web assets.
 - `node tools/export-arms.mjs /path/to/three/examples/jsm/exporters/GLTFExporter.js` writes individual GLBs under dist/armory. The export was tested with Node 22 and Three.js 0.180.0 for the exporter. The browser uses the vendored renderer.
+
+### Publish
+
+Changes to the web client or web packaging on `main` trigger [GitHub Pages](.github/workflows/pages.yml). The workflow rebuilds the offline archive, checks the committed service worker and publishes the extracted game. After changing Blood code, rebuild and commit `web/game.wasm` and `web/sw.js` with the simulation sources. Tagged releases carry the signed development APK and downloadable archives.
 
 ## Browser checks
 
