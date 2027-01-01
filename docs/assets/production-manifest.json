@@ -259,7 +259,7 @@
     {
       "id": "036",
       "title": "Add prone movement and clearance checks before standing.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "survivor turnarounds/rig motion"
     },
     {
@@ -283,37 +283,37 @@
     {
       "id": "040",
       "title": "Add controller support with remapping, dead zones and correct button prompts.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "none: gamepad"
     },
     {
       "id": "041",
       "title": "Introduce an optional magazine and reserve-ammo system while preserving arcade play.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "firearm models"
     },
     {
       "id": "042",
       "title": "Animate reloads, interruptions and ammunition counters for each weapon family.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "firearm models,ammo-counter"
     },
     {
       "id": "043",
       "title": "Add recoil recovery, weapon weight, sway and scoped handling.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "firearm models"
     },
     {
       "id": "044",
       "title": "Add attachment slots for sights, suppressors, magazines and grips.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "weapon attachments"
     },
     {
       "id": "045",
       "title": "Tune thin-cover penetration by material, projectile and remaining energy.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "concrete-family,rusted-metal-family"
     },
     {
@@ -325,19 +325,19 @@
     {
       "id": "047",
       "title": "Add throwable grenades and incendiaries with trajectory previews.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "grenade/fire VFX atlases"
     },
     {
       "id": "048",
       "title": "Add katana combos, timed blocks, parries and contextual finishers.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "melee weapon models"
     },
     {
       "id": "049",
       "title": "Add hit confirmation, directional damage, shell ejection and nearby muzzle lighting.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "muzzle-flash-atlas,shell-casing-atlas,blood-impact-atlas"
     },
     {
@@ -373,13 +373,13 @@
     {
       "id": "055",
       "title": "Add a radial weapon wheel, ability cooldown rings and quick item slots.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "radial-weapon-wheel,ability-cooldown-rings"
     },
     {
       "id": "056",
       "title": "Add segmented health, armor, proximity arrows and a circular tactical radar.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "tactical-radar-frame,proximity-arrow-set"
     },
     {
@@ -391,13 +391,13 @@
     {
       "id": "058",
       "title": "Add directional dash trails, readable attack zones and elite markers.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "dash-trail-atlas,attack-zone-markers,elite-marker-set"
     },
     {
       "id": "059",
       "title": "Pool enemies and effects, instance distant crowds and reduce distant animation work.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "infected far LOD and cards"
     },
     {
@@ -409,55 +409,55 @@
     {
       "id": "061",
       "title": "Build a shared fusion recipe system with previews, unlock conditions and save support.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "weapon evolution models"
     },
     {
       "id": "062",
       "title": "Combine katana and lightning into Thunder Blade with a spinning chain attack.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-thunder-blade"
     },
     {
       "id": "063",
       "title": "Combine shotgun and fire into Dragon’s Breath with burning pellets.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-dragons-breath"
     },
     {
       "id": "064",
       "title": "Combine sniper and railgun into Hyper Rail with aligned pierce hits.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-hyper-rail"
     },
     {
       "id": "065",
       "title": "Combine drone and flamethrower into Inferno Swarm with target spacing.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-inferno-swarm"
     },
     {
       "id": "066",
       "title": "Combine frost lance and grenade into Blizzard Bomb with freeze and shatter.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-blizzard-bomb"
     },
     {
       "id": "067",
       "title": "Combine minigun and electricity into Tesla Cannon with chained arcs.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-tesla-cannon"
     },
     {
       "id": "068",
       "title": "Combine harpoon and explosives into Detonator Spear with delayed blasts.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-detonator-spear"
     },
     {
       "id": "069",
       "title": "Combine pistol and katana into Gunblade with alternating ranged and melee hits.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "evo-gunblade"
     },
     {
@@ -469,13 +469,13 @@
     {
       "id": "071",
       "title": "Let infected investigate sound, light and blood trails with limited memory.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "infected turnarounds and rigged figures"
     },
     {
       "id": "072",
       "title": "Add flanking, surrounding and stampede behaviors with room to escape.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "infected turnarounds and rigged figures"
     },
     {
@@ -505,19 +505,19 @@
     {
       "id": "077",
       "title": "Build multi-stage bosses with telegraphed attacks and skippable entrances.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "boss rigs and turnarounds"
     },
     {
       "id": "078",
       "title": "Build an encounter director with adjustable pressure and recovery periods.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "none: encounter director"
     },
     {
       "id": "079",
       "title": "Prototype adaptive mutants with visible weaknesses and counters.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "mutant bosses and weakpoint materials"
     },
     {
@@ -547,19 +547,19 @@
     {
       "id": "084",
       "title": "Add a day and night cycle with local power switches and working flashlights.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "foliage-family,tree props"
     },
     {
       "id": "085",
       "title": "Connect storms, rain and fog to visibility, movement and enemy behavior.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "asphalt-family,water-puddle-family,rain/fog atlases"
     },
     {
       "id": "086",
       "title": "Improve contact shadows, wet streets, puddles and light shafts with quality tiers.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "texture families and lighting VFX"
     },
     {
@@ -589,19 +589,19 @@
     {
       "id": "091",
       "title": "Create a shared item catalog with rarity, weight, stacking and icons.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "loot-prop catalog and loot-rarity-icons"
     },
     {
       "id": "092",
       "title": "Add searchable lockers, vehicles and crates with seeded loot.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "field-supply-locker,medical-trauma-case,loot props"
     },
     {
       "id": "093",
       "title": "Build a drag-and-drop backpack with sorting, filtering, quick equip and discard.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "loot props,equipment slot icons"
     },
     {
@@ -631,7 +631,7 @@
     {
       "id": "098",
       "title": "Prototype an infection meter with temporary powers, risk and treatment.",
-      "state": "unmet",
+      "state": "done",
       "asset_slots": "infection VFX/UI meter art"
     },
     {

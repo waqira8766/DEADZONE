@@ -20,6 +20,15 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 | Jump or climb in 3D | JUMP near a ledge becomes CLIMB | Space |
 | Crouch or slide in 3D | Tap CROUCH, or SLIDE while sprinting | X |
 | Roll in 3D | ROLL | Shift |
+| Crawl or rise | Hold the stance button | N |
+| Field kit | Backpack icon | B |
+| Weapon wheel | Hold the weapon strip with multiple weapons | Tab |
+| Search a supply or switch a nearby lamp | Context button | G |
+| Flashlight | Lamp in Field kit | F |
+| Reload or guard | Ammo counter or Guard | R |
+| Quick use | Tap an assigned item | 1 or 2 |
+| Throw a prepared item | Throw or Cancel | T or G to release, R or Esc to cancel |
+| Trigger Surge | Surge at 40% exposure | I |
 | Change held weapon | Tap the weapon strip | Q |
 | Use charged skill | Skill button | E |
 | Choose upgrade | Tap a card | 1–3 |
@@ -59,6 +68,26 @@ Tap Rank in the hangar to view your local profile. Every finished run awards 2 X
 
 The match report includes a grade, loot, weapon breakdown and event timeline. Extraction earns S. Three districts or 300 kills earn A. One district or 100 kills earn B. 25 kills earn C. Shorter attempts earn D. The last 20 reports are kept locally. Replay shows nearby threats and shots during roughly the final eight seconds of your last district. Drag the slider to inspect a moment before redeploying. The replay clears on reload or redeployment.
 
+## Scavenging and survival
+
+Look for gold markers above vehicles and supplies. The green metal locker carries a plate. The trauma case sits on a crate. Search close to the marked object. Loot is seeded per run and each container can be searched once per district. The **Field kit** pauses play while you sort, filter, use, discard or assign items to two quick slots. Drag an item onto a slot or tap the item and then the slot. Pack capacity is 8 kg.
+
+Build a dressing from two cloth or a plate from three scrap. A frag grenade costs two scrap and one cloth. A firebomb uses two cloth. Selecting a throwable previews the arc. Aim before releasing. Moving through a roll, mantle or slide cancels treatment. A dressing restores 42 HP and removes up to 60 exposure after 1.25 seconds. A plate adds 35 armor after 0.9 seconds, up to 75.
+
+A bite that gets through your armor raises exposure by 20. At 40, **Surge** trades 25 more exposure for five seconds of 35% extra damage and 12% extra movement speed. After activation, wait 20 seconds to use it again. At 80 or higher, incoming melee damage rises 15%. After ten seconds without exposure, the meter falls by two points per second. Use a dressing even at full health if the risk is too high.
+
+In the dark, switch off your flashlight and crouch to make yourself harder to see. Gunfire and wounds can still give you away. An elite that adapts to repeated bursts shows an armor marker. Change weapons or dash close to break its shell, then attack during the exposed window.
+
+## Weapon combinations
+
+Open **Field kit → Fusions** to see all eight recipes. Acquire both weapons and raise either to level two. No items are consumed. A green line on an upgrade card indicates progress or activation. Discoveries transfer with your profile. Each run starts with a fresh loadout. Fusion damage appears in the kit and at the end of the run. The weapon breakdown already includes it.
+
+With the katana drawn, face an attacker and guard just before contact. The first 0.18 seconds can parry an incoming blow and prime the third cut. The third cut finishes weakened non-boss enemies in front of you if the path is clear. Explosions and the laser barrier bypass guard.
+
+## Last flight
+
+At a qualifying extraction, bank the run immediately or take the optional recorder job. Secure the black box for 2.5 seconds, then hold the landing pad for six seconds. Both stages share a 30-second clock. Watch the warning circles and move around inside the zone. Kills add to the bonus. Surviving the timeout still extracts you, but the recorder bonus is lost. Death follows the active contract rules.
+
 ## Special contracts
 
 Open **Districts → Boss Rush / Last Stand / Daily**. Your survivor and current kit carry over. You can try any handheld by selecting Free Run before starting a contract. Campaign unlocks stay separate.
@@ -83,10 +112,10 @@ Open Rank → Saves on the original link. Choose Export to download a JSON file,
 
 Open Armory and tap Explode to separate the weapon components. Drag to rotate and pinch to inspect them. Tap Assemble to return the pieces. The path below the preview shows the level-five weapon, required passive and resulting evolution. Tap Standard to preview the evolved form.
 
-The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. Tap either option to equip it or remove it. Choices are stored locally per weapon. Arcade ammunition remains unlimited.
+The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. The extended magazine adds 50% capacity and takes 15% longer to reload. The suppressor softens gunfire, adds 8% projectile damage and reduces projectile lifetime by 10%. The four choices are saved per firearm. Enable **Settings → Input → Magazines on next hangar deployment** for limited ammunition. The default arcade setting keeps ammunition unlimited. Rolling, sliding or mantling interrupts a reload.
 
 Wide and Close pull back during dense encounters. Pinch to take manual zoom control. Reduced motion disables the automatic pullback. The health bar has ten segments. A warning appears at 25% health and the diamond shows damage reduction from armor. Exported profiles include saved optics and grips.
 
 ## Standard gamepads
 
-Use the left stick to move. In overhead views, the right stick aims and fires. In ground views, use the right stick to look, LT to aim and RT to shoot. A jumps or dashes, B rolls or dashes, X crouches, Y switches weapon, LB changes camera, RB uses your skill and Start pauses. A, B and X select upgrades. Settings → Input lets you swap A and B during combat and adjust the stick dead zone. Run `node tools/gamepad.mjs` for simulated controller checks.
+Use the left stick to move. In overhead views, the right stick aims and fires. In ground views, use the right stick to look, LT to aim and RT to shoot. A jumps or dashes, B rolls or dashes, X crouches, Y switches weapon, LB changes camera, RB uses your skill and Start pauses. A, B and X select upgrades. View opens the kit, the left stick button toggles prone and the right stick button switches the flashlight. D-pad up searches or throws and down reloads, guards or cancels. Left and right use quick slots. In the kit, move between controls with the D-pad, A confirms and B closes. During extraction A leaves, X takes the recorder job when offered and Y continues when available. Settings → Input lets you remap 16 gameplay buttons and adjust the stick dead zone. Menu inputs retain their standard bindings. Run `node tools/gamepad.mjs` for simulated controller checks.

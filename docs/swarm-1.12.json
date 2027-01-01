@@ -1,0 +1,226 @@
+{
+  "seed": 1729,
+  "warmup": 120,
+  "samples": 600,
+  "node": "v22.23.5",
+  "wasmSHA256": "32384ac4f6c9afbeaadaf2847f87deb03b0e004156350a50813ebb28e48558a5",
+  "statistics": "Median of five process runs for medianMs and p95Ms. Peak is the worst sample across all runs.",
+  "results": [
+    {
+      "enemies": 50,
+      "medianMs": 0.067,
+      "p95Ms": 0.093,
+      "peakMs": 16.472
+    },
+    {
+      "enemies": 100,
+      "medianMs": 0.14,
+      "p95Ms": 0.444,
+      "peakMs": 9.592
+    },
+    {
+      "enemies": 200,
+      "medianMs": 0.279,
+      "p95Ms": 2.599,
+      "peakMs": 23.411
+    },
+    {
+      "enemies": 500,
+      "medianMs": 0.898,
+      "p95Ms": 3.231,
+      "peakMs": 18.443
+    }
+  ],
+  "runs": [
+    [
+      {
+        "enemies": 50,
+        "medianMs": 0.067,
+        "p95Ms": 0.089,
+        "peakMs": 9.875,
+        "finalFrameBytes": 3196,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 100,
+        "medianMs": 0.126,
+        "p95Ms": 0.453,
+        "peakMs": 9.206,
+        "finalFrameBytes": 4896,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 200,
+        "medianMs": 0.276,
+        "p95Ms": 3.174,
+        "peakMs": 23.411,
+        "finalFrameBytes": 8296,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      },
+      {
+        "enemies": 500,
+        "medianMs": 0.847,
+        "p95Ms": 1.164,
+        "peakMs": 4.284,
+        "finalFrameBytes": 18496,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      }
+    ],
+    [
+      {
+        "enemies": 50,
+        "medianMs": 0.066,
+        "p95Ms": 0.096,
+        "peakMs": 16.472,
+        "finalFrameBytes": 3196,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 100,
+        "medianMs": 0.14,
+        "p95Ms": 0.444,
+        "peakMs": 8.274,
+        "finalFrameBytes": 4896,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 200,
+        "medianMs": 0.282,
+        "p95Ms": 3.334,
+        "peakMs": 6.475,
+        "finalFrameBytes": 8296,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      },
+      {
+        "enemies": 500,
+        "medianMs": 0.898,
+        "p95Ms": 1.335,
+        "peakMs": 9.295,
+        "finalFrameBytes": 18496,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      }
+    ],
+    [
+      {
+        "enemies": 50,
+        "medianMs": 0.072,
+        "p95Ms": 0.093,
+        "peakMs": 6.12,
+        "finalFrameBytes": 3196,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 100,
+        "medianMs": 0.121,
+        "p95Ms": 0.24,
+        "peakMs": 5.418,
+        "finalFrameBytes": 4896,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 200,
+        "medianMs": 0.279,
+        "p95Ms": 0.485,
+        "peakMs": 1.652,
+        "finalFrameBytes": 8296,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      },
+      {
+        "enemies": 500,
+        "medianMs": 0.869,
+        "p95Ms": 3.498,
+        "peakMs": 12.311,
+        "finalFrameBytes": 18496,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      }
+    ],
+    [
+      {
+        "enemies": 50,
+        "medianMs": 0.066,
+        "p95Ms": 0.082,
+        "peakMs": 9.168,
+        "finalFrameBytes": 3196,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 100,
+        "medianMs": 0.147,
+        "p95Ms": 0.19,
+        "peakMs": 6.353,
+        "finalFrameBytes": 4896,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 200,
+        "medianMs": 0.299,
+        "p95Ms": 0.675,
+        "peakMs": 9.274,
+        "finalFrameBytes": 8296,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      },
+      {
+        "enemies": 500,
+        "medianMs": 0.914,
+        "p95Ms": 3.231,
+        "peakMs": 9.979,
+        "finalFrameBytes": 18496,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      }
+    ],
+    [
+      {
+        "enemies": 50,
+        "medianMs": 0.067,
+        "p95Ms": 0.106,
+        "peakMs": 7.305,
+        "finalFrameBytes": 3196,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 100,
+        "medianMs": 0.149,
+        "p95Ms": 0.449,
+        "peakMs": 9.592,
+        "finalFrameBytes": 4896,
+        "initialMiB": 1.125,
+        "finalMiB": 1.125
+      },
+      {
+        "enemies": 200,
+        "medianMs": 0.279,
+        "p95Ms": 2.599,
+        "peakMs": 11.341,
+        "finalFrameBytes": 8296,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      },
+      {
+        "enemies": 500,
+        "medianMs": 0.922,
+        "p95Ms": 6.019,
+        "peakMs": 18.443,
+        "finalFrameBytes": 18496,
+        "initialMiB": 1.1875,
+        "finalMiB": 1.1875
+      }
+    ]
+  ]
+}

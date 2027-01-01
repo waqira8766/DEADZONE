@@ -1,12 +1,14 @@
 # DEADZONE • Extraction
 
-**1.11** · Browser and Android · Single player
+**1.12.0** · Browser and Android · Single player
 
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 
-![Third person view in Quarantine Market with a Harpoon and the mobile controls](docs/market.jpg)
+![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
 
-[Field guide](docs/playing.md) · [Roadmap](List.md) · [Performance baseline](docs/performance.md) · [Contributing](CONTRIBUTING.md)
+Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Magazines are optional. Progress from 1.11 is supported.
+
+[Field guide](docs/playing.md) · [Roadmap](List.md) · [Performance baseline](docs/performance.md) · [Production notes](docs/ecosystem.md) · [Asset manifest](docs/assets/production-index.md) · [Contributing](CONTRIBUTING.md)
 
 ## Run locally
 
@@ -45,6 +47,15 @@ Run the relevant command from the repository root. Generated packages go in the 
 With the web directory served locally, run `node tools/smoke.cjs http://127.0.0.1:8765/`. Set `PLAYWRIGHT_CORE` to the installed Playwright Core package directory and `CHROME_BINARY` to the Chromium executable if they are outside the default locations. The test opens all nine maps, checks weapon IDs and traversal, and verifies the hangar controls at five viewport sizes. The test page injects a fixed clock for reproducible movement. Run `node tools/touch.cjs` with the same server and browser settings to check layout editing, multi-touch aiming, sprint lock, camera changes and canceled gestures.
 
 The same arguments work with `tools/movement.cjs` for stance and gestures, `tools/records.cjs` for reports and save persistence, `tools/atlas.cjs` for map planning, `tools/contracts.cjs` for mission selection and banking, and `tools/photo.cjs` for sandbox and camera capture.
+
+Additional checks use the same local URL.
+
+- `tools/fieldkit.cjs` covers search, reloads, inventory, quick slots, the recipe catalog, Surge and portrait control clearance.
+- `tools/views.cjs` captures the working props, five districts and a skippable boss intro. The extraction menu uses a test frame.
+- `tools/offline.cjs` checks installation, offline reload and deployment. Regenerate the worker after editing web files.
+- `node tools/fusions.mjs` checks the eight weapon pairs against Blood, upgrade hints, discovery bits and damage reporting.
+- `python3 tools/verify-release.py` compares the APK payload, web archive, offline hashes and current web files.
+- `node tools/swarm.mjs` measures the simulation and frame encoding without WebGL. See [the performance notes](docs/performance.md).
 
 ## Models
 

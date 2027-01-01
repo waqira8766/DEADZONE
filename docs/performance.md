@@ -45,3 +45,18 @@ Two consecutive passes through all nine districts completed. The second pass pea
 | Full | 2048 / 1024 | 4 | 20 / 8 | 22 | 42 / 110 / 760 |
 
 Use `node tools/memory.cjs http://127.0.0.1:8765/` with the browser setup in the README. The test loads all nine districts five times with a fixed six-walker setup. On Chromium with SwiftShader at 640 × 360, passes three through five returned the same counts for each district. Geometries ranged from 79 to 91, textures from 57 to 58, and WebAssembly memory stayed at 1,179,648 bytes. This checks renderer resources and linear memory. It does not measure native Android heap usage or total GPU memory.
+
+## 1.12 swarm and rendering checks
+
+The [raw measurements](swarm-1.12.json) include the WASM hash and five separate Node 22 processes on a shared Linux host, while browser checks ran in parallel. Each process ran `node tools/swarm.mjs` with seed 1729. Each population had a 120-tick warmup followed by 600 measured calls. The first two columns of timings report the median of each run's statistic. Peak is the slowest individual call in all five processes.
+
+| Infected | Median tick, ms | 95th percentile, ms | Peak, ms |
+|---:|---:|---:|---:|
+| 50 | 0.067 | 0.093 | 16.472 |
+| 100 | 0.140 | 0.444 | 9.592 |
+| 200 | 0.279 | 2.599 | 23.411 |
+| 500 | 0.898 | 3.231 | 18.443 |
+
+Times include simulation and binary frame encoding. They exclude JavaScript decoding, animation, GPU uploads, drawing, audio and display scheduling. The host showed occasional long stalls. Keep the normal horde ceiling and device-specific rig budgets. The arena's 500-enemy stress case is unsuitable as a phone performance target without hardware measurements.
+
+The Chromium memory check cycled all nine districts five times. In the warm passes the scene used 107–123 geometries, 68–70 textures and 1,179,648 bytes of WASM linear memory. Counts depend on which rigs have finished decoding. Android system memory and sustained Adreno frame pacing still require device testing.

@@ -4,7 +4,7 @@
 
 **Build 1.7** · [Performance report and reproduction steps](docs/performance.md)
 
-Arena reset, four camera replays and synthetic frame scheduling were exercised in Chromium. The touch check passed after correcting canceled movement. The hardware checks remain open. Device access is required for sustained display targets, vibration, gyroscope calibration and Android recovery. Use the existing models for development. The owner handles new GLBs.
+Arena reset, four camera replays and synthetic frame scheduling were exercised in Chromium. The touch check passed after correcting canceled movement. The hardware checks remain open. Device access is required for sustained display targets, vibration, gyroscope calibration and Android recovery. Use the existing models for development. See the latest asset production notes below.
 
 **Build 1.7.1** · Native tests and Chromium checks passed for crouch, slide, stamina recovery, simultaneous twin sticks, rotation, zoom and target toggling. The layout test also covers touch cancellation, sprint lock and saved controls.
 
@@ -15,6 +15,22 @@ Arena reset, four camera replays and synthetic frame scheduling were exercised i
 **Build 1.10** · The renderer memory check passed across five loops of all nine districts. See [device budgets](docs/performance.md). Chromium accepted a versioned profile, rejected unknown keys and restored the previous balance after undo. The checkpoint covers persistent progress before deployment. It cannot resume a fight in progress.
 
 **Build 1.11** · Chromium tested the carbine workbench, exploded assembly, optic and grip toggles, local persistence and evolution path. Ammunition, suppressors and extended magazines remain open.
+
+## Build 1.12 · 75 of 120 complete
+
+The [field guide](docs/playing.md) covers the new controls. The Blood test suite passed 92 of 92 cases. The [asset index](docs/assets/production-index.md) tracks the two new props, the landing pad render and outstanding model work.
+
+| IDs completed | Evidence |
+|---|---|
+| 036, 040 | Prone clearance and recovery tests, portrait and landscape controls, simulated controller remapping and saved configuration. |
+| 041–045, 047–049 | Field kit and ballistics tests, four workbench parts, limited and arcade ammunition, combat feedback, sword guard, counters and finishers. |
+| 055–056, 058–059 | Quick slots, wheel, radar, directional warnings, instanced crowds and bounded rig pools. The renderer check cycles all nine districts five times. |
+| 061–069 | Eight two-weapon recipes, saved discoveries, activation previews, attribution and effect tests. |
+| 071–072, 077–079 | Senses, coordinated flanks, recovery, elite defenses, boss telegraphs and skippable introductions. |
+| 084–086 | Daylight, rain, fog, power, flashlight, visibility, traction and wet-road rendering. See [runtime notes](docs/ecosystem.md). |
+| 091–093, 098 | Search and crafting, sorting and quick use, plate fitting, exposure thresholds, Surge and treatment interrupts. |
+
+Partial work includes 031 (gyro controls need hardware checks), 060 (server [simulation results](docs/swarm-1.12.json) only), 088–089 (footsteps and local reflections), 094 (plates) and 095 (crafting). Keep these open. Physical controller and Adreno verification are still outstanding.
 
 ## How to use this list
 
@@ -95,25 +111,25 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [x] 033 · Add adjustable field of view and customizable crosshairs.
 - [x] 034 · Implement crouching with matching camera height, hitboxes and animation.
 - [x] 035 · Add a sprint-to-slide transition with momentum and a recovery delay.
-- [ ] 036 · Add prone movement and clearance checks before standing.
+- [x] 036 · Add prone movement and clearance checks before standing.
 - [x] 037 · Add tactical stamina and tune sprint lock, rolls and recovery together.
 - [ ] 038 · Extend mantling to fences and windows with safe landing checks.
 - [ ] 039 · Add left and right cover leaning with muzzle obstruction checks.
-- [ ] 040 · Add controller support with remapping, dead zones and correct button prompts.
+- [x] 040 · Add controller support with remapping, dead zones and correct button prompts.
 
 **Phase check** — Traverse the test course in both ground views and switch cameras without stuck input.
 
 ## 5. Combat and weapon handling
 
-- [ ] 041 · Introduce an optional magazine and reserve-ammo system while preserving arcade play.
-- [ ] 042 · Animate reloads, interruptions and ammunition counters for each weapon family.
-- [ ] 043 · Add recoil recovery, weapon weight, sway and scoped handling.
-- [ ] 044 · Add attachment slots for sights, suppressors, magazines and grips.
-- [ ] 045 · Tune thin-cover penetration by material, projectile and remaining energy.
+- [x] 041 · Introduce an optional magazine and reserve-ammo system while preserving arcade play.
+- [x] 042 · Animate reloads, interruptions and ammunition counters for each weapon family.
+- [x] 043 · Add recoil recovery, weapon weight, sway and scoped handling.
+- [x] 044 · Add attachment slots for sights, suppressors, magazines and grips.
+- [x] 045 · Tune thin-cover penetration by material, projectile and remaining energy.
 - [ ] 046 · Add dual pistols with separate muzzle points and alternating shots.
-- [ ] 047 · Add throwable grenades and incendiaries with trajectory previews.
-- [ ] 048 · Add katana combos, timed blocks, parries and contextual finishers.
-- [ ] 049 · Add hit confirmation, directional damage, shell ejection and nearby muzzle lighting.
+- [x] 047 · Add throwable grenades and incendiaries with trajectory previews.
+- [x] 048 · Add katana combos, timed blocks, parries and contextual finishers.
+- [x] 049 · Add hit confirmation, directional damage, shell ejection and nearby muzzle lighting.
 - [ ] 050 · Add inspection, healing and maintenance animations with interrupt rules.
 
 **Phase check** — Make every weapon usable in manual and automatic fire across the four cameras.
@@ -124,41 +140,41 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [x] 052 · Add tap-to-mark targeting with clear lock and release feedback.
 - [x] 053 · Add pinch zoom and two-finger rotation without stealing joystick touches.
 - [ ] 054 · Fade buildings that obscure the player and pull back during large encounters.
-- [ ] 055 · Add a radial weapon wheel, ability cooldown rings and quick item slots.
-- [ ] 056 · Add segmented health, armor, proximity arrows and a circular tactical radar.
+- [x] 055 · Add a radial weapon wheel, ability cooldown rings and quick item slots.
+- [x] 056 · Add segmented health, armor, proximity arrows and a circular tactical radar.
 - [x] 057 · Add configurable damage numbers, streaks and a live damage-per-second readout.
-- [ ] 058 · Add directional dash trails, readable attack zones and elite markers.
-- [ ] 059 · Pool enemies and effects, instance distant crowds and reduce distant animation work.
+- [x] 058 · Add directional dash trails, readable attack zones and elite markers.
+- [x] 059 · Pool enemies and effects, instance distant crowds and reduce distant animation work.
 - [ ] 060 · Benchmark 50, 100, 200 and 500 enemies. Choose a stable cap per device.
 
 **Phase check** — Play Wide and Close with manual aim, auto aim and independent movement during a swarm.
 
 ## 7. Weapon fusion and abilities
 
-- [ ] 061 · Build a shared fusion recipe system with previews, unlock conditions and save support.
-- [ ] 062 · Combine katana and lightning into Thunder Blade with a spinning chain attack.
-- [ ] 063 · Combine shotgun and fire into Dragon’s Breath with burning pellets.
-- [ ] 064 · Combine sniper and railgun into Hyper Rail with aligned pierce hits.
-- [ ] 065 · Combine drone and flamethrower into Inferno Swarm with target spacing.
-- [ ] 066 · Combine frost lance and grenade into Blizzard Bomb with freeze and shatter.
-- [ ] 067 · Combine minigun and electricity into Tesla Cannon with chained arcs.
-- [ ] 068 · Combine harpoon and explosives into Detonator Spear with delayed blasts.
-- [ ] 069 · Combine pistol and katana into Gunblade with alternating ranged and melee hits.
+- [x] 061 · Build a shared fusion recipe system with previews, unlock conditions and save support.
+- [x] 062 · Combine katana and lightning into Thunder Blade with a spinning chain attack.
+- [x] 063 · Combine shotgun and fire into Dragon’s Breath with burning pellets.
+- [x] 064 · Combine sniper and railgun into Hyper Rail with aligned pierce hits.
+- [x] 065 · Combine drone and flamethrower into Inferno Swarm with target spacing.
+- [x] 066 · Combine frost lance and grenade into Blizzard Bomb with freeze and shatter.
+- [x] 067 · Combine minigun and electricity into Tesla Cannon with chained arcs.
+- [x] 068 · Combine harpoon and explosives into Detonator Spear with delayed blasts.
+- [x] 069 · Combine pistol and katana into Gunblade with alternating ranged and melee hits.
 - [ ] 070 · Prototype gravity wells, orbital strikes and ricochets with limits on overlapping effects.
 
 **Phase check** — Every recipe shows its ingredients, result and damage contribution in a run.
 
 ## 8. Infected and bosses
 
-- [ ] 071 · Let infected investigate sound, light and blood trails with limited memory.
-- [ ] 072 · Add flanking, surrounding and stampede behaviors with room to escape.
+- [x] 071 · Let infected investigate sound, light and blood trails with limited memory.
+- [x] 072 · Add flanking, surrounding and stampede behaviors with room to escape.
 - [ ] 073 · Teach enemies to climb selected obstacles and break marked doors and windows.
 - [ ] 074 · Add crawlers, vehicle ambushes and underground spawns.
 - [ ] 075 · Add grabs with accessible escape inputs and recovery protection.
 - [ ] 076 · Add destructible nests, elite modifiers and night-only infected.
-- [ ] 077 · Build multi-stage bosses with telegraphed attacks and skippable entrances.
-- [ ] 078 · Build an encounter director with adjustable pressure and recovery periods.
-- [ ] 079 · Prototype adaptive mutants with visible weaknesses and counters.
+- [x] 077 · Build multi-stage bosses with telegraphed attacks and skippable entrances.
+- [x] 078 · Build an encounter director with adjustable pressure and recovery periods.
+- [x] 079 · Prototype adaptive mutants with visible weaknesses and counters.
 - [ ] 080 · Let a surviving rival return with persistent scars and altered attack patterns.
 
 **Phase check** — Survive an encounter using stealth, cover and readable attack cues.
@@ -168,9 +184,9 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [ ] 081 · Build a modular kit for enterable buildings, stairs, rooftops and basements.
 - [ ] 082 · Create a connected supermarket, hospital, military checkpoint and subway route.
 - [ ] 083 · Stream district sections, share materials and unload distant assets.
-- [ ] 084 · Add a day and night cycle with local power switches and working flashlights.
-- [ ] 085 · Connect storms, rain and fog to visibility, movement and enemy behavior.
-- [ ] 086 · Improve contact shadows, wet streets, puddles and light shafts with quality tiers.
+- [x] 084 · Add a day and night cycle with local power switches and working flashlights.
+- [x] 085 · Connect storms, rain and fog to visibility, movement and enemy behavior.
+- [x] 086 · Improve contact shadows, wet streets, puddles and light shafts with quality tiers.
 - [ ] 087 · Add destructible furniture, movable barrels, spreading fires and breakable crossings.
 - [ ] 088 · Add terrain-aware footsteps, foot placement, landing reactions and camera bob.
 - [ ] 089 · Add spatial audio, indoor reverb and transitions between rooms and streets.
@@ -180,14 +196,14 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 
 ## 10. Loot, survival and progression
 
-- [ ] 091 · Create a shared item catalog with rarity, weight, stacking and icons.
-- [ ] 092 · Add searchable lockers, vehicles and crates with seeded loot.
-- [ ] 093 · Build a drag-and-drop backpack with sorting, filtering, quick equip and discard.
+- [x] 091 · Create a shared item catalog with rarity, weight, stacking and icons.
+- [x] 092 · Add searchable lockers, vehicles and crates with seeded loot.
+- [x] 093 · Build a drag-and-drop backpack with sorting, filtering, quick equip and discard.
 - [ ] 094 · Add armor, helmets, backpacks and comparison previews.
 - [ ] 095 · Add crafting, repairs and recoverable materials.
 - [ ] 096 · Add a skill tree, mastery rewards, earned skins and survivor outfits.
 - [x] 097 · Add daily and optional challenges with selectable difficulty modifiers.
-- [ ] 098 · Prototype an infection meter with temporary powers, risk and treatment.
+- [x] 098 · Prototype an infection meter with temporary powers, risk and treatment.
 - [x] 099 · Add versioned autosaves, recovery checkpoints, export and import.
 - [x] 100 · Add a separate hardcore ruleset with clearly explained loss conditions.
 
@@ -235,7 +251,7 @@ Budget up to **500 additional GLBs** and approximately **150 shared animation cl
 | 4 | 25 vehicles, 30 loot items, 25 equipment pieces, 20 defenses | 100 |
 | 5 | 15 infected, 15 bosses, 15 NPCs, 15 evolutions, 30 street props, 25 plants and rocks, 15 destructibles, 10 military props, 10 mission objects | 150 |
 
-For each batch, test one representative model for scale, pivot, collision, rig compatibility and memory before making variants. Keep Bloodlathe output as standalone GLBs. Track provenance, reuse rigs and textures, and load only what the current district needs.
+For each batch, test one representative model for scale, pivot, collision, rig compatibility and memory before making variants. Keep standalone Bloodlathe exports and integrate validated game copies separately. Track provenance, reuse rigs and textures, and load only what the current district needs.
 
 ## Release routine
 
@@ -244,5 +260,3 @@ For each batch, test one representative model for scale, pivot, collision, rig c
 - Run the relevant tests in [the build guide](README.md), including browser smoke and multi-touch tests. Check camera changes, rotation, pause, resume and saved settings.
 - Package web and Android from the same revision. Check offline launch and upgrade from the previous save. Record physical-device tests separately from browser emulation.
 - Keep the previous working release available until the new one passes. Update this list with completed IDs, evidence and any remaining limitations.
-
-Build 1.11 progress on 040, 043, 044, 054 and 056 includes standard gamepad input, adjustable dead zones, alternate jump/roll bindings, optic and grip choices, automatic overhead pullback and segmented health. The gamepad test uses simulated input. Full remapping, physical controller verification, magazines and suppressors are still pending.
