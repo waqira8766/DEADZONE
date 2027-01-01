@@ -58,7 +58,11 @@ There are six survivors and twenty weapon families. Each weapon evolves at level
 
 The Input tab selects one of three saved layout slots. Each slot stores portrait and landscape positions independently. Toggle camera tips to see short instructions on first use in a session. In Aim, adjust field of view, center color, reticle shape and scoped speed. Use V or the shoulder arrow in third person. Gyro support depends on device permission and motion sensor availability. Calibrate while holding the device still.
 
-Use the HUD tab to reduce motion, increase contrast or hide secondary information. The Video tab includes a frame graph and an arena shortcut. Save any benchmark results before leaving the arena. Switching into the arena ends the current run.
+Use the HUD tab to reduce motion, increase contrast, enlarge menu text or hide secondary information. Set **Settings position** to Left or Right to dock the panel near your thumb. On touchscreens this also moves the tabs down. Scroll the controls inside the panel; Done stays in reach.
+
+Under Sound, **Master** scales the whole mix. Adjust Music for the instrumental loop, Ambience for weather and Effects for combat. Mute keeps all four levels. The levels are saved on this device.
+
+The Video tab includes a frame graph and an arena shortcut. Save any benchmark results before leaving the arena. Switching into the arena ends the current run.
 
 ## Map and records
 
@@ -112,7 +116,11 @@ Open Rank → Saves on the original link. Choose Export to download a JSON file,
 
 Open Armory and tap Explode to separate the weapon components. Drag to rotate and pinch to inspect them. Tap Assemble to return the pieces. The path below the preview shows the level-five weapon, required passive and resulting evolution. Tap Standard to preview the evolved form.
 
-The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. The extended magazine adds 50% capacity and takes 15% longer to reload. The suppressor softens gunfire, adds 8% projectile damage and reduces projectile lifetime by 10%. The four choices are saved per firearm. Enable **Settings → Input → Magazines on next hangar deployment** for limited ammunition. The default arcade setting keeps ammunition unlimited. Rolling, sliding or mantling interrupts a reload.
+Tap a part to preview it on the model. **Apply** saves all selected parts for that firearm. **Reset** restores the saved combination. Changing weapons or leaving the Armory discards the preview. Switching between standard and evolved keeps it.
+
+Damage, first-person recoil and projectile range are percentages of the stock weapon. Accuracy shows the maximum angle either side of aim for a standing volley at level 1 or evolved level 6. A smaller angle means tighter spread. The optic and grip affect the view; the shot pattern stays the same.
+
+The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. The extended magazine adds half the base capacity, rounded down, and takes 15% longer to reload. The suppressor softens gunfire, adds 8% projectile damage and reduces projectile lifetime by 10%. Enable **Settings → Input → Magazines on next hangar deployment** for limited ammunition. The default arcade setting keeps ammunition unlimited. Rolling, sliding or mantling interrupts a reload.
 
 Wide and Close pull back during dense encounters. Pinch to take manual zoom control. Reduced motion disables the automatic pullback. The health bar has ten segments. A warning appears at 25% health and the diamond shows damage reduction from armor. Exported profiles include saved optics and grips.
 

@@ -1,6 +1,6 @@
 # DEADZONE • Extraction
 
-**1.12.0** · Browser and Android · Single player
+**1.13.0** · Browser and Android · Single player
 
 **[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Download Android APK and web build](https://github.com/waqira8766/DEADZONE/releases/latest)
 
@@ -9,6 +9,8 @@ Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. F
 ![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
 
 Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Magazines are optional. Progress from 1.11 is supported.
+
+Preview attachments in the Armory and compare them with your saved loadout before applying changes. In Settings, enlarge menu text, move the panel left or right and adjust music, ambience and effects independently.
 
 [Field guide](docs/playing.md) · [Roadmap](List.md) · [Performance baseline](docs/performance.md) · [Production notes](docs/ecosystem.md) · [Asset manifest](docs/assets/production-index.md) · [Contributing](CONTRIBUTING.md)
 

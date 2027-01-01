@@ -202,6 +202,7 @@
 </style><link rel="stylesheet" href="./field.css?v=11"><link rel="stylesheet" href="./command.css?v=11"><link rel="stylesheet" href="./layout.css"><link rel="stylesheet" href="./settings.css">
 <link rel="stylesheet" href="./record.css">
 <link rel="stylesheet" href="./fieldkit.css">
+<link rel="stylesheet" href="./deck.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -328,7 +329,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.12.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">⚙ SETTINGS</button><button id="sound">SOUND ON</button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.13.0</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button id="settings" aria-haspopup="dialog">SETTINGS</button><button id="sound" aria-pressed="true"><span>SOUND ON</span></button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -344,7 +345,21 @@
 <div class="career">BEST &nbsp;<b id="m-score">0</b> &nbsp; / &nbsp; WAVE &nbsp;<b id="m-wave">1</b> &nbsp; / &nbsp; KILLS &nbsp;<b id="m-kills">0</b></div></div></div></div>
 <div id="armory"><div class="arm-top"><button id="close-armory">‹ BACK</button><span id="catalog"></span><button id="form"></button></div>
 <div class="arm-label"><h2 id="weapon-name"></h2><span>DRAG TO ROTATE</span></div>
-<div id="turntable"><div id="bench"><button id="explode" aria-pressed="false">EXPLODE</button><button data-bit="1">OPTIC</button><button data-bit="2">GRIP</button><button data-bit="4">MAG +50%</button><button data-bit="8">SUPPRESSOR</button></div><div id="pathway"></div><button id="zoom-arm" aria-label="Toggle zoom">⊕</button></div>
+<div id="workbench">
+  <div id="inspection">
+    <div id="bench"><button id="explode" aria-pressed="false">EXPLODE</button><button data-bit="1">OPTIC</button><button data-bit="2">GRIP</button><button data-bit="4">MAG</button><button data-bit="8">SUPPRESSOR</button></div>
+    <div id="turntable"><button id="zoom-arm" aria-label="Toggle zoom">⊕</button></div>
+    <div id="pathway"></div>
+  </div>
+  <section id="comparison" aria-label="Compare attachments">
+    <table aria-live="polite">
+      <thead><tr><th scope="col">VS STOCK</th><th scope="col">SAVED</th><th scope="col">PREVIEW</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="part-info"></p>
+    <div><button id="reset-kit">RESET</button><button id="apply-kit">APPLY</button></div>
+  </section>
+</div>
 <div class="arm-bottom"><div class="weapon-nav"><button id="prev-arm" aria-label="Previous weapon">‹</button><div><b id="weapon-desc"></b><small>EVOLUTION &nbsp; / &nbsp; LV 5 + <span id="weapon-pair"></span></small></div><button id="next-arm" aria-label="Next weapon">›</button></div>
 <div id="weapon-strip"></div></div></div>
 <div class="modal" id="workshop"><div class="modal-card"><div class="kicker">PERMANENT UPGRADES</div><h2>Workshop &nbsp; <span>⬡ <b id="balance"></b></span></h2><p id="shop-message">Earn salvage from kills, objectives and early boss calls. Upgrades apply to every survivor.</p><div id="tracks"></div><button class="deploy-btn" id="shop-back">BACK</button></div></div>
@@ -376,7 +391,7 @@
     <p id="pause-ability"></p>
     <button id="photo-open" class="option">PHOTO MODE</button>
     <button id="pause-map" class="option">TACTICAL MAP</button>
-    <button id="pause-settings" class="option">⚙ SETTINGS <span id="fire-status"></span></button>
+    <button id="pause-settings" class="option">SETTINGS <span id="fire-status"></span></button>
     <button id="camera-mode" class="option">CAMERA · WIDE</button>
     <p id="pause-guide"></p>
     <button class="deploy-btn" id="btn-resume" style="margin-bottom:10px">RESUME</button>
@@ -442,6 +457,7 @@ import {radar} from './radar.js';
 import {atlas} from './atlas.js';
 import {records} from './records.js';
 import {prefs,setUpSettings,notify,motionAim} from './preferences.js';
+import {startScore} from './score.js';
 import {tactical} from './tactical.js';
 import {graph,teach} from './telemetry.js';
 import {tacticalInput} from './touch.js';
@@ -547,10 +563,10 @@ const designs=[
  ['#a2f9ff','M12 1v22M2 6l20 12M2 18 22 6M8 3l4 4 4-4M8 21l4-4 4 4M2 10l5-1-1-5M22 14l-5 1 1 5']
 ];
 designs.forEach(([color,d],i)=>ICONS[17+i]='<svg viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>');
-const samples={};let storm,mainGain,ambientGain,effectGain;
+const samples={};let storm,score,mainGain,musicGain,ambientGain,effectGain;
 function mix(){
   if(!mainGain)return;
-  for(const [node,value] of [[mainGain,muted?0:prefs.master],[ambientGain,prefs.ambience],[effectGain,prefs.effects]])
+  for(const [node,value] of [[mainGain,muted?0:prefs.master],[musicGain,prefs.music],[ambientGain,prefs.ambience],[effectGain,prefs.effects]])
     node.gain.setTargetAtTime(value/100,audioCtx.currentTime,.015);
 }
 function playSample(name,gain,rate=1){if(!audioCtx||muted||!samples[name])return;const a=audioCtx.createBufferSource(),v=audioCtx.createGain();a.buffer=samples[name];a.playbackRate.value=rate;v.gain.value=gain;a.connect(v);v.connect(name==='storm'?ambientGain:effectGain);a.loop=name==='storm';a.start();if(a.loop)storm=a}
@@ -561,8 +577,11 @@ function initAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
       audioCtx = new AC();
-      mainGain=audioCtx.createGain();ambientGain=audioCtx.createGain();effectGain=audioCtx.createGain();
-      effectGain.connect(mainGain);ambientGain.connect(mainGain);mainGain.connect(audioCtx.destination);mix();
+      mainGain=audioCtx.createGain();mainGain.gain.value=0;
+      musicGain=audioCtx.createGain();ambientGain=audioCtx.createGain();effectGain=audioCtx.createGain();
+      for(const channel of [musicGain,ambientGain,effectGain])channel.connect(mainGain);
+      mainGain.connect(audioCtx.destination);mix();
+      startScore(audioCtx,musicGain).then(source=>score=source).catch(e=>console.warn('Music unavailable',e));
 for(let name of ['storm','carbine','blast','howl'])fetch('./audio/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>audioCtx.decodeAudioData(b)).then(b=>{samples[name]=b;if(name==='storm')playSample('storm',.19)}).catch(()=>{});
       const len = Math.floor(audioCtx.sampleRate * 0.3);
       noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -1539,7 +1558,8 @@ for(const id of ['btn-dash','power','jump']){
 }
 $('sound').onclick = $('mute-btn').onclick = () => {
   muted = !muted;mix();
-  $('audio-setting').textContent=$('sound').textContent=muted?'SOUND OFF':'SOUND ON';
+  $('audio-setting').textContent=$('sound').querySelector('span').textContent=muted?'SOUND OFF':'SOUND ON';
+  $('sound').setAttribute('aria-pressed',String(!muted));
   if(muted){storm?.stop();storm=null}
   else{initAudio();if(!storm)playSample('storm',.19)}
   document.getElementById("mute-btn").style.opacity = muted ? "0.45" : "1";

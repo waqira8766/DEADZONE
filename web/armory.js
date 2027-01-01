@@ -1,5 +1,5 @@
 import {preview} from './fusions.js';
-import {diagram,kits} from './bench.js';
+import {diagram,kits,compareKit} from './bench.js';
 export function armory(T,renderer,actors,guns,passives,icons,card){
  const $=id=>document.getElementById(id);
  const wrap=$('armory'),stage=$('turntable');
@@ -28,23 +28,42 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
    $('weapon-strip').appendChild(b);
    return b;
  });
- let split=null,exploded=false,expansion=0,formT=0;
- function select(i){
+ let split=null,exploded=false,expansion=0,formT=0,draft=0;
+ const parts=$('bench').querySelectorAll('[data-bit]');
+ const comparison=$('comparison'),rows=comparison.querySelector('tbody');
+ function compare(){
+   const values=compareKit(index,evo,kits[index],draft);
+   comparison.hidden=!values;
+   for(const btn of parts){
+     btn.hidden=!values;
+     btn.setAttribute('aria-pressed',String(!!(draft&Number(btn.dataset.bit))));
+   }
+   if(!values)return;
+   rows.replaceChildren();
+   for(const [name,before,after] of values){
+     const row=rows.insertRow(),label=document.createElement('th');
+     label.scope='row';label.textContent=name;row.append(label);
+     row.insertCell().textContent=before;
+     const cell=row.insertCell();cell.textContent=after;
+     if(before!==after)cell.className=(parseInt(after)>parseInt(before))!==(name==='Recoil')?'better':'worse';
+   }
+   const extras=[draft&1?'43% scope zoom':'31% scope zoom',draft&2?'−35% sway':'',
+     draft&4?'Larger mag, +15% reload time':'',draft&8?'Quieter shots':''];
+   $('part-info').textContent=extras.filter(Boolean).join(' · ');
+   $('reset-kit').disabled=$('apply-kit').disabled=draft===kits[index];
+ }
+ function select(i,previewKit){
    split?.(0);expansion=0;
    index=(i+guns.length)%guns.length;
-   const w=guns[index],key=index+guns.length*Number(evo)+100*kits[index];
+   draft=previewKit??kits[index];
+   const w=guns[index],key=index+guns.length*Number(evo)+100*draft;
    // The inspection models own their geometry. Retain nearby selections only
    // and leave the shared materials and cloth texture in the renderer cache.
-   model=cache.get(key)||actors.weapon(index,evo);
+   model=cache.get(key)||actors.weapon(index,evo,draft);
    cache.delete(key);cache.set(key,model);
    pivot.clear();pivot.add(model.g);split=diagram(model.g);
-   for(const btn of stage.querySelectorAll('[data-bit]')){
-     btn.hidden=[2,3,4,5,6,7,8].includes(index);
-     btn.setAttribute('aria-pressed',String(!!(kits[index]&Number(btn.dataset.bit))));
-   }
-   const kit=kits[index];
-   const benefits=[kit&1?'43% zoom':'',kit&2?'−28% kick':'',kit&4?'+50% mag  /  +15% reload':'',kit&8?'+8% hit  /  −10% flight':''].filter(Boolean);
-   $('pathway').textContent=(benefits.length?benefits.join('   ·   ')+'   ◆   ':'')+w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
+   compare();
+   $('pathway').textContent=w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
 
    const pair=preview(index,guns);
    if(pair)$('pathway').append(document.createElement('br'),'Fusion  /  '+pair);
@@ -76,16 +95,22 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
    $('explode').textContent=exploded?'ASSEMBLE':'EXPLODE';
    $('explode').setAttribute('aria-pressed',String(exploded));
  };
- for(const btn of stage.querySelectorAll('[data-bit]'))btn.onclick=()=>{
-   kits[index]^=Number(btn.dataset.bit);
-   try{localStorage.dzOptics=JSON.stringify(kits)}catch{}
-   select(index);
+ for(const btn of parts)btn.onclick=()=>select(index,draft^Number(btn.dataset.bit));
+ $('reset-kit').onclick=()=>select(index);
+ $('apply-kit').onclick=()=>{
+   const next=kits.slice();next[index]=draft;
+   try{localStorage.dzOptics=JSON.stringify(next)}catch{
+     $('part-info').textContent='Could not save. Check device storage.';
+     return;
+   }
+   kits[index]=draft;
+   compare();
  };
  $('inspect').onclick=()=>{wrap.classList.add('show');select(index)};
  $('close-armory').onclick=()=>{wrap.classList.remove('show');touches.clear()};
  $('prev-arm').onclick=()=>select(index-1);
  $('next-arm').onclick=()=>select(index+1);
- $('form').onclick=()=>{evo=!evo;formT=1;select(index)};
+ $('form').onclick=()=>{evo=!evo;formT=1;select(index,draft)};
  zoomButton.onclick=()=>zoomTo(targetZoom>1.02?1:1.58);
  stage.onpointerdown=e=>{
    if(e.target!==stage||touches.size>=2)return;

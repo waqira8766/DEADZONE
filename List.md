@@ -32,6 +32,16 @@ The [field guide](docs/playing.md) covers the new controls. The Blood test suite
 
 Partial work includes 031 (gyro controls need hardware checks), 060 (server [simulation results](docs/swarm-1.12.json) only), 088–089 (footsteps and local reflections), 094 (plates) and 095 (crafting). Keep these open. Physical controller and Adreno verification are still outstanding.
 
+## Build 1.13 · 79 of 120 complete
+
+| IDs | Verification |
+|---|---|
+| 011, 013 | Chromium touch viewports: checked SVG controls, large text, left and right docking, settings persistence and the Deploy button with simulated cutouts. The 740×360 layout uses one survivor row to keep Deploy above the bottom inset. |
+| 017 | Checked four independent Web Audio gains, loop playback, mute, restore, reload and music adjustment from pause. |
+| 026 | Compared saved and preview attachments, checked standard and evolved shot spread, applied and discarded changes and reloaded the saved kit. |
+
+All 92 native tests passed. The signed development APK and web ZIP contain identical game files (108, including the service worker). Physical Android checks remain open.
+
 ## How to use this list
 
 Work through one numbered item at a time. Check it off once it works, record the build and test result beside it, then move to the next unchecked item. Keep the IDs stable. The order is a recommendation. A phase can ship in several small releases.
@@ -74,18 +84,18 @@ Version 1.6 already has nine districts, twenty weapon families, four camera view
 
 ## 2. Shared UI and accessibility
 
-- [ ] 011 · Standardize type, spacing, restrained amber and mint accents, panel textures and SVG icons.
+- [x] 011 · Standardize type, spacing, restrained amber and mint accents, panel textures and SVG icons.
 - [x] 012 · Build reusable button, dialog, tab, notification and progress components.
-- [ ] 013 · Check safe areas, landscape orientation, large text and one-handed reach.
+- [x] 013 · Check safe areas, landscape orientation, large text and one-handed reach.
 - [x] 014 · Add shared HUD opacity, size, visibility and named control presets.
 - [x] 015 · Add colorblind palettes, high contrast and non-color danger cues.
 - [x] 016 · Add adjustable shake, reduced motion and optional haptics.
-- [ ] 017 · Split audio into music, ambience, effects and master controls.
+- [x] 017 · Split audio into music, ambience, effects and master controls.
 - [x] 018 · Expose resolution, shadow, effects, quality and battery-saver preferences.
 - [x] 019 · Add a performance monitor with frame-time history and a benchmark shortcut.
 - [x] 020 · Add skippable, camera-specific tutorials that teach one action at a time.
 
-Build 1.7 adds five settings tabs, three layout slots with separate orientations, camera tutorials, graphics and motion preferences, and a frame history graph. Master, weather and combat volume are independent. A music channel is pending. The lobby supports dragging to rotate, a static background and reduced updates in battery mode. Try V in third person to switch shoulders. Gyroscope support is opt-in and awaits a phone check.
+Build 1.7 added five settings tabs, three layout slots with separate orientations, camera tutorials, graphics and motion preferences, and a frame history graph. Build 1.13 adds an independent music channel. The lobby supports dragging to rotate, a static background and reduced updates in battery mode. Try V in third person to switch shoulders. Gyroscope support is opt-in and awaits a phone check.
 
 **Phase check** — Complete a run on a small phone with readable controls and no blocked actions.
 
@@ -96,7 +106,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 - [x] 023 · Add profile, rank, experience, mission alerts and quick deployment.
 - [x] 024 · Turn the district selector into a zoomable map with danger, rewards and waypoints.
 - [x] 025 · Add a workbench with exploded weapon views and attachment previews.
-- [ ] 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
+- [x] 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
 - [x] 027 · Show evolution paths, passive requirements and animated upgrade previews.
 - [x] 028 · Add a skippable deployment transition and final-moment replay.
 - [x] 029 · Show a post-match timeline, damage by weapon, boss contribution, loot and grade.
@@ -241,7 +251,7 @@ Build 1.7 adds five settings tabs, three layout slots with separate orientations
 
 ## Asset production alongside the roadmap
 
-Budget up to **500 additional GLBs** and approximately **150 shared animation clips**. These are planning estimates. Start with existing assets and request new models only as an upgrade needs them. The current unit folder has 11 GLBs and the released weapon archive has 40 forms. The archive contains standalone exports of weapons generated in the game.
+Budget up to **500 additional GLBs** and approximately **150 shared animation clips**. These are planning estimates. Start with existing assets and request new models only as an upgrade needs them. The current unit folder has 13 GLBs and the released weapon archive has 40 forms. The archive contains standalone exports of weapons generated in the game.
 
 | Batch | Proposed allocation | Maximum new GLBs |
 |---|---|---:|

@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
       const name=(await caches.keys()).find(v=>v.startsWith('deadzone-extraction:'));
       return (await (await caches.open(name)).keys()).map(k=>new URL(k.url).pathname);
     });
-    for(const f of ['game.wasm','units/apex-boss.glb','props/medical-trauma-case.glb','props/field-supply-locker.glb','cinema/exfil.png']){
+    for(const f of ['game.wasm','score.js','deck.css','armory.js','bench.js','units/apex-boss.glb','props/medical-trauma-case.glb','props/field-supply-locker.glb','cinema/exfil.png']){
       assert.ok(files.some(k=>k.endsWith('/'+f)),f);
     }
     await ctx.setOffline(true);

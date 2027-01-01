@@ -47,3 +47,24 @@ try{
  const saved=JSON.parse(localStorage.dzOptics);
  for(let i=0;i<20;i++)if(Number.isInteger(saved[i]))kits[i]=saved[i]&15;
 }catch{}
+
+// Half angle of the widest standing volley, including random dispersion.
+// Standard = rank 1; evolved = rank 6. See game.blood and equipment.blood.
+const spread={
+  0:[.025,.08+.025],1:[2*.082,5*.082],9:[0,.12],
+  10:[.065,.07+.065],11:[0,0],12:[0,2*.11],13:[0,.28],
+  14:[2*.115,6*.115],15:[.065,.21+.065],16:[0,.136],
+  17:[0,0],18:[.065,.022+.065],19:[.123,2*.123]
+};
+export function compareKit(id,evo,saved,draft){
+  if(!spread[id])return null;
+  const angle='±'+(spread[id][Number(evo)]*180/Math.PI).toFixed(1)+'°';
+  // Attachments affect first-person animation and zoom, not shot dispersion.
+  const stats=[
+    ['Damage',8,108],['Recoil',2,72],['Range',8,90],['Accuracy',0,0]
+  ];
+  return stats.map(([name,bit,value])=>{
+    const format=kit=>bit?((kit&bit?value:100)+'%'):angle;
+    return [name,format(saved),format(draft)];
+  });
+}

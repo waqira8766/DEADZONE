@@ -43,7 +43,7 @@
 #random-map{padding:9px;font-size:19px}
 @media(max-width:740px){
  #view-chip{top:max(57px,calc(env(safe-area-inset-top) + 48px));font-size:10px;gap:5px;right:4vw;height:32px;padding:0 7px}
- #menu-screen .menu-top>span:after{content:'DZ / 1.12';white-space:nowrap}
+ #menu-screen .menu-top>span:after{content:'DZ / 1.13';white-space:nowrap}
  #districts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  .district-tile{min-height:130px;padding:8px}
  .district-tile b{font-size:16px}

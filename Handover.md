@@ -1,16 +1,16 @@
 # DEADZONE Extraction handover
 
-Snapshot of [main at a9166c7](https://github.com/waqira8766/DEADZONE/commit/a9166c735c51cb728785729014dd0d7a5845e12f) · 1 January 2027 · documented build 1.12.0
+Local build 1.13.0 · 1 January 2027 · Android version code 19
 
 [Play](https://waqira8766.github.io/DEADZONE/) · [Latest published release](https://github.com/waqira8766/DEADZONE/releases/latest) · [Build guide](README.md) · [Controls](docs/playing.md) · [Roadmap](List.md) · [Image jobs](prompt.md)
 
 ## Start here
 
-Work is paused at the owner's request. This handover is the only requested change. No game work, asset generation, publishing or agent jobs should resume on the strength of this file alone. When work resumes, check the latest instructions, Git status and current files first. Work directly on main in waqira8766/DEADZONE. No forks or feature branches. Preserve unrelated work, stage specific paths, commit logical changes and verify the remote SHA. Keep commits local if authentication fails.
+Check the latest instructions, Git status and current files first. Work directly on main in waqira8766/DEADZONE. No forks or feature branches. Preserve unrelated work, stage specific paths, commit logical changes and verify the remote SHA. Keep commits local if authentication fails. At packaging time, remote main was still at 95933e5. GitHub authentication was unavailable.
 
 The project is an existing single-player mobile and browser survival game. Preserve progression, saves, controls and working releases. The goal is responsive combat, readable enemy intent, convincing human movement, grounded environments and reliable extraction under swarm load. The owner wants visible results, brief updates about every five minutes during long jobs, actual model renders or gameplay captures, and a stable phone-shareable Pages URL. Temporary tunnels have had DNS failures. Check the Pages run and published build before calling a change live.
 
-**75 of 120 upgrades complete, 45 open (62.5% complete).** These are roadmap checkboxes, independent of art and model counts. The earlier 40/120 figure was for 1.11. The 1.12 notes record 92 passing Blood tests. That is historical evidence. This documentation update did not rerun gameplay or certify an APK.
+**79 of 120 upgrades complete, 41 open (65.8%).** Build 1.13 covers 011, 013, 017 and 026. The browser checks exercise the hangar, touch settings, audio mixer and Armory. All 92 native tests passed using a temporary local `XDG_CACHE_HOME`. Package verification matched 108 files across the workspace, web archive and signed development APK. No physical device was attached.
 
 ## Most recent character batch
 
@@ -49,12 +49,12 @@ The incoming wide sheets were 2720×1530. Bloodlathe requires a 2:1 eight-view c
 
 1. If asked to continue the four characters, review the lineup and actual idle, walk, sprint, turn, hit and weapon poses in the game loader. Check for foot sliding, reversed movement, shoulder distortion, hands through weapons, floating caps and texture seams. Keep independent exports unless the owner requests runtime integration.
 2. For integration, decide whether Breacher and Engineer are skins or distinct roles. Engineer has carry and interact clips but lacks sprint, pistol, hit, roll and death clips. Breacher lacks roll and death. Define fallbacks or add compatible moves before use. Preserve existing IDs and saves. Check hero limits and unlock gates in src/game.blood, WASM serialization, UI profiles, rig arrays, selection, previews, scaling and offline caching together. Test loading during combat and corpse continuity.
-3. Reconcile [production manifest](docs/assets/production-manifest.json) and index with the verified files when updating the asset ledger. Record standalone and integrated status separately. For more art the next unaccounted prompt block is Marksman 0025–0030. Recheck incoming files before ordering anything.
-4. For general development, work one [roadmap](List.md) ID at a time. Record evidence and limitations before checking it off. Prioritize the reported Android crash and sustained device checks when hardware is available. Continue independent software tasks if hardware is absent. The first open design item is 011.
+3. Reconcile [production manifest](docs/assets/production-manifest.json) and index with verified files when updating the asset ledger. Record standalone and integrated status separately. Reserve jobs 0001–0036 for the six existing characters.
+4. For general development, work one [roadmap](List.md) ID at a time. Prioritize the reported Android crash and sustained device checks when hardware is available. Without hardware, the next movement task is 038, fence and window mantling.
 
 ## Image and GLB workflow
 
-The five-batch plan covers **500 model slots** including reuse. The owner capped the current dispatch at **1,000 PNGs**. [prompt.md](prompt.md) defines 66 humanoids × 6, 100 gear sets × 3, 100 world sets × 3 and four standalone albedos. That gives 266 model reference sets and four material folders. This upload accounts for 24 jobs, leaving 976 positions outside this delivery. Audit reuse before treating any as missing.
+The five-batch plan covers **500 model slots** including reuse. [prompt.md](prompt.md) retains 1,000 IDs. Four complete sets and two masters account for 26 PNGs. Check for existing Marksman and Quartermaster sheets before ordering any of their ten optional supporting images. Jobs 0037–1000 are an optional backlog. This build requires no new images.
 
 The owner can supply image ZIPs from external agents. Preserve folder names at the root of DEADZONE-1000.zip. Queue independent masters together, then attach the specified references in order for dependent jobs. Keep all views of one character consistent. Use master, body, head, hand, body-normal and head-normal PNGs. For props use master, prop and surface, with measured prop.json and matching front, side, back and top views. Use the exact dimensions and prompts in the dispatch file.
 
@@ -101,6 +101,9 @@ From a second terminal in Game, run the relevant checks. For web-only edits refr
 ```sh
 url=http://127.0.0.1:8765/
 node tools/smoke.cjs "$url"
+node tools/deck.cjs "$url"
+node tools/mixer.cjs "$url"
+node tools/compare.cjs "$url"
 node tools/rig-continuity.cjs "$url"
 node tools/touch.cjs "$url"
 node tools/movement.cjs "$url"
@@ -122,16 +125,6 @@ The following entries are copied from [List.md](List.md) for continuity. Update 
 
 - 006 · Test sustained 30, 45 and 60 FPS targets on compatible displays. Keep simulation speed constant.
 - 009 · Test Android backgrounding, rotation, renderer recovery and offline startup on a phone.
-
-### 2. Shared UI and accessibility
-
-- 011 · Standardize type, spacing, restrained amber and mint accents, panel textures and SVG icons.
-- 013 · Check safe areas, landscape orientation, large text and one-handed reach.
-- 017 · Split audio into music, ambience, effects and master controls.
-
-### 3. Lobby, armory and rewards
-
-- 026 · Compare damage, recoil, range and accuracy before committing an upgrade.
 
 ### 4. 3D movement and aiming
 

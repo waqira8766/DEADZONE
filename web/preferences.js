@@ -5,8 +5,8 @@ const $=id=>document.getElementById(id);
 const root=document.documentElement;
 const defaults={
   limited:false,pad:true,padLayout:"Standard",padMap:"",deadzone:16,opacity:100,hudSize:100,display:'Full',palette:'Standard',contrast:false,
-  shake:100,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,haptics:false,
-  master:90,ambience:70,effects:100,scale:100,shadow:'Auto',particles:'Auto',battery:false,
+  shake:100,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,haptics:false,largeText:false,reach:'Center',
+  master:90,music:35,ambience:70,effects:100,scale:100,shadow:'Auto',particles:'Auto',battery:false,
   fps:'60',monitor:false,tips:false,cross:'Classic',reticle:'Mint',fov:0,
   streak:true,dps:false,numbers:true,profile:'Standard',gyro:'Off',gyroGain:100,still:false
 };
@@ -24,7 +24,8 @@ const icons={
  Aim:'M12 2v6m0 8v6M2 12h6m8 0h6M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0'
 };
 export function icon(name){
-  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[name]+'"/></svg>';
+  const path=name==='Settings'?'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z':icons[name];
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>';
 }
 export function notify(text){
   const toast=$('notice');
@@ -33,6 +34,8 @@ export function notify(text){
   clearTimeout(notify.timer);notify.timer=setTimeout(()=>toast.hidden=true,2300);
 }
 export function setUpSettings({graphics,mix,gyro,benchmark}){
+  for(const id of ['settings','pause-settings','sound'])
+    $(id).insertAdjacentHTML('afterbegin',icon(id==='sound'?'Sound':'Settings'));
   const dialog=$('options'),done=$('save-options');
   const tabs=document.createElement('nav');
   tabs.setAttribute('aria-label','Settings categories');
@@ -43,7 +46,7 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
       panel.hidden=key!==name;
       button.setAttribute('aria-pressed',String(name===key));
     }
-    dialog.scrollTop=0;
+    panels[name].panel.scrollTop=0;
   }
   for(const name in icons){
     const button=document.createElement('button'),panel=document.createElement('section');
@@ -64,6 +67,8 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
     root.style.setProperty('--hud-opacity',prefs.opacity/100);
     root.style.setProperty('--hud-size',prefs.hudSize/100);
     root.dataset.density=prefs.display;root.dataset.palette=prefs.palette;
+    root.classList.toggle('large-text',prefs.largeText);
+    root.dataset.reach=prefs.reach;
     root.classList.toggle('contrast',prefs.contrast);root.classList.toggle('quiet',prefs.reduce);
     $('frame-chart').hidden=!prefs.monitor;
     for(const [key,fn] of Object.entries(controls))fn();
@@ -71,7 +76,7 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
   function changed(key){
     save();reflect();
     if(['scale','shadow','battery'].includes(key))graphics();
-    if(['effects','ambience','master'].includes(key))mix();
+    if(['effects','ambience','music','master'].includes(key))mix();
     if(key==='profile')switchLayout(prefs.profile);
     if(key==='gyro')gyro();
     if(key==='haptics'&&prefs.haptics)navigator.vibrate?.(18);
@@ -138,6 +143,8 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
   field('Aim','gyroGain','Gyro sensitivity',[20,200,5]);
   action('Aim','gyro-cal','CALIBRATE WHILE STILL',()=>gyro(true));
   field('HUD','display','Information',['Full','Compact','Minimal']);
+  field('HUD','largeText','Large menu text');
+  field('HUD','reach','Settings position',['Center','Left','Right']);
   field('HUD','opacity','Opacity',[45,100,5]);
   field('HUD','hudSize','Readout size',[85,115,5]);
   field('HUD','palette','Danger palette',['Standard','Blue and gold','Purple and lime']);
@@ -156,9 +163,9 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
   field('Video','monitor','Frame graph');
   action('Video','start-benchmark','OPEN BENCHMARK',benchmark);
   field('Sound','master','Master',[0,100,5]);
-  field('Sound','ambience','Weather',[0,100,5]);
-  field('Sound','effects','Combat',[0,100,5]);
-  const tip=document.createElement('p');tip.textContent='The storm loop and combat effects have separate volume controls.';group('Sound').append(tip);
+  field('Sound','music','Music',[0,100,5]);
+  field('Sound','ambience','Ambience',[0,100,5]);
+  field('Sound','effects','Effects',[0,100,5]);
   switchLayout(prefs.profile);reflect();open('Input');
   const prev=$('settings').onclick;
   $('pause-settings').onclick=$('settings').onclick=()=>{prev();open('Input')};

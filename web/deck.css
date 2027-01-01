@@ -1,0 +1,201 @@
+/* Shared field panels. Keep texture off the 3D viewport. */
+:root {
+  --orange:#ffac54;
+  --mint:#86efd1;
+  --paper:#f7f4e9;
+  --gap:8px;
+  --label:11px/1.3 Plex,monospace;
+  --copy:17px/1.3 Barlow,sans-serif;
+  --heading:clamp(23px,4vmin,32px)/1.14 Anton,sans-serif;
+  --surface:repeating-linear-gradient(125deg,#d1eee903 0 1px,transparent 1px 5px),
+            linear-gradient(145deg,#1b2c30,#0d181c 72%);
+}
+#menu-screen .menu-top>button,#pause-settings{
+  display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+}
+#menu-screen .menu-top>button{height:40px;font:var(--label);letter-spacing:.04em}
+.menu-top svg,#pause-settings svg{width:17px;height:17px;color:var(--mint);flex:none}
+#pause-settings #fire-status{margin-left:auto}
+#sound[aria-pressed=false] svg{color:var(--orange)}
+#menu-screen #btn-deploy{background:linear-gradient(110deg,#ffbd68,#ff933c);color:#201509}
+#menu-screen .profile .h-btn.active{border-color:var(--orange);color:#ffd095;box-shadow:inset 0 -3px var(--orange)}
+.hangar-nav,.launch,.menu-top,.profile .menu-line{gap:var(--gap)}
+.hangar-nav svg{fill:currentColor;color:var(--mint)}
+#options,#file,#satchel,#atlas,.modal .modal-card,#route-panel .modal-card{
+  background:var(--surface);color:var(--paper);border-radius:4px;
+  border-top:3px solid var(--orange);scrollbar-color:#516a68 #0c181d;
+}
+#file header{border-top:0}
+#options h2,#file h2,#atlas h2,.modal-card h2,#route-panel h2{
+  font:var(--heading);letter-spacing:.035em;text-transform:uppercase
+}
+.modal-card .kicker,#options .kicker,#file #file-tag,.menu-top{font:var(--label);letter-spacing:.11em}
+#options p,.modal-card p,#options .adjust,#pause-guide,#view-guide{font:var(--copy)}
+#options .option,#ov-pause .option{border-radius:3px;padding:var(--gap) 12px;font:var(--label);letter-spacing:.05em}
+#options #auto-fire{font:20px Barlow,sans-serif}
+#options .settings-body{padding-block:var(--gap)}
+#options nav button,#file nav button,#satchel nav button{min-height:44px}
+#options nav button[aria-pressed=true],#file nav button[aria-pressed=true]{background:#203e3a;color:var(--mint)}
+#options #save-options{background:var(--orange);color:#201509}
+:is(button,input,select,summary):focus-visible{outline:2px solid var(--mint);outline-offset:-3px}
+.contrast :is(#options,#file,#satchel,#atlas,.modal .modal-card){background:#030b0f;color:white}
+@media(max-width:520px){
+  #menu-screen .menu-top>button{padding:0 8px;font-size:10px}
+  .menu-top{gap:5px}
+}
+@media(max-width:368px){
+  #menu-screen .menu-top>button{padding:0 5px;gap:4px}
+  .hangar-nav{gap:4px}
+}
+@media(max-height:540px){
+  #menu-screen .menu-top>button{height:34px}
+  #options nav button{min-height:38px}
+}
+
+/* Keep menus inside the usable screen, including asymmetric landscape cutouts. */
+:root{
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --menu-w:calc(100vw - var(--safe-l) - var(--safe-r) - 16px);
+  --menu-h:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
+}
+#menu-screen .menu-top{left:max(4vw,var(--safe-l));right:max(4vw,var(--safe-r));top:max(8px,var(--safe-t))}
+#menu-screen .menu-layout{
+  padding-left:max(5vw,var(--safe-l));padding-right:max(5vw,var(--safe-r));
+  padding-bottom:max(10px,var(--safe-b));padding-top:max(75px,calc(var(--safe-t) + 60px))
+}
+#view-chip{right:max(4vw,var(--safe-r));top:max(64px,calc(var(--safe-t) + 54px))}
+@media(max-height:540px){
+  #menu-screen .menu-layout{padding-top:calc(var(--safe-t) + 54px)}
+  #view-chip{top:auto;bottom:max(9px,var(--safe-b))}
+}
+.modal{padding:max(8px,var(--safe-t)) max(8px,var(--safe-r)) max(8px,var(--safe-b)) max(8px,var(--safe-l))}
+.modal.show>.modal-card,#extract.show .modal-card,#ov-over.show .modal-card{max-height:var(--menu-h)}
+:is(#options,#file,#atlas,#satchel){
+  inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  max-width:var(--menu-w);max-height:var(--menu-h);
+}
+#options .adjust{grid-template-columns:minmax(0,1fr) auto;column-gap:6px;overflow-wrap:anywhere}
+#options .adjust select{min-width:0;max-width:min(43vw,190px)}
+#options nav button{min-width:0;letter-spacing:0}
+.large-text{--copy:21px/1.28 Barlow,sans-serif;--label:13px/1.35 Plex,monospace}
+.large-text #options nav button{font:16px Barlow,sans-serif}
+.large-text #file small{font-size:14px}
+.large-text :is(.map-blurb,#satchel aside p){font:var(--copy)}
+.large-text :is(#ability,#hero-trait-box,.upg-txt,.district-tile small,#tracks small,#file section){font:19px/1.28 Barlow,sans-serif}
+.large-text .profile .h-btn:disabled small{font-size:11px}
+@media(max-width:370px){
+  #options nav button{font:14px Barlow,sans-serif}
+  #menu-screen .profile .menu-line{gap:4px}
+  #class-tag{display:none}
+  .profile .h-btn{min-width:0}
+}
+[data-reach=Left] #options,[data-reach=Right] #options{margin-bottom:8px;width:min(360px,var(--menu-w))}
+[data-reach=Left] #options{margin-left:8px}
+[data-reach=Right] #options{margin-right:8px}
+@media(any-pointer:coarse){
+  :root:is([data-reach=Left],[data-reach=Right]) #options{
+    max-height:min(80dvh,var(--menu-h))
+  }
+  :root:is([data-reach=Left],[data-reach=Right]) #options nav{order:1}
+  :root:is([data-reach=Left],[data-reach=Right]) #options #save-options{order:2}
+  :root:is([data-reach=Left],[data-reach=Right]) #options :is(.kicker,h2){display:none}
+}
+/* Keep the Done row outside the scrolling controls and allow thumb-side docking. */
+#options[open]{display:flex;flex-direction:column;overflow:hidden;padding-bottom:var(--gap)}
+#options[open]>*{flex:none}
+#options[open] .settings-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline:2px}
+#options #save-options{position:static;box-shadow:none;min-height:44px}
+#options :is(.adjust,.adjust span,.option){min-width:0;overflow-wrap:anywhere}
+.large-text #options :is(.option,.sensitivity,.adjust output,.adjust select){font-size:15px}
+.large-text #options #auto-fire{font-size:22px}
+.large-text .hangar-nav button{font-size:clamp(14px,4.2vw,16px);letter-spacing:0}
+.large-text #options .track{flex:none}
+.large-text .profile .hero-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.large-text .profile .h-btn{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:16px}
+.large-text .profile .h-btn:disabled{padding-top:14px}
+.large-text .profile .h-btn svg{width:17px;height:17px}
+.arm-top,.arm-bottom{padding-inline:max(4vw,var(--safe-l)) max(4vw,var(--safe-r))}
+.arm-bottom{padding-bottom:max(8px,var(--safe-b))}
+.arm-top{padding-top:max(8px,var(--safe-t))}
+@media(max-height:540px){
+  #menu-screen .menu-card{width:min(490px,64vw)}
+}
+@media(max-height:380px) and (min-width:680px){
+  .large-text .profile .hero-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .large-text .profile .h-btn{font-size:15px;letter-spacing:0}
+  .large-text .profile .h-btn svg{display:none}
+  .large-text .profile .h-btn:disabled small{font-size:10px}
+}
+
+/* Give the renderer its own rectangle. The comparison sits beside the model
+   in landscape, and below it in portrait. */
+#workbench,#inspection{display:flex;min-height:0;min-width:0;flex:1}
+#workbench{padding-inline:var(--safe-l) var(--safe-r)}
+#inspection{flex-direction:column}
+#inspection #bench,#inspection #pathway{position:static;width:auto;background:#101b20;padding:6px}
+#inspection #bench{flex-wrap:wrap}
+#inspection #pathway{font:14px/1.18 Barlow;color:var(--mint)}
+#turntable{min-height:0}
+#zoom-arm{right:6px;bottom:4px;width:42px;height:42px;background:#0b141acc}
+#comparison:not([hidden]){
+  display:flex;flex-direction:column;justify-content:center;gap:10px;
+  background:var(--surface);border-left:1px solid #405357;
+  width:clamp(252px,30vw,350px);padding:16px;overflow:auto;touch-action:pan-y
+}
+#comparison table{border-collapse:collapse;width:100%;font:14px Plex;text-align:right}
+#comparison th{font:17px Barlow;text-align:left}
+#comparison thead th{font:var(--label);color:var(--mint)}
+#comparison thead th+th{text-align:right}
+#comparison :is(td,th){padding:6px 4px;border-bottom:1px solid #bed9d426}
+#comparison td:first-of-type{color:#b5c8cc}
+#comparison .better{color:var(--mint);background:#0d3b35}
+#comparison .worse{color:var(--orange);background:#39291e}
+#part-info{font:16px/1.2 Barlow;color:#c2d4d5;margin:0}
+#comparison>div{display:flex;gap:8px}
+#comparison button{flex:1;font:16px Barlow;letter-spacing:.05em;min-height:42px;background:#1b2d32;border:1px solid #567073}
+#comparison #apply-kit{color:#21180e;background:var(--orange);border-color:var(--orange)}
+#comparison button:disabled{opacity:.52}
+@media(orientation:portrait){
+  #workbench{flex-direction:column}
+  #comparison:not([hidden]){width:100%;padding:9px 4vw;gap:6px;border-left:0;border-top:1px solid #405357}
+  #comparison :is(td,th){padding-block:3px}
+  #inspection #bench{gap:3px}
+  #inspection #bench button{padding:3px 6px;font-size:13px}
+}
+@media(max-height:710px) and (orientation:portrait){
+  .arm-label{padding:3px}
+  .arm-label h2{font-size:25px;margin:4px}
+  .arm-label span,.weapon-nav small{display:none}
+  .arm-bottom{padding-top:6px}
+  #weapon-strip{margin-top:4px}
+  #weapon-strip button{padding:3px;gap:2px;min-width:47px}
+  #weapon-strip svg{width:21px;height:21px}
+  .weapon-nav b{font-size:15px;margin:0}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #comparison:not([hidden]){gap:4px;padding:5px 10px;justify-content:safe center}
+  #comparison :is(td,th){padding:2px 3px}
+  #comparison tbody th,#part-info{font-size:14px}
+  #comparison table{font-size:12px}
+  #comparison button{min-height:34px}
+  #inspection #bench{gap:3px;padding:3px}
+  #inspection #bench button{padding:3px 6px;font-size:13px;min-height:32px}
+  #inspection #pathway{font-size:12px;padding:3px}
+  #catalog{display:none}
+  #armory .arm-label{top:max(5px,var(--safe-t));width:52%;left:24%}
+  #armory .arm-label h2{font-size:clamp(15px,2.8vw,22px);white-space:nowrap}
+  #armory .arm-top button{font-size:14px;min-width:72px}
+  #comparison:not([hidden]){width:clamp(190px,33vw,330px)}
+}
+@media(max-width:700px) and (orientation:portrait){
+  #armory .arm-label{padding-block:3px}
+  #armory .arm-label h2{font-size:26px}
+  #armory .arm-top{padding-bottom:4px}
+  #armory .arm-bottom{padding-top:4px}
+  #weapon-strip{margin-top:6px}
+  #weapon-strip button{padding:4px;gap:2px}
+  #weapon-strip svg{width:22px;height:22px}
+}
