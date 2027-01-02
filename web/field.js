@@ -314,11 +314,13 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     }
     c.restore();
   }
-  let previous=[];
+  let previousButtons=[];
   function pad(gamepad){
     const buttons=gamepad?.buttons.map(b=>b.pressed)||[];
-    if(!dialog.open){previous=buttons;return}
-    const tap=i=>buttons[i]&&!previous[i];previous=buttons;
+    const last=previousButtons;
+    previousButtons=buttons;
+    if(!dialog.open)return;
+    const tap=i=>buttons[i]&&!last[i];
     if(tap(1)||tap(9))return close();
     const list=[...dialog.querySelectorAll('button:enabled')];if(!list.length)return;
     if(tap(12)||tap(14))focusIndex--;

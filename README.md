@@ -1,6 +1,6 @@
 # DEADZONE • Extraction
 
-**Web 1.15.0** · Single player
+**Web 1.15.1** · Single player
 
 **[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Skip to hangar](https://waqira8766.github.io/DEADZONE/?intro=0) · [Latest tagged Android and web downloads](https://github.com/waqira8766/DEADZONE/releases/latest)
 

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEADZONE · Update</title>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-content:center;background:#091419;color:#f6f2ea;text-align:center;font:16px system-ui}
+h1{letter-spacing:.09em}a{color:#ffb569}p{max-width:28em;padding:0 1em}
+</style>
+<h1>DEADZONE</h1>
+<p id="status" role="status">Updating the game… Your saves stay on this device.</p>
+<a href="./recover.html">Retry update</a>
+<script type="module">
+const play=()=>location.replace('./?intro=0&v=1151');
+async function recover(){
+  if(!navigator.serviceWorker?.controller)return play();
+  const reg=await navigator.serviceWorker.getRegistration('./');
+  if(!reg||reg.scope!==new URL('./',location.href).href)return play();
+  navigator.serviceWorker.addEventListener('controllerchange',play,{once:true});
+  if(!reg.waiting&&!reg.installing)await reg.update();
+  const worker=reg.waiting||reg.installing;
+  if(!worker)return play();
+  function activate(){
+    if(worker.state==='installed')worker.postMessage('activate-update');
+    if(worker.state==='redundant')failed();
+  }
+  worker.addEventListener('statechange',activate);
+  activate();
+}
+function failed(){
+  document.getElementById('status').textContent='Update interrupted. Check your connection and retry.';
+}
+recover().catch(failed);
+</script>
+</html>
