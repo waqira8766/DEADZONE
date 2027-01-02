@@ -1,8 +1,8 @@
 # DEADZONE • Extraction
 
-**Web 1.15.1** · Single player
+**Web 1.15.2** · Single player
 
-**[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Skip to hangar](https://waqira8766.github.io/DEADZONE/?intro=0) · [Latest tagged Android and web downloads](https://github.com/waqira8766/DEADZONE/releases/latest)
+**[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Update and launch](https://waqira8766.github.io/DEADZONE/recover.html) · [Latest tagged Android and web downloads](https://github.com/waqira8766/DEADZONE/releases/latest)
 
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
 

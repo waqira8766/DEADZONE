@@ -240,6 +240,7 @@
 <body>
 <dialog id="opening" aria-label="DEADZONE opening cinematic">
   <video muted playsinline preload="none" aria-label="Twelve Seconds"></video>
+  <button id="intro-play" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">PLAY TRAILER</button>
   <footer>
     <button id="intro-audio" aria-pressed="false">SOUND OFF</button>
     <button data-fullscreen aria-label="Enter fullscreen" title="Fullscreen (F11)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
@@ -300,9 +301,19 @@
 })();
 (()=>{
   const params=new URLSearchParams(location.search);
-  if(!navigator.onLine||params.has('safe')||params.get('arena')==='1'||params.get('intro')==='0')return;
+  if(params.get('arena')==='1')return;
   const dialog=document.getElementById('opening'),video=dialog.querySelector('video');
   const audio=document.getElementById('intro-audio');
+  const play=document.getElementById('intro-play');
+  function start(){
+    play.hidden=true;
+    video.play().catch(err=>{
+      if(!dialog.open||err.name==='AbortError')return;
+      if(err.name!=='NotAllowedError'){finish();return}
+      clearTimeout(timer);play.hidden=false;
+    });
+  }
+  play.onclick=start;
   let timer;
   function finish(){
     if(!dialog.open)return;
@@ -325,18 +336,18 @@
     video.muted=!video.muted;
     audio.textContent=video.muted?'SOUND OFF':'SOUND ON';
     audio.setAttribute('aria-pressed',String(!video.muted));
-    video.play().catch(finish);
+    start();
   };
   video.onended=video.onerror=finish;
   function buffering(){
     clearTimeout(timer);
-    timer=setTimeout(finish,12000);
+    timer=setTimeout(()=>{if(dialog.open)play.hidden=false},12000);
   }
   video.onwaiting=buffering;
-  video.onplaying=()=>clearTimeout(timer);
+  video.onplaying=()=>{clearTimeout(timer);play.hidden=true};
   buffering();
   video.src='./cinema/intro.mp4';
-  video.play().catch(finish);
+  start();
 })();
 </script>
 <canvas id="gl"></canvas>
@@ -464,7 +475,7 @@
 </div>
 
 <div id="menu-screen">
-<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.15.1</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button data-fullscreen aria-label="Enter fullscreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg><span>FULLSCREEN</span></button><button id="settings" aria-haspopup="dialog">SETTINGS</button><button id="sound" aria-pressed="true"><span>SOUND ON</span></button></header>
+<header class="menu-top"><span><i></i> DZ &nbsp; / &nbsp; 1.15.2</span><button id="dossier" aria-haspopup="dialog" aria-label="Profile and match history">RANK 01</button><div id="install-mount"></div><button data-fullscreen aria-label="Enter fullscreen"><svg aria-hidden="true" viewBox="0 0 24 24"><path/></svg><span>FULLSCREEN</span></button><button id="settings" aria-haspopup="dialog">SETTINGS</button><button id="sound" aria-pressed="true"><span>SOUND ON</span></button></header>
 <button id="view-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5h8l2 3h4v12H2V8h4Z"/><circle cx="12" cy="13" r="4"/></svg><span>WIDE</span> ⇄</button>
 <div class="menu-layout"><div class="menu-card">
 <div class="brand"><h1>DEADZONE</h1><div class="subtitle">EXTRACTION</div></div>
@@ -1320,7 +1331,7 @@ function labelCamera(){
   $('view-setting').textContent=cameraButton.textContent;
   $('hud').classList.toggle('ground',pov.active);
   $('view-guide').textContent=$('pause-guide').textContent=pov.active?
-    'Move on the left. Swipe on the right to look. Drag FIRE to aim while shooting. Jump at cover to climb. Tap crouch to slide while sprinting. Hold it to crawl. X crouches, N goes prone and Shift rolls. B opens your kit.':
+    'Click the scene for 360° mouse look. Esc releases the mouse. WASD moves, arrows look, left click fires, right click aims. R reloads, Q swaps, Space jumps, Shift rolls. On touch, move left and swipe on the right to look.':
     'Use the lower left to move and lower right to fire. Tap an enemy above the sticks to mark it. Pinch or twist with two fingers in the upper field.';
   if(!pov.active)$('btn-dash').disabled=!!lastState?.dashCd;
   if(!lastState?.dashCd){
@@ -1471,10 +1482,10 @@ function doAction(kind, a1 = 0, a2 = 0) {
 const pad=controller(prefs,pov,setFocus,station,prone,toggleCar);
 function getMoveVec() {
   let mx = stickL.mx+pad.x, my = stickL.my+pad.y;
-  if (keys.has("KeyW") || keys.has("ArrowUp")) my -= 1;
-  if (keys.has("KeyS") || keys.has("ArrowDown")) my += 1;
-  if (keys.has("KeyA") || keys.has("ArrowLeft")) mx -= 1;
-  if (keys.has("KeyD") || keys.has("ArrowRight")) mx += 1;
+  if (keys.has("KeyW") || !pov.active&&keys.has("ArrowUp")) my -= 1;
+  if (keys.has("KeyS") || !pov.active&&keys.has("ArrowDown")) my += 1;
+  if (keys.has("KeyA") || !pov.active&&keys.has("ArrowLeft")) mx -= 1;
+  if (keys.has("KeyD") || !pov.active&&keys.has("ArrowRight")) mx += 1;
   const l = Math.hypot(mx, my);
   if (l > 1) { mx /= l; my /= l; }
   return pov.active?pov.move(mx,my):mapControls.transform(mx,my);
@@ -1492,6 +1503,7 @@ function traverse(jump){
 window.addEventListener("keydown", (e) => {
   if(station.open)return;
   if(photo.active||$('options').open||$('file').open||$('atlas').open||$('contracts').open)return;
+  if(!paused&&lastState?.phase===1&&e.code.startsWith('Arrow'))e.preventDefault();
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code))touch.stopRun();
   if(e.code==='Space'&&e.target.tagName==='BUTTON'&&(paused||lastState?.phase!==1))return;
   keys.add(e.code);
@@ -1531,8 +1543,32 @@ glCanvas.addEventListener('contextmenu',e=>{
   e.preventDefault();
   if(!paused&&!pov.active&&lastState?.phase===1)mapControls.mark(e.clientX,e.clientY,lastState,W,H);
 });
+function canMouseLook(){
+  return pov.active&&!paused&&lastState?.phase===1&&!photo.active&&!station.open&&!lab?.running;
+}
+function releaseMouse(){
+  if(document.pointerLockElement===glCanvas)document.exitPointerLock();
+}
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===glCanvas){
+    if(!canMouseLook())releaseMouse();
+  }else{
+    mouseDown=tapPending=false;setFocus(false);
+  }
+});
+glCanvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||!canMouseLook()||document.pointerLockElement)return;
+  try{glCanvas.requestPointerLock?.()?.catch(()=>{});}catch{}
+});
+glCanvas.addEventListener('wheel',e=>{
+  if(!canMouseLook()||!e.deltaY||e.ctrlKey)return;
+  e.preventDefault();
+  const now=performance.now();
+  if(now-lastSwap>180){lastSwap=now;doAction(15)}
+},{passive:false});
+let lastSwap=-Infinity;
 glCanvas.addEventListener("mousemove", (e) => {
-  if(pov.active&&!paused&&lastState?.phase===1)pov.look(e.movementX*.004,e.movementY*.003);
+  if(canMouseLook())pov.look(e.movementX*.004,e.movementY*.003);
   mouseX = e.clientX; mouseY = e.clientY; });
 glCanvas.addEventListener("mousedown", (e) => { if (e.button === 0) { initAudio(); mouseX=e.clientX;mouseY=e.clientY;aimAngle=Math.atan2((mouseY-H*.5)/(closeCamera?.603:.79),mouseX-W*.5);mouseDown=tapPending=true; } });
 glCanvas.addEventListener('mousedown',e=>{if(e.button===2&&pov.active&&!paused)setFocus(true)});
@@ -1703,6 +1739,7 @@ $('evac').onclick=()=>doAction(5);
 $('black-box').onclick=()=>doAction(29);
 $('continue').onclick=()=>doAction(7);
 function resetInput(){
+  releaseMouse();
   touch.reset();mapControls.cancel();
   setFocus(false);keys.clear();trigger=tapPending=mouseDown=false;stickL.id=stickR.id=null;
   stickL.mx=stickL.my=0;stickR.firing=false;
@@ -1862,6 +1899,7 @@ function syncUI(st) {
   previousHp=st.hp;
   const driving=st.car.time>0;
   if(elHud.classList.contains('driving')!==driving){
+    if(driving)releaseMouse();
     elHud.classList.toggle('driving',driving);
     pov.vehicle(driving);
     elHud.classList.toggle('ground',pov.active);
@@ -2371,7 +2409,11 @@ loadWasm().then(async (exports) => {
         dt=steps*tick;
         tickDebt-=dt;
 
-        if(pov.active)pov.look((Number(keys.has('KeyL'))-Number(keys.has('KeyJ')))*dt*2.55,0);
+        if(pov.active){
+          const turn=Number(keys.has('KeyL')||keys.has('ArrowRight'))-Number(keys.has('KeyJ')||keys.has('ArrowLeft'));
+          const tilt=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
+          if(turn||tilt)pov.look(turn*dt*3.4,tilt*dt*1.8);
+        }
         const [mx, my] = getMoveVec();
         const pressed=pad.fire||mouseDown||stickR.firing||tapPending||trigger;
         let manualFire=(pressed?1:0)|(autoAttack?0:2);

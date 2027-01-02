@@ -11,7 +11,7 @@ h1{letter-spacing:.09em}a{color:#ffb569}p{max-width:28em;padding:0 1em}
 <p id="status" role="status">Updating the game… Your saves stay on this device.</p>
 <a href="./recover.html">Retry update</a>
 <script type="module">
-const play=()=>location.replace('./?intro=0&v=1151');
+const play=()=>location.replace('./?v=1152');
 async function recover(){
   if(!navigator.serviceWorker?.controller)return play();
   const reg=await navigator.serviceWorker.getRegistration('./');

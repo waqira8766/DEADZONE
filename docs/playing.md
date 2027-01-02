@@ -1,4 +1,4 @@
-# Field guide · Web 1.15.1
+# Field guide · Web 1.15.2
 
 [Return to the repository](../README.md)
 
@@ -6,16 +6,16 @@
 
 Serve the web directory over HTTP. Use HTTPS or localhost to install the offline version. If a previous version is installed, press Update in the hangar once downloading finishes. The APK includes the assets for local use.
 
-Select **Fullscreen** in the opening, hangar or pause menu, or use **F11** or **Alt + Enter** where supported. The [direct hangar link](https://waqira8766.github.io/DEADZONE/?intro=0) skips the opening film.
+The opening film starts on every normal launch. If autoplay is blocked, press **Play Trailer**. Use **Skip** to enter the hangar. Select **Fullscreen** in the opening, hangar or pause menu, or use **F11** or **Alt + Enter** where supported.
 
 | Action | Touch | Keyboard or mouse |
 | --- | --- | --- |
-| Move | Use the stick in 3D or drag on the left | WASD or arrow keys |
+| Move | Use the stick in 3D or drag on the left | WASD; arrows also move in overhead views |
 | Aim in Wide or Close | Drag on the right | Hold left mouse button |
 | Mark or release a target | Tap an enemy in the upper field | Click an enemy |
 | Rotate or zoom in Wide and Close | Twist or pinch above the sticks | — |
 | Dash in Wide or Close | DASH | Space or Shift |
-| Look in Third Person or First Person | Swipe on the right | Move the mouse or turn with J/L |
+| Look in Third Person or First Person | Swipe on the right | Click the scene for 360° mouse look. Esc releases the cursor. Arrows look, J/L turn. |
 | Sprint lock in 3D | Drag up past the chevrons, release when the lock appears. Touch the left movement area to stop. | Hold forward |
 | Manual fire in 3D | Drag FIRE to aim or hold the left trigger and swipe on the right | Left mouse button |
 | Focus in 3D | Tap or hold the reticle | Right mouse button or Z |
@@ -31,7 +31,7 @@ Select **Fullscreen** in the opening, hangar or pause menu, or use **F11** or **
 | Quick use | Tap an assigned item | 1 or 2 |
 | Throw a prepared item | Throw or Cancel | T or G to release, R or Esc to cancel |
 | Trigger Surge | Surge at 40% exposure | I |
-| Change held weapon | Tap the weapon strip | Q |
+| Change held weapon | Tap the weapon strip | Q or mouse wheel in 3D |
 | Use charged skill on foot | Skill button | H, or E when Drive is unavailable |
 | Enter or exit Interceptor | Drive / Exit | E |
 | Steer and brake | Drag on the left, release to brake | WASD or arrows, release to brake |
