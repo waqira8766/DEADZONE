@@ -1,7 +1,7 @@
 // Run against a local static server with Playwright Core and Chromium.
 // Hooks are injected into this isolated page only. The game ships without them.
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
-const address=new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/');
+const address=new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/');
 const errors=[];
 (async()=>{
 const b=await chromium.launch({
@@ -12,7 +12,7 @@ try{
 const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,430))});
 p.on('pageerror',e=>errors.push(e.stack.slice(0,510)));
-await p.route('**/index.html',async r=>{
+await p.route('**/index.html*',async r=>{
 const res=await r.fetch();
 let html=(await res.text()).replace('window.readyDZ=true;',`window.readyDZ=true;
 window.f=()=>lastState; window.opt=doAction;window.render=()=>render3DFrame(lastState,.06);window.getStats=()=>[renderer.info.render.calls,renderer.info.memory.geometries,renderer.info.memory.textures];

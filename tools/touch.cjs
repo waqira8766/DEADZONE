@@ -1,7 +1,7 @@
 // Run against a local static server with Playwright Core and Chromium.
 // Test hooks are injected into this isolated page only. The game ships without them.
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core');
-const address=new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/');
+const address=new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/');
 (async()=>{
 const b=await chromium.launch({executablePath:process.env.CHROME_BINARY||undefined,args:['--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -11,7 +11,7 @@ const errs=[];
 p.setDefaultTimeout(35000);
 p.on('console',m=>{if(m.type()==='error'){errs.push(m.text().slice(0,400));console.error(errs.at(-1))}});
 p.on('pageerror',e=>{errs.push(e.stack.slice(0,440));console.error(errs.at(-1))});
-await p.route('**/index.html',async r=>{
+await p.route('**/index.html*',async r=>{
  const res=await r.fetch();
  let html=(await res.text()).replace('window.readyDZ=true;',`window.readyDZ=true;
  window.state=()=>({x:stickL.mx,y:stickL.my,yaw:pov.yaw,trigger,tapPending,focus:pov.focus,phase:lastState.phase,mode:pov.mode});

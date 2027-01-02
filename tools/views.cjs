@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true});
   const p=await browser.newPage({viewport:{width:1056,height:594},hasTouch:true,serviceWorkers:'block'});
   p.on('pageerror',e=>{err.push(e.message);console.error(e.stack)});
   p.on('console',m=>{if(m.type()==='error'||m.text().includes('supplies unavailable')){err.push(m.text().slice(0,200));console.log(err.at(-1))}});
-  await p.route('**/index.html',async r=>{
+  await p.route('**/index.html*',async r=>{
    const res=await r.fetch();
    let html=(await res.text()).replace('const seed = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;', 'const seed=7119;');
    html=html.replace('requestAnimationFrame(loop);\n}).catch',`
@@ -40,7 +40,7 @@ fs.mkdirSync(out,{recursive:true});
   }).catch`);
    await r.fulfill({response:res,body:html});
   });
-  await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8894/').href);
+  await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8894/').href);
   await p.waitForFunction(()=>window.take&&document.querySelector('#loader.hide'),null,{timeout:60000});
   const save=async name=>{await p.screenshot({path:out+'/'+name+'.jpg',quality:94})};
   const draw=async name=>{

@@ -9,7 +9,7 @@ const path=require('node:path');
     const p=await browser.newPage({viewport:{width:1024,height:512},hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
-    await p.route('**/index.html',async route=>{
+    await p.route('**/index.html*',async route=>{
       const response=await route.fetch();
       const body=(await response.text()).replace('handle = wasm.dz_new(seed)','handle = wasm.dz_new(1729)')
         .replace('requestAnimationFrame(loop);\n}).catch',`
@@ -60,7 +60,7 @@ const path=require('node:path');
         await session.send('Storage.clearDataForOrigin',{origin:new URL(process.argv[2]).origin,storageTypes:'indexeddb'});
         await session.detach();
       }
-      await p.goto(new URL('index.html',process.argv[2]).href);
+      await p.goto(new URL('index.html?intro=0',process.argv[2]).href);
       await p.waitForFunction(()=>window.walk&&document.querySelector('#loader.hide'),null,{timeout:60000});
       await p.tap('#route');await p.tap('#city-route');await p.tap('#btn-deploy');
       await p.waitForSelector('#pause-btn',{state:'visible'});

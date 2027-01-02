@@ -9,7 +9,7 @@ const fs=require('node:fs');
     const page=await browser.newPage({viewport:{width:960,height:480},hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/index.html',async route=>{
+    await page.route('**/index.html*',async route=>{
       const response=await route.fetch();
       const body=(await response.text()).replace('requestAnimationFrame(loop);\n}).catch',`
         window.routeTest={
@@ -43,7 +43,7 @@ const fs=require('node:fs');
       }).catch`);
       await route.fulfill({response,body});
     });
-    await page.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+    await page.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
     await page.waitForFunction(()=>window.routeTest,null,{timeout:60000});
     const shot=async name=>{
       if(!process.argv[3])return;

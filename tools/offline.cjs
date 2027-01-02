@@ -20,6 +20,7 @@ const assert=require('node:assert/strict');
     for(const f of ['game.wasm','score.js','deck.css','armory.js','bench.js','units/apex-boss.glb','props/medical-trauma-case.glb','props/field-supply-locker.glb','cinema/exfil.png']){
       assert.ok(files.some(k=>k.endsWith('/'+f)),f);
     }
+    assert.ok(!files.some(k=>k.endsWith('/cinema/intro.mp4')));
     await ctx.setOffline(true);
     const start=await page.reload();
     assert.ok(start.fromServiceWorker());

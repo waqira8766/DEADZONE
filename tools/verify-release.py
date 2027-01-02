@@ -30,7 +30,8 @@ with ZipFile(DIST / "DEADZONE.apk") as apk, ZipFile(DIST / "DEADZONE-web.zip") a
     worker = web.read("sw.js").decode()
     entries = json.loads(worker.split("const FILES = ", 1)[1].split(";\n", 1)[0])
     integrity = {unquote(url): digest for url, digest in entries}
-    check(names - {"sw.js"} == set(integrity) and len(entries) == len(integrity),
+    check("cinema/intro.mp4" in names, "Missing opening cinematic")
+    check(names - {"sw.js", "cinema/intro.mp4"} == set(integrity) and len(entries) == len(integrity),
           "Offline and web file sets differ")
     for name in sorted(names):
         content = web.read(name)

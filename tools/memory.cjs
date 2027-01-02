@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
     await r.fulfill({response:res,body:source.replace(guard,
       "if(m.count>=m.instanceMatrix.count)throw Error('District '+district+' overflow at '+m.count);")});
   });
- await p.route('**/index.html',async r=>{
+ await p.route('**/index.html*',async r=>{
  const res=await r.fetch();
   const html=(await res.text()).replace('handle = wasm.dz_new(seed)','handle = wasm.dz_new(1729)')
   .replace('requestAnimationFrame(loop);\n}).catch',`
@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
  await r.fulfill({response:res,body:html});
  });
  const wait=()=>p.waitForFunction(()=>window.state&&document.querySelector('#loader').classList.contains('hide'));
- await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+ await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
   await wait();
   if(process.argv[3]==='city'){
     const move=(...args)=>p.evaluate(args=>cross(...args),args);

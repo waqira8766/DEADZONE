@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
       localStorage.dzWorkshop=JSON.stringify({balance:53,blitz:true,ranks:[0,0,0,0]});
       localStorage.dzStarter='255';
     });
-    await p.route('**/index.html',async route=>{
+    await p.route('**/index.html*',async route=>{
       const response=await route.fetch();
       const body=(await response.text()).replace('handle = wasm.dz_new(seed)','handle = wasm.dz_new(1729)')
         .replace('requestAnimationFrame(loop);\n}).catch',`
@@ -33,7 +33,7 @@ const assert=require('node:assert/strict');
       }).catch`);
       await route.fulfill({response,body});
     });
-    await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+    await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
     await p.waitForFunction(()=>window.state&&document.querySelector('#loader.hide'),null,{timeout:60000});
     const tap=sel=>p.locator(sel).tap();
     const walk=(...args)=>p.evaluate(args=>walk(...args),args);

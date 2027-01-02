@@ -203,8 +203,68 @@
 <link rel="stylesheet" href="./record.css">
 <link rel="stylesheet" href="./fieldkit.css">
 <link rel="stylesheet" href="./deck.css">
+<style>
+#opening{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:#040607;overflow:hidden}
+#opening::backdrop{background:#040607}
+#opening video{display:block;width:100%;height:100%;object-fit:contain}
+#opening footer{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;gap:10px;
+  padding:48px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  background:linear-gradient(transparent,#0009)}
+#opening button{min-height:44px;padding:0 18px;font:700 12px monospace;letter-spacing:1.5px;border:1px solid #ffffff70;background:#0b1116d9;color:white;border-radius:4px}
+#opening #intro-skip{background:#ffc564;color:#141718;border-color:transparent}
+#opening button:hover{filter:brightness(1.18)}
+</style>
 </head>
 <body>
+<dialog id="opening" aria-label="DEADZONE opening cinematic">
+  <video muted playsinline preload="none" aria-label="Twelve Seconds"></video>
+  <footer>
+    <button id="intro-audio" aria-pressed="false">SOUND OFF</button>
+    <button id="intro-skip" autofocus>SKIP &#9656;&#9656;</button>
+  </footer>
+</dialog>
+<script>
+(()=>{
+  const params=new URLSearchParams(location.search);
+  if(!navigator.onLine||params.has('safe')||params.get('arena')==='1'||params.get('intro')==='0')return;
+  const dialog=document.getElementById('opening'),video=dialog.querySelector('video');
+  const audio=document.getElementById('intro-audio');
+  let timer;
+  function finish(){
+    if(!dialog.open)return;
+    clearTimeout(timer);
+    window.removeEventListener('keydown',key,true);
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    dialog.close();
+  }
+  function key(e){
+    e.stopImmediatePropagation();
+    if(e.key==='Escape'){e.preventDefault();finish()}
+  }
+  dialog.showModal();
+  window.addEventListener('keydown',key,true);
+  dialog.oncancel=finish;
+  document.getElementById('intro-skip').onclick=finish;
+  audio.onclick=()=>{
+    video.muted=!video.muted;
+    audio.textContent=video.muted?'SOUND OFF':'SOUND ON';
+    audio.setAttribute('aria-pressed',String(!video.muted));
+    video.play().catch(finish);
+  };
+  video.onended=video.onerror=finish;
+  function buffering(){
+    clearTimeout(timer);
+    timer=setTimeout(finish,12000);
+  }
+  video.onwaiting=buffering;
+  video.onplaying=()=>clearTimeout(timer);
+  buffering();
+  video.src='./cinema/intro.mp4';
+  video.play().catch(finish);
+})();
+</script>
 <canvas id="gl"></canvas>
 <canvas id="ov2d"></canvas>
 
@@ -2133,7 +2193,9 @@ loadWasm().then(async (exports) => {
     window.arenaReports=lab.results;
   }
   let renderDebt=0;
+  const opening=document.getElementById('opening');
   function loop(now) {
+    if(opening.open){lastT=now;requestAnimationFrame(loop);return}
     const elapsed=Math.max(.001,(now-lastT)/1000);
     let dt=Math.min(.15,elapsed);
     lastT = now;

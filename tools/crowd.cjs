@@ -11,7 +11,7 @@ const fs=require('node:fs');
     const p=await browser.newPage({viewport,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.route('**/index.html',async route=>{
+    await p.route('**/index.html*',async route=>{
       const response=await route.fetch();
       const marker='requestAnimationFrame(loop);\n}).catch';
       const source=await response.text();
@@ -43,7 +43,7 @@ const fs=require('node:fs');
       }).catch`);
       await route.fulfill({response,body});
     });
-    await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+    await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
     await p.waitForFunction(()=>window.probe,null,{timeout:60000});
     const seed=1729,samples=20,results=[];
     for(const count of [50,100,200,500]){

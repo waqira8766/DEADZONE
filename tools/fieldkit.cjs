@@ -40,7 +40,7 @@ const fs=require('node:fs');
       }).catch`);
       await route.fulfill({response,body:html});
     });
-    await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8894/').href);
+    await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8894/').href);
     await p.waitForFunction(()=>window.run,null,{timeout:65000});
     const shot=async name=>{
       if(process.argv[3]){

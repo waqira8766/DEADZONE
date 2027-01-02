@@ -14,7 +14,7 @@ OUT.mkdir(exist_ok=True)
 files = {}
 roots = {"index.html", "play.html", "manifest.webmanifest", "game.wasm",
          "icon-192.png", "icon-512.png", "offline.js", "assets/keyart.jpg",
-         "assets/asphalt.png", "vendor/three.module.min.js"}
+         "assets/asphalt.png", "vendor/three.module.min.js", "cinema/intro.mp4"}
 roots.update(("vendor/loaders/GLTFLoader.js","vendor/utils/BufferGeometryUtils.js","vendor/utils/SkeletonUtils.js"))
 obsolete = {"assets/" + name + ".png" for name in
             ("ammo", "brute", "crate", "medkit", "nuke", "pillar", "runner", "spitter", "survivor", "walker")}
@@ -36,7 +36,7 @@ if files["game.wasm"][:4] != b"\0asm":
     raise SystemExit("Invalid game.wasm")
 worker = (ROOT / "tools" / "package-worker.js").read_text()
 entries = [[quote(k, safe="/-._~"), "sha256-" + base64.b64encode(hashlib.sha256(v).digest()).decode()]
-           for k, v in files.items()]
+           for k, v in files.items() if k != "cinema/intro.mp4"]
 worker = worker.replace("__DEADZONE_FILES__", json.dumps(entries, separators=(",", ":")))
 version = hashlib.sha256(worker.encode()).hexdigest()[:20]
 files["sw.js"] = worker.replace("__DEADZONE_VERSION__", version).encode()

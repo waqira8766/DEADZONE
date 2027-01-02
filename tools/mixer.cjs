@@ -6,13 +6,13 @@ const assert=require('node:assert/strict');
  try{
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/index.html',async route=>{
+  await p.route('**/index.html*',async route=>{
    const res=await route.fetch();
    await route.fulfill({response:res,body:(await res.text()).replace('window.readyDZ=true;',`window.readyDZ=true;
      window.levels=()=>[mainGain,musicGain,ambientGain,effectGain].map(v=>Math.round(v.gain.value*100));
       window.scoreReady=()=>audioCtx?.state==='running'&&score?.loop&&score.buffer.getChannelData(0).some(v=>Math.abs(v)>.001);`)});
   });
-  await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+  await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
   await p.waitForFunction(()=>window.readyDZ);
   await p.tap('#settings');
   // Avoid a random level-up covering the pause control during gain checks.

@@ -22,7 +22,7 @@ const path=require('node:path');
         return original.call(this,value,key);
       };
     });
-    await p.route('**/index.html',async route=>{
+    await p.route('**/index.html*',async route=>{
       const response=await route.fetch();
       const body=(await response.text()).replace('handle = wasm.dz_new(seed)','handle = wasm.dz_new(1729)')
         .replace('requestAnimationFrame(loop);\n}).catch',`
@@ -49,7 +49,7 @@ const path=require('node:path');
       if(process.argv[3])await p.screenshot({path:path.join(process.argv[3],name+'.jpg'),quality:93});
     };
     const boot=async()=>{
-      await p.goto(new URL('index.html',process.argv[2]).href);
+      await p.goto(new URL('index.html?intro=0',process.argv[2]).href);
       await p.waitForFunction(()=>window.walk&&document.querySelector('#loader.hide'),null,{timeout:60000});
       await tap('#route');
       await tap('#city-route');

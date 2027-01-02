@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
  try{
  const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
- await p.route('**/index.html',async r=>{
+ await p.route('**/index.html*',async r=>{
  const res=await r.fetch();
  const html=(await res.text()).replace('requestAnimationFrame(loop);\n}).catch',`
   window.loadout=()=>[lastState.heroId,lastState.starter];
@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
  await r.fulfill({response:res,body:html});
  });
  const wait=()=>p.waitForFunction(()=>window.testRun&&document.querySelector('#loader').classList.contains('hide'));
- await p.goto(new URL('index.html',process.argv[2]||'http://127.0.0.1:8765/').href);
+ await p.goto(new URL('index.html?intro=0',process.argv[2]||'http://127.0.0.1:8765/').href);
  await wait();
  const tap=sel=>p.locator(sel).tap();
  await tap('#dossier');await tap('#file footer button');
