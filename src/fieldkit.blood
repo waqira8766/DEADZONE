@@ -1,7 +1,9 @@
 namespace deadzone
 
 // One packed setting survives retries. All consumables and opened cases are per run.
-// Bit 0 enables magazines. Bits 1..52 are four attachment flags per firearm.
+// Bit 0 is reserved for old profiles. Bits 1..52 store attachment flags.
+// Bit 53 marks a loadout with cells for launchers, drones and emitters.
+priv const FINITE_CELLS:u64=1u64 << 53u64
 pub struct FieldKit {
     pub toss:Toss
     pub options:u64
@@ -40,18 +42,25 @@ priv fn parts(g:Game,i:u64) -> u64 {
     let slot=if i<2u64 {i} else {i-7u64}
     (g.kit.options >> (slot*4u64+1u64)) & 15u64
 }
-priv fn limited(g:Game) -> bool { g.city || (g.kit.options & 1u64)!=0u64 }
+priv fn limited(g:Game) -> bool { g.phase!=PHASE_MENU }
 priv fn capacity(g:Game,i:u64) -> u32 {
-    let base=[24u32,6u32,0u32,0u32,0u32,0u32,0u32,0u32,0u32,5u32,36u32,6u32,5u32,4u32,12u32,48u32,4u32,12u32,80u32,18u32]
-    let n=base[i]
+    let base=[24u32,6u32,0u32,12u32,6u32,0u32,36u32,6u32,8u32,5u32,36u32,6u32,5u32,4u32,12u32,48u32,4u32,12u32,80u32,18u32]
+    if i==WEP_SHOTGUN && g.starter==BREACH_TWIN {return 2u32}
+    let n=if i==WEP_RIFLE && g.starter==TRIDENT {15u32}
+        else if i==WEP_MARKSMAN && g.starter==ARC_DRIVER {5u32} else {base[i]}
     if (parts(g,i) & 4u64)!=0u64 {n+n/2u32} else {n}
 }
 priv fn reload_seconds(g:Game,i:u64) -> f32 {
-    let seconds=[1.45f32,2.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.1,1.15,1.85,1.65,2.35,1.6,2.05,2.1,1.1,3.1,1.7]
-    seconds[i]*(if (parts(g,i) & 4u64)!=0u64 {1.15} else {1.0})
+    let seconds=[1.45f32,2.2,0.0,1.55,1.8,0.0,1.65,1.9,1.35,2.1,1.15,1.85,1.65,2.35,1.6,2.05,2.1,1.1,3.1,1.7]
+    if i==WEP_SHOTGUN && g.starter==BREACH_TWIN {return if (parts(g,i) & 4u64)!=0u64 {1.18} else {1.4}}
+    let duration=if i==WEP_RIFLE && g.starter==TRIDENT {1.28}
+        else if i==WEP_MARKSMAN && g.starter==ARC_DRIVER {1.95} else {seconds[i]}
+    duration*(if (parts(g,i) & 4u64)!=0u64 {1.15} else {1.0})
 }
 priv fn refill_kit(mut g:Game) {
     g.kit.initialized=true
+    g.kit.options=g.kit.options | FINITE_CELLS
+    g.kit.last_supply=g.wave
     g.kit.seed=g.rng%65521u32
     for i in 0u64..WEAPON_COUNT {
         let n=capacity(g,i)
@@ -67,13 +76,12 @@ priv fn supply(mut g:Game) {
 }
 priv fn busy(g:Game) -> bool { g.roll>0.0 || g.slide>0.0 || g.mantle>0.0 }
 priv fn start_reload(mut g:Game,i:u64) {
-    if !limited(g) || g.phase!=PHASE_PLAYING || busy(g) || g.wep_lv[i]==0u16 || g.kit.heal>0.0 {return}
+    if g.phase!=PHASE_PLAYING || busy(g) || g.dash_t>0.0 || g.wep_lv[i]==0u16 || g.kit.heal>0.0 {return}
     if g.kit.reload[i]<=0.0 && g.kit.rounds[i]<capacity(g,i) && g.kit.reserve[i]>0u32 {
         g.kit.reload[i]=reload_seconds(g,i)
     }
 }
 priv fn spend_round(mut g:Game,i:u64) -> bool {
-    if !limited(g) {return true}
     if g.kit.reload[i]>0.0 || g.kit.rounds[i]==0u32 {return false}
     g.kit.rounds[i]-=1u32
     true
@@ -102,11 +110,14 @@ priv fn kit_tick(mut g:Game,dt:f32) {
             }
         }
     }
-    if !limited(g) {return}
-    let cache=g.run_time_s.to_u32()/8u32
+    // Survive a full wave to earn a magazine. No time-based ammo regeneration.
+    if g.wave>g.kit.last_supply {
+        if g.kit.last_supply>0u32 && !g.arena {supply(mut g)}
+        g.kit.last_supply=g.wave
+    }
     for i in 0u64..WEAPON_COUNT {
         if g.wep_lv[i]==0u16 || capacity(g,i)==0u32 {continue}
-        if busy(g) {g.kit.reload[i]=0.0;continue}
+        if busy(g) || g.dash_t>0.0 {g.kit.reload[i]=0.0;continue}
         if g.kit.reload[i]>0.0 {
             g.kit.reload[i]=std.f32.max(0.0,g.kit.reload[i]-dt)
             if g.kit.reload[i]<=0.0 {
@@ -115,13 +126,9 @@ priv fn kit_tick(mut g:Game,dt:f32) {
                 g.kit.reserve[i]-=take
             }
         } else if g.kit.rounds[i]==0u32 {
-            if g.kit.reserve[i]==0u32 && cache>g.kit.last_supply {
-                g.kit.reserve[i]=std.num.max(1u32,capacity(g,i)/3u32)
-            }
             start_reload(mut g,i)
         }
     }
-    g.kit.last_supply=cache
 }
 
 priv fn kit_pickup(mut g:Game,kind:u8) {
@@ -129,7 +136,7 @@ priv fn kit_pickup(mut g:Game,kind:u8) {
 }
 
 priv fn kit_shots(mut g:Game,start:u64) {
-    if g.kit.options<=1u64 {return}
+    if (g.kit.options & (FINITE_CELLS-2u64))==0u64 {return}
     for n in start..g.bullets.len() {
         let i=projectile_weapon(g.bullets[n].kind)
         if (parts(g,i) & 8u64)!=0u64 {
@@ -208,17 +215,22 @@ priv fn search_box(mut g:Game,index:u64) {
     if o.kind==1u8 || o.kind==2u8 || o.kind==6u8 || !point_in_rect(g.px,g.py,68.0,o) {return}
     if o.kind==SHELVES && (g.py>=o.y || g.px<o.x+12.0 || g.px>o.x+o.w-12.0) {return}
     let roll=(g.kit.seed+index.to_u32()*173u32+g.district.to_u32()*19u32)%7u32
-    let item=if o.kind==SHELVES || (index==29u64 && o.kind==0u8) {0u64} else if o.kind==9u8 {1u64} else if roll==2u32 && !limited(g) {3u64} else {roll.to_u64()}
+    let item=if o.kind==SHELVES || (index==29u64 && o.kind==0u8) {0u64} else if o.kind==9u8 {1u64} else {roll.to_u64()}
     if !stow(mut g,item) {return}
     let _=stow(mut g,4u64)
     let _=stow(mut g,5u64)
     g.kit.opened=g.kit.opened | mask
-    if g.city && o.kind==SHELVES {g.objective_done=1u8}
+    if g.city && o.kind==SHELVES {
+        g.objective_done=1u8
+        supply(mut g)
+        // The alarm is tied to this single-use case, never to entering the ring.
+        leave_trace(mut g,g.px,g.py,555.0,3.8)
+    }
     g.sfx1=g.sfx1 | 128u8
 }
 
 priv fn kit_action(mut g:Game,action:u32,value:u64) {
-    if g.phase!=PHASE_PLAYING || g.stage==2u8 || g.arena {return}
+    if g.phase!=PHASE_PLAYING || g.stage==2u8 || (g.arena && action!=22u32) {return}
     if action==22u32 {start_reload(mut g,g.active_gun.to_u64())}
     if action==23u32 {
         if g.blocks.floor!=0u8 {return}

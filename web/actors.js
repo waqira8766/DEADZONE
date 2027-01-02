@@ -1,7 +1,9 @@
 import {kits} from './bench.js';
+import {issueFor,issues} from './issue.js';
+import {reloadPose,supportGrip} from './reload.js';
 import {budget} from './budget.js';
 import {fittings,autonomous,specialist} from './arsenal.js';
-import {swordPose,turn} from './motion.js';
+import {swordPose,turn,infectedMotion} from './motion.js';
 import {createRigs} from './rigs.js';
 // DEADZONE • Field equipment, infected and survivor animation.
 // All dimensions in metres. Local +Z is forward. Each rigid body segment is a
@@ -309,14 +311,16 @@ export function createActors(T, scene) {
     }
     return p;
   }
-  function weapon(id,evo,kit=kits[id]||0){
+  function weapon(id,evo,kit=kits[id]||0,issue=0){
     const g=new T.Group(),p=new Parts(),l=new Parts(),m=new Parts();
+    const mag=new Parts(),bolt=new Parts(),shellParts=new Parts();
+    const twin=issue===21,trident=issue===20,arc=issue===22;
     if(id===5||id===6)return autonomous(T,Parts,firearm,signal,id,evo);
-    const paint=evo?0xcc8e3a:[0x74805e,0x944432,0x932331,0x347098,0xaf431d,0x728da0,0x738271,0x683998,0x176a6d,0x406899,0x756958,0x798064,0x65807c,0xbc6c28,0x9e4230,0xb03921,0xdf6b29,0x225494,0x66764a,0x2680a7][id];
-    const light=[0xffbf66,0xff773d,0xff4444,0x6aeaff,evo?0x6cdfff:0xff781f,0x73ecfb,0xa5edff,0xdf75ff,0x51ffdc,0x83eaff,0x87e9ef,0xffc866,0x7edfff,0xff9742,0xff9f6e,0xff8525,0xffb542,0x56c8ff,0xff923b,0x60ecff][id];
+    const paint=evo?0xcc8e3a:trident?0x337875:twin?0xa24b2a:arc?0x435499:[0x74805e,0x944432,0x932331,0x347098,0xaf431d,0x728da0,0x738271,0x683998,0x176a6d,0x406899,0x756958,0x798064,0x65807c,0xbc6c28,0x9e4230,0xb03921,0xdf6b29,0x225494,0x66764a,0x2680a7][id];
+    const light=arc?0x7bdfff:trident?0x76ffcf:[0xffbf66,0xff773d,0xff4444,0x6aeaff,evo?0x6cdfff:0xff781f,0x73ecfb,0xa5edff,0xdf75ff,0x51ffdc,0x83eaff,0x87e9ef,0xffc866,0x7edfff,0xff9742,0xff9f6e,0xff8525,0xffb542,0x56c8ff,0xff923b,0x60ecff][id];
     const blade=id===2, bow=id===12, flame=id===15, heavy=id===13||flame||id===4;
-    const barrel=evo&&id===0||id===18||id===19, rail=id===9||id===3||id===7||id===8;
-    const len=id>=16?[1.164,.498,.954,.894][id-16]:blade?1.035:id===10?.479:id===11?.955:heavy?.76:id===1?.85:.714;
+    const barrel=evo&&id===0&&!trident||id===18||id===19, rail=id===9||id===3||id===7||id===8;
+    const len=twin?.715:trident?.844:arc?1.036:id>=16?[1.164,.498,.954,.894][id-16]:blade?1.035:id===10?.479:id===11?.955:heavy?.76:id===1?.85:.714;
     if(id>=16)specialist(id,evo,p,l,m,len,paint,light);
     else if(blade){
       p.pipe(black,0,0,-.17,0,0,.136,.029);
@@ -328,20 +332,24 @@ export function createActors(T, scene) {
         l.box(evo?0xff5d38:0xd6efff,0,y-.027+i*.0025,z+.056,.023,.009,.123,-.012-i*.017);
       }
     }else{
-      p.box(black,0,.052,.125,.107,.123,.346);
-      p.box(paint,0,.077,.211,.118,.078,.338);
+      p.box(black,0,.052,twin?.083:.125,.107,.123,twin?.26:.346);
+      p.box(paint,0,.077,twin?.104:.211,.118,.078,twin?.209:.338);
       p.box(gunmetal,0,-.017,.012,.066,.143,.073,.28);
       p.box(leather,0,.068,-.142,.09,.078,.237,.08);
       p.box(black,0,.05,-.253,.095,.157,.073,.08);
       p.box(edge,0,.065,-.21,.095,.021,.126);
-      p.box(black,0,.056,.364,.094,.089,.202);
+      if(!twin)p.box(black,0,.056,.364,.094,.089,.202);
       if(heavy||barrel){
-        p.pipe(gunmetal,-.088,-.02,.182,.088,-.02,.182,.11,.11,16);
-        for(const s of [-1,1])p.pipe(paint,s*.088,-.02,.182,s*.098,-.02,.182,.084,.084,12);
-      } else if(!bow)p.box(gunmetal,0,-.057,.142,.074,.171,.087,-.23);
-      for(let i=0;i<10;i++)p.box(black,0,.122,.013+.031*i,.077,.021,.019,0,0,0,0);
+        mag.pipe(gunmetal,-.088,-.02,.182,.088,-.02,.182,.11,.11,16);
+        for(const s of [-1,1])mag.pipe(paint,s*.088,-.02,.182,s*.098,-.02,.182,.084,.084,12);
+      } else if(!bow&&id!==1){
+        mag.box(gunmetal,0,-.057,.142,.074,.171,.087,-.23);
+        mag.box(black,0,-.136,.161,.081,.017,.095,-.23);
+        mag.pipe(brass,0,.021,.098,0,.021,.176,.012);
+      }
+      for(let i=0;i<(twin?6:10);i++)p.box(black,0,.122,.013+.031*i,.077,.021,.019,0,0,0,0);
       for(const s of [-1,1]) {
-        for(let j=0;j<5;j++)p.box(black,s*.06,.076,.183+.036*j,.009,.026,.019,0,0,0,0);
+        if(!twin)for(let j=0;j<5;j++)p.box(black,s*.06,.076,.183+.036*j,.009,.026,.019,0,0,0,0);
         p.pipe(nickel,s*.053,.062,.046,s*.061,.062,.046,.01);
         if(bow){
           p.pipe(paint,0,.062,.48,s*.318,.057,.409,.031,.026);
@@ -354,7 +362,23 @@ export function createActors(T, scene) {
           l.box(light,s*.094,.081,.513,.009,.023,.354);
         }
       }
-      if(barrel){
+      if(twin){
+        // A break action hinged at the front of the receiver. Both tubes,
+        // the fore-end and the front sight rotate around this same pin.
+        p.pipe(brass,-.081,.013,.21,.081,.013,.21,.021,.021,12);
+        for(const s of [-1,1]){
+          const x=s*.041;
+          m.pipe(edge,x,.071,.209,x,.071,len,.041,.038,16);
+          m.pipe(black,x,.071,.228,x,.071,len-.04,.042,.039,16);
+          m.pipe(brass,x,.071,len-.05,x,.071,len-.035,.041,.041,16);
+          m.pipe(0x0c1114,x,.071,len,x,.071,len+.002,.031,.031,16);
+          m.pipe(0x141e23,x,.071,.205,x,.071,.21,.032,.032,16);
+          if(kit&8)m.pipe(black,x,.071,len,x,.071,len+.12,.04,.04,16);
+        }
+        m.box(0x733d25,0,.011,.39,.146,.073,.252);
+        for(let j=0;j<8;j++)m.box(paint,0,.01,.307+j*.023,.15,.078,.009);
+        m.box(brass,0,.116,len-.027,.012,.022,.023);
+      }else if(barrel){
         for(let i=0;i<6;i++){
           const x=cos(i*PI/3)*.049,y=sin(i*PI/3)*.049;
           m.pipe(edge,x,y,.303,x,y,len,.016);
@@ -373,6 +397,26 @@ export function createActors(T, scene) {
           for(let i=0;i<5;i++)p.pipe(brass,0,.071,.391+i*.043,0,.071,.41+i*.043,.073,.073,12);
           l.pipe(flame?0xff7722:light,0,.038,len,0,.038,len+.043,.019,.005);
         }
+        if(trident){
+          for(const s of [-1,1]){
+            p.pipe(gunmetal,s*.058,.071,.32,s*.058,.071,len,.029,.029,12);
+            p.box(paint,s*.067,.073,.495,.057,.11,.33);
+            l.box(light,s*.098,.077,.498,.007,.014,.244);
+            p.pipe(black,s*.058,.071,len-.108,s*.058,.071,len+.026,.035,.035,12);
+            for(const z of [.656,.764,.793])p.pipe(brass,s*.058,.071,z,s*.058,.071,z+.011,.036);
+          }
+        }
+        if(arc){
+          for(let i=0;i<8;i++){
+            const z=.414+i*.062;
+            p.pipe(i%2?gunmetal:paint,0,.071,z,0,.071,z+.037,.085,.076,10);
+            l.pipe(light,0,.071,z+.037,0,.071,z+.046,.068,.068,10);
+          }
+          for(const s of [-1,1]){
+            p.box(edge,s*.088,.068,.654,.017,.043,.56);
+            mag.box(light,s*.039,-.059,.145,.009,.081,.034,-.23);
+          }
+        }
       }
       if(id===11||bow||evo){
         p.box(black,0,.145,.094,.064,.061,.099);
@@ -385,7 +429,15 @@ export function createActors(T, scene) {
       }
       if(evo)for(const s of [-1,1])l.box(light,s*.06,.049,.105,.011,.015,.096);
     }
-    if(id<16)fittings(id,evo,p,l,m,len,paint,light);
+    if(id<16)fittings(id,evo,p,l,m,len,paint,light,mag,bolt,issue);
+    if(id===1){
+      shellParts.pipe(red,0,0,0,0,0,.082,.023,.023,12);
+      shellParts.pipe(brass,0,0,-.009,0,0,.012,.025,.025,12);
+    }
+    if(id===18||id===19){
+      mag.box(gunmetal,0,-.118,.095,.125,.224,.134);
+      for(let j=0;j<5;j++)mag.box(j===1?light:paint,0,-.21+j*.032,.095,.135,.012,.142);
+    }
     if(kit&1){
       p.box(black,0,.193,.174,.077,.07,.225);
       p.pipe(gunmetal,0,.23,.068,0,.23,.291,.049,.052,16);
@@ -393,40 +445,68 @@ export function createActors(T, scene) {
       for(let j=0;j<4;j++)p.pipe(edge,0,.23,.095+.014*j,0,.23,.1+.014*j,.052);
     }
     if(kit&2){
-      p.box(gunmetal,0,-.018,.355,.063,.045,.131);
-      p.box(black,0,-.08,.355,.062,.15,.063,-.14);
-      for(let j=0;j<5;j++)p.box(edge,0,-.053-j*.019,.35+j*.003,.066,.006,.069);
+      const grip=twin?m:p;
+      grip.box(gunmetal,0,-.018,.355,.063,.045,.131);
+      grip.box(black,0,-.08,.355,.062,.15,.063,-.14);
+      for(let j=0;j<5;j++)grip.box(edge,0,-.053-j*.019,.35+j*.003,.066,.006,.069);
     }
-    if(kit&4){
-      p.box(gunmetal,0,-.112,.148,.081,.234,.099,-.08);
-      for(let j=0;j<4;j++)p.box(black,0,-.141-j*.023,.158,.086,.012,.103,-.08);
-      l.box(light,0,-.221,.159,.086,.009,.098);
+    if(kit&4&&id!==1&&id!==17&&!bow&&id!==16){
+      mag.box(gunmetal,0,-.112,.148,.081,.234,.099,-.08);
+      for(let j=0;j<4;j++)mag.box(black,0,-.141-j*.023,.158,.086,.012,.103,-.08);
+      mag.box(light,0,-.221,.159,.086,.009,.098);
     }
-    if(kit&8){
+    if(kit&8&&!twin){
       p.pipe(black,0,.071,len-.035,0,.071,len+.146,.044,.039,16);
       for(let j=0;j<5;j++)p.pipe(edge,0,.071,len+j*.028,0,.071,len+.007+j*.028,.045);
       p.pipe(black,0,.071,len+.147,0,.071,len+.151,.021);
     }
     p.mount(g,firearm);l.mount(g,signal);
     const moving=m.pos.length?m.mount(g,firearm):null;
+    const magazine=mag.pos.length?mag.mount(g,firearm):null;
+    const handle=bolt.pos.length?bolt.mount(g,firearm):null;
+    const shell=shellParts.pos.length?shellParts.mount(g,firearm):null;
+    if(shell)shell.visible=false;
+    if(twin){
+      moving.geometry.translate(0,-.013,-.21);
+      moving.position.set(0,.013,.21);
+    }
     if(barrel||id===17)moving.position.y=.071;
     const flash=new Parts();
     for(let i=0;i<5;i++)flash.pipe(i%2?0xffbb45:0xfff2c5,0,.071,len,cos(i*1.257)*.093,.071+sin(i*1.257)*.093,len+.105+i*.022,.041,.001,5);
     const fire=flash.mount(g,signal); fire.visible=false;
-    const supportZ=id===17?.049:id>=16?.204:undefined;
-    const part=moving?g.children.indexOf(moving):-1;
+    const supportZ=id===17?.049:id===1?.366:id>=16?.204:undefined;
+    const articulated=[moving,magazine,handle,shell].filter(Boolean).map(mesh=>[mesh,g.children.indexOf(mesh)]);
     let spin=0,heat=0,recovery=0,chamber=0;
     // Keep the preview and first-person copy on the same mechanical timeline.
     function syncParts(copy){
-      if(!moving)return;
-      const dst=copy.children[part];
-      dst.position.copy(moving.position);
-      dst.quaternion.copy(moving.quaternion);
+      for(const [src,i] of articulated){
+        const dst=copy.children[i];
+        dst.position.copy(src.position);
+        dst.quaternion.copy(src.quaternion);
+        dst.visible=src.visible;
+      }
     }
-    function cycle(dt,shot=false,preview=false){
-      if(!moving)return;
+    function cycle(dt,shot=false,preview=false,r=null){
       if(shot)recovery=1;
-      if(id===17){
+      const stroke=r?.slide||0,drop=r?.drop||0;
+      if(handle)handle.position.z=-.093*Math.max(stroke,Math.sin(PI*recovery)*.66);
+      if(magazine){
+        magazine.visible=drop<.997;
+        magazine.position.set(.128*drop,(bow?.079:heavy?-.242:-.212)*drop,.035*drop-(bow?.126*stroke:0));
+        magazine.rotation.z=.19*drop;
+      }
+      if(shell){
+        shell.visible=!!r?.shell;
+        if(shell.visible){
+          shell.position.set(r.x,r.y,r.z-.048);
+          shell.rotation.x=twin?.5*r.open:-.23;
+        }
+      }
+      if(twin){
+        moving.rotation.x=.54*(r?.open||0);
+      }else if(id===17){
+        moving.position.x=.173*(r?.open||0);
+        moving.position.z=-.047*drop;
         if(shot)chamber+=TAU/(evo?8:6);
         spin+=(chamber-spin)*(1-Math.exp(-31*dt));
         moving.rotation.z=spin;
@@ -435,13 +515,14 @@ export function createActors(T, scene) {
         heat=shot?1:heat*Math.exp(-dt*3.1);
         spin=(spin+dt*(idle+heat*(id===19?9:23)))%TAU;
         moving.rotation.z=spin;
-      }else{
+      }else if(moving){
         const offset=id===16?.198:.078;
-        moving.position.z=-offset*sin(PI*recovery);
+        moving.position.z=-offset*Math.max(sin(PI*recovery),stroke);
+        if(id===16)moving.position.y=.079*drop;
       }
       recovery=max(0,recovery-dt/(id===16?.46:.27));
     }
-    return {g,moving,fire,barrel,blade,bow,len,id,supportZ,syncParts,cycle};
+    return {g,moving,fire,barrel,blade,bow,len,id,issue,heavy:heavy||barrel,supportZ,syncParts,cycle};
   }
   const hero=group(root),upper=group(hero),lower=group(hero),head=group(upper);
   head.position.set(0,.771,.032);
@@ -466,10 +547,10 @@ export function createActors(T, scene) {
       current=profiles.get(id);current.pieces.forEach(o=>o.visible=true);
     }
   }
-  function gear(gun,evo){
-    const key=gun+(evo?100:0)+kits[gun]*1000;
+  function gear(gun,evo,issue){
+    const key=(issue?.id??gun)+(evo?100:0)+kits[gun]*1000;
     if(!guns.has(key)){
-      guns.set(key,weapon(gun,evo));
+      guns.set(key,weapon(gun,evo,kits[gun],issue?.id));
       // A run can hold six weapons. Retire older previews and superseded
       // levels after gear changes, without releasing any shared material.
       if(guns.size>9){
@@ -513,39 +594,65 @@ export function createActors(T, scene) {
     const p=new Parts(),arm=new Parts(),leg=new Parts(),lights=new Parts();
     const coat=[0x917a69,0xad4330,0x536477,0x83903b,0xc86a29,0x755387,0x875141][k];
     const skin=[0xa49d82,0xb86854,0x997665,0x91ad63,0xbe8053,0x93788a,0x987366][k];
-    const boss=k===6, big=k===2||k>=5;
+    const runner=k===1,brute=k===2,elite=k===5,boss=k===6,big=brute||elite||boss;
     const accent=boss?[0xf2a543,0xff5554,0xbcfc61,0xff681e,0x4ae0ee,0xffcb4a,0xffab76,0xff685e,0x67facc][sector]:
       [0xf9bb75,0xff5136,0xffb74e,0xc3ff40,0xff8829,0xe698ff][k];
-    const w=big?.327:k===1?.18:.222;
-    p.shape(coat,0,0,0,[[-.08,.155,.128],[.13,.177,.144],[.341,w,.152,.044],
+    const w=boss?.364:brute?.345:elite?.303:runner?.18:.222;
+    // Pull the first ring into tattered cloth without adding faces to the batch.
+    function fray(part,start,tears){
+      tears.forEach((drop,i)=>{part.pos[start+i*3+1]-=drop;});
+    }
+    const hem=p.pos.length;
+    p.shape(coat,0,0,0,[[-.06,runner?.164:.201,.151],[.13,runner?.141:.177,.144],[.341,w,.152,.044],
       [.51,w*1.08,.179,.072],[.573,w*.85,.155,.093],[.596,.097,.112,.138]],8);
-    p.box(leather,0,.012,.009,.363,.067,.282);
-    p.shape(skin,0,.69,.205,[[-.152,.065,.084,.051],[-.093,.105,.12,.026],[.041,.132,.131],[.131,.103,.116,-.032],[.16,.062,.072,-.049]],9);
-    p.box(0x392924,0,.642,.351,.135,.046,.022,.19);
-    p.box(ivory,0,.658,.364,.082,.012,.011);
-    p.box(0x413531,0,.731,.327,.222,.058,.039);
-    p.box(red,-.092,.43,.212,.085,.138,.027,.11,0,.31);
-    p.box(0x633e35,.048,.29,.194,.148,.036,.017,0,0,-.35);
+    fray(p,hem,[.006,.112,.021,.073,.012,.146,.058,.097]);
+    p.box(leather,0,.022,.009,runner?.321:.38,.059,.296,0,0,0,0);
+    p.shape(skin,0,.69,.205,[[-.152,.065,.084,.051],[-.093,.093,.107,.029],
+      [-.022,.13,.131,.007],[.046,.136,.13],[.131,.103,.116,-.032],[.16,.062,.072,-.049]],8);
+    // Recessed eye sockets, a broken nose and a crooked, hanging jaw.
+    p.box(0x391e20,0,.63,.343,.143,.079,.034,.14,0,.09,0);
+    p.box(ivory,.005,.656,.362,.097,.016,.011,0,0,.09,0);
+    p.box(skin,-.01,.586,.326,.146,.034,.063,.18,0,.17,0);
+    p.pipe(0x63433a,0,.717,.326,-.006,.675,.361,.012,.025,4);
+    if(!big){
+      p.shape(0x502625,0,0,0,[[.238,.016,.013,.177,.039],[.389,.074,.023,.212,-.029],
+        [.497,.099,.021,.244,-.021],[.561,.046,.018,.242]],5);
+      p.box(red,-.081,.43,.231,.052,.15,.027,.21,0,.31,0);
+      p.box(skin,.038,.364,.221,.131,.029,.019,.2,0,-.35,0);
+    }
     for(const s of [-1,1]){
-      lights.box(accent,s*.056,.727,.351,.049,.022,.012,0,0,-.22*s);
-      p.box(skin,s*.059,.766,.332,.114,.034,.039,.21,0,-.21*s);
+      p.box(0x281f22,s*.057,.724,.32,.111,.067,.043,0,s*.36,s*.21,0);
+      lights.box(accent,s*.057,.723,.344,.063,.028,.012,0,s*.36,s*.23,0);
+      p.box(skin,s*.059,.758,.324,.119,.031,.047,.21,s*.36,s*.24,0);
       if(big){
-        p.egg(gunmetal,s*w,.491,.058,.156,.127,.171,8);
-        p.box(coat,s*.133,.362,.213,.218,.281,.082,.1);
-        lights.box(accent,s*.144,.438,.261,.134,.027,.019);
+        const pad=boss?.202:brute?.177:.134;
+        p.shape(gunmetal,s*w,.491,.058,[[-.109,pad*.87,.154],[.021,pad,.196],
+          [brute?.158:.122,pad*.69,.141,0,-s*.038]],6,unit,.58);
+        p.box(coat,s*.133,.362,.213,.218,.281,.082,.1,s*.14,0,0);
+        lights.box(accent,s*.144,.438,.266,.134,.027,.019,0,s*.14,-s*.22,0);
       }
       if(k===3||k===4||boss&&(sector===2||sector===3)){
-        p.egg(skin,s*.13,.38,-.099,.122,.198,.165,8);
-        lights.egg(accent,s*.163,.404,-.151,.094,.139,.13,7);
+        p.egg(skin,s*.13,.38,-.099,.122,.198,.165,7);
+        lights.egg(accent,s*.163,.404,-.151,.094,.139,.13,6);
       }
-      if(k===5||boss){
-        for(let i=0;i<3;i++)p.pipe(i===0?nickel:tan,s*(.26-i*.056),.51,-.025,s*(.438-i*.091),.71+i*.068,-.175,.055,.009);
-        lights.box(accent,s*.293,.545,.183,.136,.038,.067,0,0,-s*.28);
+      if(elite||boss){
+        for(let i=0;i<3;i++)p.pipe(i===0?nickel:tan,s*(.26-i*.056),.51,-.025,
+          s*((boss?.56:.496)-i*.109),(boss?.73:.684)+i*.095,-.175,.064,.005,5);
+        lights.box(accent,s*w,.545,.239,.136,.038,.067,0,0,-s*.28,0);
+        if(elite)lights.pipe(accent,s*.204,.565,-.077,s*.381,.825,-.166,.041,.004,4);
+        if(boss)p.pipe(gunmetal,s*.096,.791,.136,s*.244,1.041,.066,.078,.012,5);
       }
     }
-    if(k===2 || boss&&sector===0)p.egg(gunmetal,0,.807,.177,.171,.099,.188);
-    if(k===4){p.egg(0xba522b,0,.21,.098,.269,.254,.209,9);lights.egg(accent,0,.197,.24,.178,.148,.095,8);}
-    if(k===1)p.pipe(red,0,.81,.187,0,.915,.124,.083,.028);
+    if(brute||boss&&sector===0){
+      p.shape(gunmetal,0,.807,.177,[[-.063,.178,.178],[.033,.17,.172],[.102,.113,.115]],8,unit,.65);
+      p.box(black,0,.766,.327,.344,.039,.116,0,0,0,0);
+    }
+    if(k===4){p.egg(0xba522b,0,.21,.098,.269,.254,.209,7);lights.egg(accent,0,.197,.24,.178,.148,.095,7);}
+    if(runner){
+      for(let i=0;i<3;i++)p.pipe(i?red:0xc83d26,0,.806-i*.021,.225-i*.065,
+        0,.94-i*.043,.096-i*.114,.062,.006,5);
+      p.pipe(coat,-.061,.546,-.045,-.112,.375,-.368,.076,.009,4);
+    }
     if(boss){
       const s=sector;
       if(s===6){
@@ -560,15 +667,22 @@ export function createActors(T, scene) {
       if(s===3||s===5)p.box(s===3?0xb74f24:0x62737b,0,.36,.239,.555,.327,.135,.071);
       lights.egg(accent,0,.379,.29,.111,.113,.061);
     }
-    arm.shape(coat,0,0,0,[[-.294,.069,.066],[-.236,.077,.084],[-.065,big?.135:.09,.087],[.04,.076,.077]],7);
-    arm.pipe(skin,0,-.257,0,0,-.578,.144,big?.115:.081,.048,7);
-    arm.egg(skin,0,-.599,.163,.062,.094,.069,7);
+    const cuff=arm.pos.length;
+    arm.shape(coat,0,0,0,[[-.231,big?.117:.087,.092],[-.065,big?.135:.09,.087],[.04,.076,.077]],6);
+    fray(arm,cuff,[.072,.005,.103,.029,.078,.013]);
+    arm.pipe(skin,0,-.218,0,0,-.578,.144,big?.108:runner?.064:.077,big?.075:.044,6);
+    arm.shape(skin,0,-.599,.163,[[-.105,.044,.029,.032],[-.031,big?.093:.067,.066],[.054,.052,.048,-.02]],6);
+    if(brute){
+      arm.box(gunmetal,0,-.403,.079,.231,.272,.212,-.4,0,0,0);
+      arm.box(brass,0,-.454,.101,.243,.045,.223,-.4,0,0,0);
+    }
+    if(elite||runner)arm.pipe(ivory,0,-.633,.187,0,-.754,.279,.041,.004,4);
     if(boss){
       arm.box(gunmetal,0,-.389,.07,.236,.248,.202,-.4);
       if(sector===5)arm.pipe(edge,0,-.496,.116,0,-.856,.31,.12,.041);
     }
-    leg.shape(0x46484b,0,0,0,[[-.804,.071,.066],[-.61,.081,.086],[-.42,.074,.08,.057],[-.291,.103,.112,.051],[.037,.109,.105]],7);
-    leg.box(leather,0,-.807,.042,.164,.137,.265);
+    leg.shape(0x46484b,0,0,0,[[-.804,.071,.066],[-.61,.081,.086],[-.42,.074,.08,.057],[-.291,.103,.112,.051],[.037,.109,.105]],6);
+    leg.box(leather,0,-.807,.042,.164,.137,.265,0,0,0,0);
     // The sandbox permits one species to fill the entire arena.
     const count=boss?18:500;
     const pack={body:batch(p,blood,count),light:batch(lights,signal,count),
@@ -577,6 +691,8 @@ export function createActors(T, scene) {
   }
   const dmgTint=new T.Color();
   const headings=new Map();
+  const armRest=V(0,-.599,.163).normalize(),armAim=V();
+  const invChest=new T.Quaternion(),armRotation=new T.Quaternion();
   let stamp=0;
   function drawEnemy(z,st,dead,sector){
     const k=clamp(z.kind|0,0,6), pack=infected(k,sector);
@@ -585,17 +701,20 @@ export function createActors(T, scene) {
     const x=z.x*S,zz=z.y*S;
     const f=dead?1-(1-z.fallT)**2:0;
     const size=[1,.93,1.35,1.03,1.13,1.51,2.23][k];
-    const t=dead?0:z.animT, atk=dead?0:z.atkAnim;
-    const yaw=dead?PI*.5-z.angle:headings.get(z.id).yaw;
-    const phase=1-atk,wind=Math.sin(Math.PI*Math.min(1,phase/.34));
-    const hit=Math.exp(-(((phase-.45)/.16)**2));
-    const stride=sin(t)*(k===1?.73:.46)*(1-f)*(atk>0?.28:1);
+    const t=dead?0:z.animT,m=dead?null:headings.get(z.id);
+    const yaw=dead?PI*.5-z.angle:m.yaw;
+    const wgt=m?.weight||0,stagger=m?.stagger||0;
+    const rush=m?.mode==='rush';
+    const stride=sin(t)*(k===1?.73:.46)*(1-f)*(rush?1.16:1-.82*wgt)*(1-stagger);
     tmp.position.set(x,(.862-.049*abs(stride)-.689*f)*size,zz);
-    tmp.position.x+=sin(yaw)*hit*.28;tmp.position.z+=cos(yaw)*hit*.28;
+    const shift=(m?.forward||0)*size;
+    tmp.position.x+=sin(yaw)*shift;tmp.position.z+=cos(yaw)*shift;
     tmp.rotation.set(-f*1.51,yaw,0,'YXZ');tmp.scale.setScalar(size);tmp.updateMatrix();frame.copy(tmp.matrix);
-    contact(x,zz,size*1.39,size*(1.19+f));
+    contact(tmp.position.x,tmp.position.z,size*1.39,size*(1.19+f));
     tmp.scale.setScalar(1);tmp.position.set(0,0,0);
-    tmp.rotation.set((1-f)*((k===1?.45:.207)+hit*.21-wind*.2),stride*.21,.096*sin(t*.51)*(1-f));
+    tmp.rotation.set((1-f)*((k===1?.45:.207)+(m?.pitch||0)+.32*stagger),
+      stride*.21+(m?.twist||0),.096*sin(t*.51)*(1-f)*(1-wgt)+(m?.roll||0));
+    if(wgt)invChest.copy(tmp.quaternion).invert();
     tmp.updateMatrix();trunk.multiplyMatrices(frame,tmp.matrix);
     const flags=z.flags||0;
     dmgTint.setHex(dead?0x928982:flags&1?0xffb59c:flags&4?0x8bdeff:flags&2?0xff9752:flags&8?0x9dd9ef:0xffffff);
@@ -606,7 +725,15 @@ export function createActors(T, scene) {
       tmp.position.set(s*.112,0,0);tmp.rotation.set(s*stride+f*.065,0,s*(.061+f*.197));tmp.updateMatrix();
       seg.multiplyMatrices(frame,tmp.matrix);leg.setMatrixAt(leg.count++,seg);
       tmp.position.set(s*w,.482,.052);
-      tmp.rotation.set((k===1?-.32:-.932)+stride*.43*s-hit*1.12+wind*.43+f*.94,-s*hit*.28,s*(.135+f*.81+wind*.65));
+      tmp.rotation.set((k===1?-.32:-.932)+stride*.43*s+f*.94+.73*stagger,0,s*(.135+f*.81));
+      if(wgt){
+        // Aim the rigid proxy's shoulder-to-wrist axis along the same vector
+        // as the skinned IK target, without extra meshes or draw calls.
+        armAim.copy(s===m.side?m.lead:m.guard).applyQuaternion(invChest);
+        armAim.x-=s*w;armAim.y-=.09;
+        armRotation.setFromUnitVectors(armRest,armAim.normalize());
+        tmp.quaternion.slerp(armRotation,wgt);
+      }
       tmp.updateMatrix();seg.multiplyMatrices(trunk,tmp.matrix);arm.setMatrixAt(arm.count++,seg);
     }
   }
@@ -614,9 +741,9 @@ export function createActors(T, scene) {
   function update(st,dt,low){
     shadow.count=0;
     const menu=st.phase===0,id=clamp(st.heroId|0,0,5),levels=st.wepLv;
-    const gun=menu?(st.starter>=254?[0,2,3,1,10,12][id]:st.starter):id===2&&st.activeGun===0&&!levels[0]?3:st.activeGun;
+    const gun=menu?(st.starter>=254?[0,2,3,1,10,12][id]:issues[st.starter-20]?.slot??st.starter):id===2&&st.activeGun===0&&!levels[0]?3:st.activeGun;
     st.kitMask=kits[gun]||0;
-    gear(gun,!menu&&levels[gun]>=6);
+    gear(gun,!menu&&levels[gun]>=6,issueFor(st,gun));
     if(menu)time+=dt;
     const t=menu?time:st.timeS;
     const x=st.px*S,z=st.py*S;
@@ -625,9 +752,12 @@ export function createActors(T, scene) {
     const yaw=menu?.21+(st.lookOffset||0)+(st.reduced?0:.135*sin(t*.74)):PI/2-st.aim;
     if(held.fire)held.fire.visible=false;
     const cue=!menu&&st.cues.find(e=>e.kind===2&&e.source===gun);
-    held.cycle?.(dt,!!cue&&cue!==held.lastCue,menu);
+    if(held.issue===21)held.shotSide=st.field.rounds?1:-1;
+    const reload=held.reload=reloadPose(st,held);
+    held.kick=cue&&cue!==held.lastCue?1:menu||reload.reach?0:(held.kick||0)*Math.exp(-25*dt);
+    held.cycle?.(dt,!!cue&&cue!==held.lastCue,menu,reload);
     held.lastCue=cue;
-    if(!st.first)contact(x,z,1.45,1.26,st.lift||st.mantle?0:st.elevation*.05);
+    if(!st.first&&!st.car?.time)contact(x,z,1.45,1.26,st.lift||st.mantle?0:st.elevation*.05);
     const ready=rigs.survivor(st,held,dt,yaw,mov);
     hero.visible=ready===false&&!st.first;
     const label=document.getElementById('pedestal-lbl');
@@ -670,12 +800,15 @@ export function createActors(T, scene) {
       g.position.set(-.144,menu?.29:.412,.369-(firing?.041:0));
       g.rotation.set(held.blade?-.59-slash*.31:menu?.42+sin(t*1.7)*.024:firing?-.156:-.073,menu?.68:0,menu?-.137:0,'YXZ');
       g.rotation.x-=1.13*st.prone;
+      g.rotation.x+=reload.pitch;g.rotation.z+=reload.bank;
+      g.position.z-=reload.lift*.072;
       if(held.blade&&!menu){
         g.position.copy(pose.grip);g.position.y+=.47;
         g.rotation.set(pose.pitch,pose.yaw,pose.roll,'YXZ');
       }
       for(const {a,b,s} of current.arms){
         dest.set(s<0?0:.017,s<0?-.019:held.blade?0:.007,s<0?0:held.blade?-.108:(held.supportZ??.313));
+        if(s>0&&!held.blade)supportGrip(dest,held,.313);
         dest.applyQuaternion(g.quaternion).add(g.position);placeArm(a,b,s,dest);
       }
       held.g.visible=!(st.roll>0||st.mantle>0);
@@ -689,14 +822,14 @@ export function createActors(T, scene) {
         }
     }
     const pod=drones[+(levels[6]>=6)],drone=pod.g;
-    for(const d of drones)d.g.visible=d===pod&&levels[6]>0;
+    for(const d of drones)d.g.visible=!st.car?.time&&d===pod&&levels[6]>0;
     if(drone.visible){
       const da=menu?.4:st.droneAng;
       drone.position.set(x+cos(da)*(menu?.94:2.2),st.elevation*.05+(menu?1.58:2.22)+.09*sin(t*4),z+sin(da)*2.2);
       drone.rotation.y=yaw;
       for(let i=0;i<4;i++)pod.rotors[i].rotation.y=t*35*(i%2?-1:1);
     }
-    const lv=levels[5],count=menu||!lv?0:min(6,1+lv);
+    const lv=levels[5],count=menu||!lv||st.car?.time?0:min(6,1+lv);
     const set=blades[+(lv>=6)];
     for(const bank of blades)for(const blade of bank)blade.visible=false;
     for(let i=0;i<count;i++){
@@ -716,15 +849,12 @@ export function createActors(T, scene) {
       z.culled=abs(dx)>880||abs(dy)>620||
         (st.immersive&&!st.blending&&!st.intro&&dx*forwardX+dy*forwardY<(st.first?-70:-218));
       if(z.culled)continue;
-      let prev=headings.get(z.id);
-      const moving=prev&&((z.x-prev.x)**2+(z.y-prev.y)**2>.0004)&&z.atkAnim<.1;
-      const goal=moving?atan2(z.x-prev.x,z.y-prev.y):atan2(-dx,-dy);
-      if(!prev){prev={yaw:goal};headings.set(z.id,prev)}
-      else prev.yaw=turn(prev.yaw,goal,22,dt);
-      prev.x=z.x;prev.y=z.y;prev.stamp=stamp;
+      const motion=infectedMotion(headings.get(z.id),z,st,dt);
+      motion.stamp=stamp;
+      headings.set(z.id,motion);
     }
     for(const [id,direction] of headings)if(direction.stamp!==stamp)headings.delete(id);
-    const animated=rigs.enemies(st,dt,low,contact);
+    const animated=rigs.enemies(st,dt,low,contact,headings);
     const fallen=st.corpses.length>budget.bodies?st.corpses.slice(-budget.bodies):st.corpses;
     if(!menu)for(const dead of [false,true])for(const unit of (dead?fallen:st.zombies)){
       if(dead?(abs(unit.x-st.px)>880||abs(unit.y-st.py)>620):unit.culled)continue;

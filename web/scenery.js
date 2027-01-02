@@ -54,7 +54,7 @@ export function stormRoad(T,mat,obstacles,d,width=150,depth=110){
     }
     c.closePath();c.fill();c.restore();
   }
-  const wet=d===4||d===8;
+  const wet=d===0||d===4||d===8;
   for(let i=0;i<(width>150?990:wet?345:d===3?110:225);i++){
     const x=rnd()*width,z=rnd()*depth,w=1.4+rnd()*3.8,l=.4+rnd()*1.44;
     pool(x,z,w,l);
@@ -69,13 +69,20 @@ export function stormRoad(T,mat,obstacles,d,width=150,depth=110){
   mat.addEventListener('dispose',()=>relief.dispose());
   const sky=new T.Color([0xb3d7e9,0xbad2dc,0xbbf5f3,0xffbc8e,0x94d9ff,0xc6dcfa,0xf6dbbe,0x9cd6e6,0x9ce3ce][d]);
   const reflectedSky=sky.clone(),weather=new T.Vector3();
+  const sunDir=new T.Vector3(),sunTint=new T.Color(),lampTint=new T.Color();
+  const lamps=[new T.Vector4(),new T.Vector4()];
   mat.onBeforeCompile=s=>{
     s.uniforms.rainField={value:relief};
     s.uniforms.roadSize={value:new T.Vector2(width,depth)};
     s.uniforms.horizon={value:reflectedSky};s.uniforms.weather={value:weather};
+    s.uniforms.roadSun={value:sunDir};s.uniforms.roadTint={value:sunTint};
+    s.uniforms.roadLamps={value:lamps};s.uniforms.lampTint={value:lampTint};
     s.vertexShader='varying vec2 pavement;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\npavement=vec2(uv.x,1.-uv.y);');
-    s.fragmentShader='varying vec2 pavement;uniform sampler2D rainField;uniform vec2 roadSize;uniform vec3 horizon,weather;\n'+s.fragmentShader
+    s.fragmentShader=`varying vec2 pavement;uniform sampler2D rainField;uniform vec2 roadSize;
+      uniform vec3 horizon,weather,roadSun,roadTint,lampTint;
+      uniform vec4 roadLamps[2];
+      `+s.fragmentShader
     .replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec2 wetData=texture2D(rainField,pavement).rg;
@@ -102,14 +109,33 @@ export function stormRoad(T,mat,obstacles,d,width=150,depth=110){
       float block=fract(54.72*fract(dot(floor(16.*ray.xz),vec2(.0671,.0058))));
       float line=smoothstep(.04,.29,ray.y-block*.137);
       vec3 env=horizon*(.14+line*.28);
-      float sun=max(0.,dot(ray,normalize(vec3(.32,.19,-1.))));
-      env+=vec3(1.08,.51,.23)*pow(sun,38.)*(.4+.6*line);
-      float light=runoff*(.12+.47*fresnel*fresnel);
+      float sun=max(0.,dot(ray,roadSun));
+      env+=roadTint*pow(sun,38.)*(.4+.6*line);
+      // Stretch the two powered fixtures in the viewing direction, with
+      // the same ripple normal and switch state as the asphalt lighting.
+      if(runoff>.04){
+        for(int j=0;j<2;j++){
+          vec4 lamp=roadLamps[j];
+          if(lamp.w<=0.)continue;
+          vec3 delta=lamp.xyz-vec3(pavement.x*roadSize.x,0.,pavement.y*roadSize.y);
+          vec3 v=normalize(delta);
+          float gleam=max(0.,dot(ray,v));
+          float streak=pow(gleam,38.)+.9*pow(gleam,140.);
+          env+=lampTint*lamp.w*streak/(.36+.007*dot(delta,delta));
+        }
+      }
+      float light=runoff*(.17+.54*fresnel*fresnel);
       outgoingLight=(mix(outgoingLight,env,light)+totalSpecular*(.09+.16*weather.x))*wetData.r;
       #include <opaque_fragment>
     `);
   };
   return (st,low)=>{
+    sunDir.copy(st.orb);sunTint.copy(st.sunColor);lampTint.setHex(st.lampColor);
+    for(let j=0;j<2;j++){
+      const l=st.roadLights?.[j];
+      if(l?.intensity)lamps[j].set(l.position.x,l.position.y,l.position.z,l.intensity/25);
+      else lamps[j].w=0;
+    }
     reflectedSky.copy(sky).multiplyScalar(.31+.69*st.daylight);
     weather.set(st.rain,(wet?.83:.48)+st.rain*(wet?.17:.52),
       low||st.reduced||st.rain<.05?0:1+(st.runTimeS*1.21)%1);

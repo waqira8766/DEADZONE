@@ -43,6 +43,12 @@ pub const WEP_SHOCK: u64 = 17u64
 pub const WEP_ROTARY: u64 = 18u64
 pub const WEP_FROST: u64 = 19u64
 pub const WEAPON_COUNT: u64 = 20u64
+// Special issue weapons share a receiver's attachment, progression and save
+// slots. Their starter ID stays with the run even after swapping weapons.
+pub const TRIDENT:u8=20u8
+pub const BREACH_TWIN:u8=21u8
+pub const ARC_DRIVER:u8=22u8
+pub const BOSS_HEALTH_SCALE:f32=10.0
 
 pub const PAS_TRAUMA: u64 = 6u64
 pub const PAS_GYRO: u64 = 7u64
@@ -265,6 +271,9 @@ pub struct Game {
     pub expedition_id: u64
     pub extraction_id: u64
     pub exit_ticks: u32
+    pub motor_ticks: u32
+    pub motor_hits: u32
+    pub motor_used: bool
     pub start_district: u8
     pub slope: f32
     pub spool: f32
@@ -533,6 +542,7 @@ pub fn Game.new(seed: u32) -> Game {
         fixed_debt: 0.0, next_id: 1u32
         arena: false, contract: 0u32, day: 0u32, practice: false, start_district: 0u8, slope: 0.0, spool: 0.0
         city:false, saved_blitz:false, city_tick_count:0u64, expedition_id:0u64, extraction_id:0u64, exit_ticks:0u32
+        motor_ticks:0u32, motor_hits:0u32, motor_used:false
         district: 0u8, stage: 0u8, objective_done: 0u8, objective_goal: 2u8
         district_t: 0.0, transition_t: 0.0, target_x: 760.0, target_y: 770.0
         target_r: 104.0, target_progress: 0.0, cleared: 0u32, unlocks: 0u32
@@ -547,8 +557,8 @@ pub fn Game.new(seed: u32) -> Game {
         pvx: 0.0
         pvy: 0.0
         p_aim: 0.0
-        p_hp: 135.0
-        p_max_hp: 135.0
+        p_hp: 180.0
+        p_max_hp: 180.0
         p_walk_t: 0.0
         damage: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         boss_damage: 0.0
@@ -610,7 +620,9 @@ pub fn Game.select_hero(mut g: Game, hid: u8) {
     if hid > HERO_RANGER || (hid == HERO_MEDIC && g.unlocks < 2u32) || (hid == HERO_RANGER && g.unlocks < 4u32) { return }
     g.hero_id = hid
     for i in 0u64..WEAPON_COUNT { g.wep_lv[i] = 0u16 }
-    if g.starter.to_u64() < WEAPON_COUNT {
+    if g.starter==TRIDENT || g.starter==BREACH_TWIN || g.starter==ARC_DRIVER {
+        g.active_gun=if g.starter==TRIDENT {0u8} else if g.starter==BREACH_TWIN {1u8} else {11u8}
+    } else if g.starter.to_u64() < WEAPON_COUNT {
         g.active_gun = g.starter
     } else if hid == HERO_VANGUARD {
         g.active_gun = 0u8
@@ -640,7 +652,7 @@ pub fn Game.select_hero(mut g: Game, hid: u8) {
 
 pub fn Game.choose_starter(mut g: Game, gun: u8) {
     if g.phase != PHASE_MENU { return }
-    if gun < 254u8 {
+    if gun < 254u8 && (gun<TRIDENT || gun>ARC_DRIVER) {
         if gun.to_u64() >= WEAPON_COUNT || gun == 5u8 || gun == 6u8 { return }
         if !g.practice && (gun < 10u8 || std.num.min(9u32,gun.to_u32()-9u32) > g.unlocks) { return }
     }
@@ -708,7 +720,7 @@ pub fn Game.start_run(mut g: Game) {
     g.pvx = 0.0
     g.pvy = 0.0
     g.p_aim = 0.0
-    let base_hp: f32 = if hid == HERO_PYRO { 175.0 } else if hid == HERO_RONIN { 120.0 } else { 135.0 }
+    let base_hp: f32 = if hid == HERO_PYRO { 230.0 } else if hid == HERO_RONIN { 160.0 } else { 180.0 }
     g.p_max_hp = base_hp + rank(g,0u32) * 12.0
     g.p_hp = g.p_max_hp
     g.p_walk_t = 0.0
@@ -761,9 +773,10 @@ pub fn Game.start_run(mut g: Game) {
             g.expedition_id=seed.to_u64()
             begin_city(mut g)
         }
-        for _ in 0u64..14u64 { spawn_zombie(mut g,0u8) }
+        for _ in 0u64..22u64 { spawn_zombie(mut g,0u8) }
     }
     if g.contract!=0u32 {begin_contract(mut g)}
+    refill_kit(mut g)
     g.sfx2 = g.sfx2 | 4u8
 }
 
@@ -781,6 +794,7 @@ pub fn Game.trigger_dash(mut g: Game, mx: f32, my: f32) {
     g.dash_vx = dx * speed
     g.dash_vy = dy * speed
     g.dash_t = if g.immersive { 0.48 } else { 0.18 }
+    g.kit.reload[g.active_gun.to_u64()]=0.0
     if g.immersive { g.roll = 0.48 }
     g.invuln_t = std.f32.max(g.invuln_t,0.34)
     g.dash_cd = g.dash_max_cd * cd_mult(g) * (1.0 - g.pas_lv[PAS_GYRO].to_f32() * 0.06)
@@ -944,6 +958,7 @@ priv fn nearest_zombie_idx(g: Game, max_dist: f32) -> i64 {
     let best_d2 = max_dist * max_dist
     for i in 0u64..g.zombies.len() {
         let z = g.zombies[i]
+        if z.hp<=0.0 {continue}
         let dx = z.x - g.px
         let dy = z.y - g.py
         let d2 = dx * dx + dy * dy
@@ -1035,6 +1050,9 @@ priv fn damage_barrel(mut g: Game, bi: u64, dmg: f32) {
 /// mode: 0=normal horde, 1=elite mini-boss, 2=APEX BOSS (locks Laser Cage!)
 priv fn spawn_zombie(mut g: Game, mode: u8) {
     let ang = rand_range(mut g, 0.0, 6.28318)
+    if g.motor_ticks>0u32 && g.next_id%3u32!=0u32 {
+        ang=g.p_aim+rand_range(mut g,-0.87,0.87)
+    }
     let opening = g.run_time_s < 0.05
     if opening && g.zombies.len() < 4u64 { ang = 1.24 + g.zombies.len().to_f32() * 1.79 }
     let dist = if g.cage_active { rand_range(mut g, 340.0, 460.0) } else if opening && g.zombies.len() < 4u64 { rand_range(mut g,198.0,276.0) } else { rand_range(mut g, 362.0, 535.0) }
@@ -1050,7 +1068,7 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
     // Harder scaling! Enemies ramp HP, speed, and damage aggressively each wave
     let hp_scale = 1.0 + (w - 1.0) * 0.34
     let spd_scale = (if g.blitz { 1.22 } else { 1.055 }) + clamp_f32((w - 1.0) * 0.055, 0.0, 0.65)
-    let dmg_scale = 1.0 + (w - 1.0) * 0.14
+    let dmg_scale = 1.48 * (1.0 + (w - 1.0) * 0.14)
 
     let kind: u8 = if mode >= 10u8 { mode - 10u8 } else if mode == 2u8 { Z_BOSS }
         else if mode == 1u8 { Z_ELITE }
@@ -1063,23 +1081,24 @@ priv fn spawn_zombie(mut g: Game, mode: u8) {
             else { Z_WALKER }
         }
 
-    let hp: f32 = 48.0 * hp_scale
+    let hp: f32 = 145.0 * hp_scale
     let speed: f32 = 102.0 * spd_scale
     let radius: f32 = 16.0
     let dmg: f32 = 15.0 * dmg_scale
 
     if kind == Z_RUNNER {
-        hp = 32.0 * hp_scale; speed = 178.0 * spd_scale; radius = 14.0; dmg = 13.0 * dmg_scale
+        hp = 105.0 * hp_scale; speed = 178.0 * spd_scale; radius = 14.0; dmg = 13.0 * dmg_scale
     } else if kind == Z_BRUTE {
-        hp = 235.0 * hp_scale; speed = 74.0 * spd_scale; radius = 25.0; dmg = 26.0 * dmg_scale
+        hp = 540.0 * hp_scale; speed = 74.0 * spd_scale; radius = 25.0; dmg = 26.0 * dmg_scale
     } else if kind == Z_SPITTER {
-        hp = 46.0 * hp_scale; speed = 92.0 * spd_scale; radius = 15.0; dmg = 14.0 * dmg_scale
+        hp = 134.0 * hp_scale; speed = 92.0 * spd_scale; radius = 15.0; dmg = 14.0 * dmg_scale
     } else if kind == Z_BOOMER {
-        hp = 56.0 * hp_scale; speed = 138.0 * spd_scale; radius = 18.0; dmg = 28.0 * dmg_scale
+        hp = 168.0 * hp_scale; speed = 138.0 * spd_scale; radius = 18.0; dmg = 28.0 * dmg_scale
     } else if kind == Z_ELITE {
-        hp = 520.0 * hp_scale; speed = 112.0 * spd_scale; radius = 27.0; dmg = 28.0 * dmg_scale
+        hp = 1120.0 * hp_scale; speed = 112.0 * spd_scale; radius = 27.0; dmg = 28.0 * dmg_scale
     } else if kind == Z_BOSS {
-        hp = (3800.0 + 2050.0 * g.cleared.to_f32()) * hp_scale; speed = 92.0 * spd_scale; radius = 38.0; dmg = 36.0 * dmg_scale
+        hp = (3800.0 + 2050.0 * g.cleared.to_f32()) * hp_scale * BOSS_HEALTH_SCALE
+        speed = 92.0 * spd_scale; radius = 38.0; dmg = 36.0 * dmg_scale
         g.boss_warn_t = 1.4
         g.cage_active = true
         g.cage_x = clamp_f32(g.px, 310.0, world_w(g) - 310.0)
@@ -1139,19 +1158,20 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
             let lv = g.wep_lv[WEP_RIFLE]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
             let base_cd = if evo != 0u8 { 0.068 } else { clamp_f32(0.24 - lv.to_f32() * 0.028, 0.11, 0.24) }
-            g.wep_cd[WEP_RIFLE] = base_cd * cdm
+            let trident=g.starter==TRIDENT
+            g.wep_cd[WEP_RIFLE] = (if trident {if evo!=0u8 {0.19} else {0.42-lv.to_f32()*0.034}} else {base_cd}) * cdm
             cue(mut g,2u8,0u8,g.px,g.py,fire_angle,1.0)
             g.muzzle_t = 0.06
-            let streams: u64 = if evo != 0u8 { 3u64 } else if lv >= 3u16 { 2u64 } else { 1u64 }
-            let dmg = 23.0 + lv.to_f32() * 8.5
+            let streams: u64 = if trident {if evo!=0u8 {5u64} else {3u64}} else if evo != 0u8 { 3u64 } else if lv >= 3u16 { 2u64 } else { 1u64 }
+            let dmg = if trident {26.0 + lv.to_f32()*9.0} else {23.0 + lv.to_f32() * 8.5}
             let mx = g.px + std.f32.cos(fire_angle) * 24.0
             let my = g.py + std.f32.sin(fire_angle) * 24.0
             for s in 0u64..streams {
-                let off = (s.to_f32() - (streams.to_f32() - 1.0) * 0.5) * 0.08
-                let a = fire_angle + off + rand_range(mut g, -0.025, 0.025)*(1.0-0.48*g.prone)
+                let off = (s.to_f32() - (streams.to_f32() - 1.0) * 0.5) * (if trident {0.045} else {0.08})
+                let a = fire_angle + off + (if trident {0.0} else {rand_range(mut g, -0.025, 0.025)*(1.0-0.48*g.prone)})
                 g.bullets.push(Bullet {
                     energy:1.0,through:0u64,flight:false, vz:0.0, altitude: g.elevation, hit_id: 0u32, x: mx, y: my, vx: std.f32.cos(a) * 940.0 * pspd, vy: std.f32.sin(a) * 940.0 * pspd
-                    dmg, life: 0.85, radius: 5.5, pierce: evo, bounces: 0u8, kind: 0u8, evo
+                    dmg, life: 0.85, radius: 5.5, pierce: if trident {evo+1u8} else {evo}, bounces: 0u8, kind: 0u8, evo
                 })
             }
             g.sfx1 = g.sfx1 | 1u8
@@ -1164,19 +1184,20 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
         if g.wep_cd[WEP_SHOTGUN] <= 0.0 && (manual_fire || nearest >= 0) && spend_round(mut g,WEP_SHOTGUN) {
             let lv = g.wep_lv[WEP_SHOTGUN]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
-            g.wep_cd[WEP_SHOTGUN] = (if evo != 0u8 { 0.42 } else { clamp_f32(0.92 - lv.to_f32() * 0.08, 0.50, 0.92) }) * cdm
+            let twin=g.starter==BREACH_TWIN
+            g.wep_cd[WEP_SHOTGUN] = (if twin {0.19} else if evo != 0u8 { 0.42 } else { clamp_f32(0.92 - lv.to_f32() * 0.08, 0.50, 0.92) }) * cdm
             cue(mut g,2u8,1u8,g.px,g.py,fire_angle,1.6)
             g.muzzle_t = 0.08
-            let pellets: u64 = if evo != 0u8 { 11u64 } else { 4u64 + lv.to_u64() }
+            let pellets: u64 = if twin {if evo!=0u8 {15u64} else {8u64+lv.to_u64()}} else if evo != 0u8 { 11u64 } else { 4u64 + lv.to_u64() }
             let mx = g.px + std.f32.cos(fire_angle) * 24.0
             let my = g.py + std.f32.sin(fire_angle) * 24.0
             for p in 0u64..pellets {
-                let sp = (p.to_f32() - (pellets.to_f32() - 1.0) * 0.5) * 0.082
+                let sp = (p.to_f32() - (pellets.to_f32() - 1.0) * 0.5) * (if twin {0.062} else {0.082})
                 let a = fire_angle + sp
                 let v = rand_range(mut g, 720.0, 840.0) * pspd
                 g.bullets.push(Bullet {
                     energy:1.0,through:0u64,flight:false, vz:0.0, altitude: g.elevation, hit_id: 0u32, x: mx, y: my, vx: std.f32.cos(a) * v, vy: std.f32.sin(a) * v
-                    dmg: 21.0 + lv.to_f32() * 7.5, life: 0.46, radius: 5.5, pierce: evo, bounces: 0u8, kind: 1u8, evo
+                    dmg: (21.0 + lv.to_f32() * 7.5)*(if twin {1.55} else {1.0}), life: if twin {0.34} else {0.46}, radius: 5.5, pierce: evo, bounces: 0u8, kind: 1u8, evo
                 })
             }
             g.shake_t = clamp_f32(g.shake_t + 0.13, 0.0, 0.32)
@@ -1228,7 +1249,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
     // 3: TESLA EMITTER -> ★ SUPERCELL THUNDERSTORM
     if g.wep_lv[WEP_TESLA] > 0u16 {
         g.wep_cd[WEP_TESLA] = g.wep_cd[WEP_TESLA] - dt
-        if armed && g.wep_cd[WEP_TESLA] <= 0.0 && g.zombies.len() > 0u64 {
+        if armed && g.wep_cd[WEP_TESLA] <= 0.0 && nearest_zombie_idx(g,460.0)>=0 && spend_round(mut g,WEP_TESLA) {
             let lv = g.wep_lv[WEP_TESLA]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
             g.wep_cd[WEP_TESLA] = (if evo != 0u8 { 0.58 } else { clamp_f32(1.32 - lv.to_f32() * 0.12, 0.68, 1.32) }) * cdm
@@ -1273,14 +1294,14 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
     // 4: MOLOTOV -> ★ PLASMA NAPALM BARREL
     if g.wep_lv[WEP_MOLOTOV] > 0u16 {
         g.wep_cd[WEP_MOLOTOV] = g.wep_cd[WEP_MOLOTOV] - dt
-        if armed && g.wep_cd[WEP_MOLOTOV] <= 0.0 && g.zombies.len() > 0u64 {
+        if armed && g.wep_cd[WEP_MOLOTOV] <= 0.0 && nearest_zombie_idx(g,420.0)>=0 && spend_round(mut g,WEP_MOLOTOV) {
             let lv = g.wep_lv[WEP_MOLOTOV]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
             g.wep_cd[WEP_MOLOTOV] = (if evo != 0u8 { 1.15 } else { clamp_f32(2.2 - lv.to_f32() * 0.16, 1.25, 2.2) }) * cdm
             cue(mut g,2u8,4u8,g.px,g.py,fire_angle,1.0)
             let bombs: u64 = if evo != 0u8 { 3u64 } else if lv >= 3u16 { 2u64 } else { 1u64 }
             for _ in 0u64..bombs {
-                let tidx = (rand_u32(mut g).to_u64()) % g.zombies.len()
+                let tidx = nearest_zombie_idx(g,420.0).to_u64()
                 let tz = g.zombies[tidx]
                 let a = if manual_fire { fire_angle } else { std.f32.atan2(tz.y - g.py, tz.x - g.px) + rand_range(mut g, -0.18, 0.18) }
                 let d = clamp_f32(std.f32.sqrt((tz.x - g.px) * (tz.x - g.px) + (tz.y - g.py) * (tz.y - g.py)), 90.0, 350.0)
@@ -1330,15 +1351,16 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
         let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
         g.drone_angle = g.drone_angle + dt * 2.2
         g.wep_cd[WEP_DRONE] = g.wep_cd[WEP_DRONE] - dt
-        if armed && g.wep_cd[WEP_DRONE] <= 0.0 && g.zombies.len() > 0u64 {
+        if armed && g.wep_cd[WEP_DRONE] <= 0.0 && nearest_zombie_idx(g,790.0)>=0 && spend_round(mut g,WEP_DRONE) {
             g.wep_cd[WEP_DRONE] = (if evo != 0u8 { 0.22 } else { clamp_f32(0.55 - lv.to_f32() * 0.05, 0.28, 0.55) }) * cdm
             let dx_d = g.px + std.f32.cos(g.drone_angle) * 44.0
             let dy_d = g.py + std.f32.sin(g.drone_angle) * 44.0
             if fused(g,INFERNO_SWARM) {inferno_swarm(mut g,dx_d,dy_d)}
             let salvos: u64 = if evo != 0u8 { 2u64 } else { 1u64 }
             for _ in 0u64..salvos {
-                let tidx = (rand_u32(mut g).to_u64()) % g.zombies.len()
-                let tz = g.zombies[tidx]
+                let tidx = nearest_zombie_idx(g,790.0)
+                if tidx<0 {break}
+                let tz = g.zombies[tidx.to_u64()]
                 let a = std.f32.atan2(tz.y - dy_d, tz.x - dx_d) + rand_range(mut g, -0.1, 0.1)
                 g.bullets.push(Bullet {
                     energy:1.0,through:0u64,flight:false, vz:0.0, altitude: g.elevation, hit_id: 0u32, x: dx_d, y: dy_d, vx: std.f32.cos(a) * 760.0 * pspd, vy: std.f32.sin(a) * 760.0 * pspd
@@ -1352,7 +1374,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
     // 7: VOID LAUNCHER -> ★ VOID CYCLONE (Black-Hole Gravity Vortex!)
     if g.wep_lv[WEP_VOID] > 0u16 {
         g.wep_cd[WEP_VOID] = g.wep_cd[WEP_VOID] - dt
-        if g.wep_cd[WEP_VOID] <= 0.0 && nearest >= 0 {
+        if g.wep_cd[WEP_VOID] <= 0.0 && nearest >= 0 && spend_round(mut g,WEP_VOID) {
             let lv = g.wep_lv[WEP_VOID]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
             g.wep_cd[WEP_VOID] = (if evo != 0u8 { 1.8 } else { clamp_f32(3.0 - lv.to_f32() * 0.2, 2.0, 3.0) }) * cdm
@@ -1372,7 +1394,7 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
     // 8: SOCCER / RICOCHET ORB -> ★ QUANTUM HYPER-SPHERE (Bounces between zombies!)
     if g.wep_lv[WEP_QUANTUM] > 0u16 {
         g.wep_cd[WEP_QUANTUM] = g.wep_cd[WEP_QUANTUM] - dt
-        if g.wep_cd[WEP_QUANTUM] <= 0.0 && (manual_fire || nearest >= 0) {
+        if g.wep_cd[WEP_QUANTUM] <= 0.0 && (manual_fire || nearest >= 0) && spend_round(mut g,WEP_QUANTUM) {
             let lv = g.wep_lv[WEP_QUANTUM]
             let evo = if lv >= 6u16 { 1u8 } else { 0u8 }
             g.wep_cd[WEP_QUANTUM] = (if evo != 0u8 { 0.85 } else { clamp_f32(1.55 - lv.to_f32() * 0.12, 0.95, 1.55) }) * cdm
@@ -1419,7 +1441,8 @@ priv fn step_weapons(mut g: Game, dt: f32, aim_angle: f32, manual_fire: bool) {
 priv fn damage_player(mut g: Game, raw_amount: f32) {
     if g.arena || g.blocks.floor!=0u8 || g.invuln_t > 0.0 || g.phase != PHASE_PLAYING { return }
     let mit = clamp_f32(1.0 - g.pas_lv[PAS_ARMOR].to_f32() * 0.08, 0.5, 1.0)
-    let incoming=raw_amount*mit
+    let protection:f32=if g.motor_ticks==0u32 {1.0} else if g.pvx*g.pvx+g.pvy*g.pvy>108.0*108.0 {0.09} else {0.45}
+    let incoming=raw_amount*mit*protection
     let absorbed=std.f32.min(incoming,g.kit.plates)
     g.kit.plates-=absorbed
     g.p_hp-=incoming-absorbed
@@ -1430,6 +1453,7 @@ priv fn damage_player(mut g: Game, raw_amount: f32) {
     g.sfx1 = g.sfx1 | 64u8
     if g.p_hp <= 0.0 {
         g.p_hp = 0.0
+        g.motor_ticks=0u32
         g.cargo=0u32
         g.phase = PHASE_GAMEOVER
     }
@@ -1484,6 +1508,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     if g.cargo>0u32 {cargo_tick(mut g,dt)}
     else if g.contract!=0u32 {contract_tick(mut g,dt)}
     else if !g.arena && !g.city {sector_tick(mut g,dt)}
+    if g.motor_ticks>0u32 && (g.cage_active || g.stage==2u8 || g.phase!=PHASE_PLAYING) {park_motor(mut g)}
     if g.stage==2u8 || g.phase!=PHASE_PLAYING {return}
     g.power_t = std.f32.max(0.0,g.power_t-dt)
     charge(mut g,dt * 2.8)
@@ -1498,7 +1523,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     // Player Movement + Boss Laser Cage Constraint!
     g.land=std.f32.max(0.0,g.land-dt)
     g.roll=std.f32.max(0.0,g.roll-dt)
-    if g.immersive {
+    if g.immersive && g.motor_ticks==0u32 {
         let low:f32=if g.down {1.0} else {0.0}
         g.prone+=clamp_f32(low-g.prone,-dt*3.25,dt*3.25)
         let target: f32=if g.crouched {1.0} else {0.0}
@@ -1510,7 +1535,9 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
         if g.stamina<=0.01 {g.winded=true}
         if g.stamina>=42.0 {g.winded=false}
     }
-    if g.mantle>0.0 {
+    if g.motor_ticks>0u32 {
+        motor_move(mut g,move_x,move_y,dt)
+    } else if g.mantle>0.0 {
         mantle_tick(mut g,dt)
     } else if g.slide > 0.0 {
         let speed=0.17+0.83*g.slide/0.55
@@ -1562,11 +1589,13 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     if g.city {stream_city(mut g)}
     kit_tick(mut g,dt)
     sword_tick(mut g,dt)
-    if g.blocks.floor==0u8 {
+    if g.blocks.floor==0u8 && g.motor_ticks==0u32 {
         fusion_tick(mut g,dt)
     }
     let start=g.bullets.len()
-    if g.blocks.floor!=0u8 {
+    if g.motor_ticks>0u32 {
+        g.blade_time=0.0
+    } else if g.blocks.floor!=0u8 {
         g.p_aim=aim_angle
         g.blade_time=0.0
     } else if g.kit.heal>0.0 {
@@ -1604,12 +1633,16 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     }
 
     g.spawn_t = g.spawn_t - dt
-    let max_z = 39u64 + g.wave.to_u64() * 8u64
-    let cap_z = if max_z > 88u64 { 88u64 } else { max_z }
-    if !g.arena && g.director.recovery<=0.0 && g.spawn_t <= 0.0 && g.zombies.len() < cap_z {
-        spawn_zombie(mut g, 0u8)
-        let floor: f32 = if g.stage == 1u8 { 0.44 } else { 0.20 }
-        g.spawn_t = clamp_f32(0.54 - g.cleared.to_f32() * 0.073 - g.wave_t * 0.007, floor, 0.54) * (if g.blitz { 0.73 } else { 1.0 }) / g.director.pressure
+    let cap_z=if g.motor_ticks>0u32 {STREET_LIMIT} else {std.num.min(STREET_LIMIT,64u64+g.wave.to_u64()*14u64)}
+    if !g.arena && g.blocks.floor==0u8 && g.director.recovery<=0.0 && g.spawn_t<=0.0 {
+        let batch=if g.motor_ticks>0u32 {3u64} else if g.stage==1u8 {1u64} else {2u64}
+        for _ in 0u64..batch {
+            if g.zombies.len()>=cap_z {break}
+            spawn_zombie(mut g,0u8)
+        }
+        let floor:f32=if g.stage==1u8 {0.4} else {0.21}
+        let tempo:f32=if g.wave>1u32 && g.stage!=1u8 {0.84} else {1.0}
+        g.spawn_t=if g.motor_ticks>0u32 {0.23} else {clamp_f32(0.49-g.cleared.to_f32()*0.065-g.wave_t*0.007,floor,0.49)*(if g.blitz {0.73} else {1.0})*tempo/g.director.pressure}
     }
 
     // Beams
@@ -1809,12 +1842,13 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
                     if b.kind == 13u8 { dead = true; break }
                     let first=b.hit_id==0u32
                     b.hit_id = z.id
-                    let element: u8 = if b.kind == 15u8 { 3u8 } else if b.kind == 12u8 || b.kind == 19u8 { 4u8 } else if b.kind == 17u8 { 2u8 } else { 0u8 }
+                    let arc_driver=b.kind==11u8 && g.starter==ARC_DRIVER
+                    let element: u8 = if arc_driver {2u8} else if b.kind == 15u8 { 3u8 } else if b.kind == 12u8 || b.kind == 19u8 { 4u8 } else if b.kind == 17u8 { 2u8 } else { 0u8 }
                     let push: f32 = if b.kind==16u8 { 3.6 } else { 1.0 }
                     if headshot && z.kind==Z_ELITE {break_shell(mut g.zombies[zi])}
                     hit_zombie(mut g,projectile_weapon(b.kind), zi, b.dmg*(if headshot {1.65} else {1.0}), b.vx*push, b.vy*push, element)
                     fusion_impact(mut g,zi,b,first)
-                    if b.kind==17u8 || b.kind==19u8 { discharge(mut g,zi,b) }
+                    if b.kind==17u8 || b.kind==19u8 || (arc_driver && first) { discharge(mut g,zi,b) }
                     cue(mut g,3u8,b.kind,z.x,z.y,std.f32.atan2(b.vy,b.vx),if headshot { 3.0 } else if z.kind==Z_BRUTE || z.kind==Z_BOSS { 2.0 } else { 1.0 })
                     spawn_burst(mut g, b.x, b.y, b.vx, b.vy, 3u64, 0u8)
                     if b.kind == 6u8 && b.evo != 0u8 {
@@ -1869,6 +1903,14 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     let zi: u64 = 0u64
     while zi < g.zombies.len() {
         let z = g.zombies[zi]
+        // Recycle offscreen stragglers without generating kills or loot. This
+        // keeps the population near the action when a car crosses the map.
+        if !g.arena && !g.cage_active && z.kind<Z_ELITE && z.hp>0.0 && z.burn_t<=0.0 &&
+            (z.x-g.px)*(z.x-g.px)+(z.y-g.py)*(z.y-g.py)>1550.0*1550.0 {
+            g.zombies[zi]=g.zombies[g.zombies.len()-1u64]
+            let _=try g.zombies.pop()
+            continue
+        }
         if z.burn_t > 0.0 {
             z.burn_t = clamp_f32(z.burn_t - dt, 0.0, 5.0)
             credit_damage(mut g,z.burn_source,z.hp,15.0*dt,z.kind==Z_BOSS)
@@ -2041,7 +2083,7 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
             let contact=previous_attack>0.55 && z.atk_anim<=0.55 && z.mind.exposed<=0.0 && !z.mind.ranged && facing && z.atk_cd>0.0
             let ground=g.blocks.floor==0u8 && (g.elevation<21.0 || z.kind==Z_BOSS)
             if ground && z.shock_t<=0.0 && ((rushing && !z.mind.rush_hit && close<rr*rr) || (contact && close<(rr+15.0)*(rr+15.0))) &&
-                (!g.city || clear_sight(g,z.x,z.y,g.px,g.py,21.0)) {
+                clear_sight(g,z.x,z.y,g.px,g.py,21.0) {
                 if rushing {z.mind.rush_hit=true}
                 let before=g.p_hp+g.kit.plates
                 let scale=blade_defense(mut g,-contact_x,-contact_y)
@@ -2143,6 +2185,10 @@ priv fn run_tick(mut g: Game, dt: f32, move_x: f32, move_y: f32, aim_angle: f32,
     if g.city {
         city_tick(mut g,dt)
         if g.phase!=PHASE_PLAYING {return}
+    }
+    if g.motor_ticks>0u32 {
+        g.motor_ticks-=1u32
+        if g.motor_ticks==0u32 {park_motor(mut g)}
     }
     if g.xp >= g.xp_next && g.upgrade_cd <= 0.0 {
         g.xp -= g.xp_next

@@ -70,7 +70,10 @@ priv fn recover_cargo(mut g:Game) {
     g.invuln_t=1.5
     g.spawn_t=1.0
     cargo_site(mut g)
-    for _ in 0u64..7u64 {spawn_zombie(mut g,0u8)}
+    for _ in 0u64..14u64 {
+        if g.zombies.len()>=STREET_LIMIT {break}
+        spawn_zombie(mut g,0u8)
+    }
 }
 
 priv fn lift_off(mut g:Game,secured:bool) {
@@ -117,9 +120,10 @@ priv fn cargo_tick(mut g:Game,dt:f32) {
             g.wave_t=0.0
             g.swarm_warn_t=2.6
             g.wave+=1u32
-            if g.zombies.len()<80u64 {spawn_zombie(mut g,1u8)}
-            for _ in 0u64..4u64 {
-                if g.zombies.len()<88u64 {spawn_zombie(mut g,11u8)}
+            if g.zombies.len()<STREET_LIMIT {spawn_zombie(mut g,1u8)}
+            for _ in 0u64..8u64 {
+                if g.zombies.len()>=STREET_LIMIT {break}
+                spawn_zombie(mut g,11u8)
             }
         }
     }
@@ -129,8 +133,9 @@ priv fn cargo_tick(mut g:Game,dt:f32) {
         g.wave+=1u32
         g.swarm_warn_t=2.6
         g.sfx2=g.sfx2 | 4u8
-        for _ in 0u64..5u64 {
-            if g.zombies.len()<88u64 {spawn_zombie(mut g,0u8)}
+        for _ in 0u64..10u64 {
+            if g.zombies.len()>=STREET_LIMIT {break}
+            spawn_zombie(mut g,0u8)
         }
     }
 }

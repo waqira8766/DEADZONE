@@ -6,25 +6,94 @@ priv fn apex_stage(z:Zombie) -> u8 {
     if z.hp<=z.max_hp*0.33 {2u8} else if z.hp<=z.max_hp*0.66 {1u8} else {0u8}
 }
 
+// Directions are unit vectors. A rush can end inside the player, or a player
+// can dash through the firing pose. Cull unsafe rays instead of re-aiming them.
+priv fn apex_shot(mut g:Game,z:Zombie,ux:f32,uy:f32,speed:f32) {
+    let dx=g.px-z.x
+    let dy=g.py-z.y
+    let distance2=dx*dx+dy*dy
+    if distance2<36.0*36.0 {return}
+    if distance2<150.0*150.0 && dx*ux+dy*uy>0.0 && std.f32.abs(dx*uy-dy*ux)<34.0 {return}
+    g.bullets.push(Bullet {
+        energy:1.0,through:0u64,flight:false,vz:0.0,altitude:0.0,hit_id:0u32,x:z.x,y:z.y
+        vx:ux*speed,vy:uy*speed
+        dmg:z.dmg*0.72,life:2.4,radius:8.5,pierce:0u8,bounces:0u8,kind:9u8,evo:1u8
+    })
+}
+
 priv fn apex_orbs(mut g:Game,z:Zombie,stage:u8) {
     let d=g.district
-    let count=if d==2u8 {15u64} else if d==5u8 {18u64} else {10u64+stage.to_u64()*2u64}
+    let base=if d==2u8 {15u64} else if d==5u8 {18u64} else if d==8u8 {16u64} else {10u64}
+    let count=base+stage.to_u64()*2u64
     let bearing=std.f32.atan2(g.py-z.y,g.px-z.x)
-    let side:f32=if g.salvo%2u32==0u32 {1.0} else {-1.0}
+    let side:f32=if g.salvo%4u32<2u32 {1.0} else {-1.0}
     // Leave a full escape wedge on alternating shoulders. A player almost
     // touching the boss gets the opening straight ahead to avoid point-blank hits.
     let dx=g.px-z.x
     let dy=g.py-z.y
-    let gap=if dx*dx+dy*dy<105.0*105.0 {bearing} else {bearing+side*0.86}
+    let gap=if dx*dx+dy*dy<150.0*150.0 {bearing} else {bearing+side*0.86}
+    // Leviathan's undertow leaves one cardinal gate. Reserve the whole path
+    // from the marker through that gate, even when the boss is off-axis.
+    let gate=(g.salvo%4u32).to_f32()*std.f32.HALF_PI
+    let ex=dx+std.f32.cos(gate)*245.0
+    let ey=dy+std.f32.sin(gate)*245.0
     for k in 2u64..count-1u64 {
-        let angle=gap+6.283185*k.to_f32()/count.to_f32()
+        let angle=gap+std.f32.TAU*k.to_f32()/count.to_f32()
+        let ux=std.f32.cos(angle)
+        let uy=std.f32.sin(angle)
+        if d==8u8 && (dx*ux+dy*uy>0.0 || ex*ux+ey*uy>0.0) {
+            let a=dx*uy-dy*ux
+            let b=ex*uy-ey*ux
+            if std.f32.min(a,b)<36.0 && std.f32.max(a,b)>-36.0 {continue}
+        }
         let fast=(d==4u8 || d==5u8 || stage==2u8) && k%2u64==0u64
         let speed:f32=if fast {370.0} else if d==2u8 {220.0} else {265.0}
-        g.bullets.push(Bullet {
-            energy:1.0,through:0u64,flight:false,vz:0.0,altitude:0.0,hit_id:0u32,x:z.x,y:z.y
-            vx:std.f32.cos(angle)*speed,vy:std.f32.sin(angle)*speed
-            dmg:z.dmg*0.72,life:2.4,radius:8.5,pierce:0u8,bounces:0u8,kind:9u8,evo:1u8
-        })
+        apex_shot(mut g,z,ux,uy,speed)
+    }
+}
+
+// Breacher fractures both shoulders of the lane. The second stomp travels
+// farther down the original beam; neither closes the lane behind the rush.
+priv fn breacher_steps(mut g:Game,z:Zombie) {
+    let speed=std.f32.hypot(z.charge_vx,z.charge_vy)
+    if speed<1.0 {return}
+    let sx=-z.charge_vy*150.0/speed
+    let sy=z.charge_vx*150.0/speed
+    for i in 0u8..z.mind.stage {
+        let t=0.31+i.to_f32()*0.29
+        let x=z.x+z.charge_vx*t
+        let y=z.y+z.charge_vy*t
+        let fuse=1.10+i.to_f32()*0.28
+        strike(mut g,x+sx,y+sy,82.0,26.0,fuse)
+        strike(mut g,x-sx,y-sy,82.0,26.0,fuse)
+    }
+}
+
+// The fireballs split around the locked heading. The marked ground erupts
+// in a line across it, so moving along the split dodges both attacks.
+priv fn furnace_fan(mut g:Game,z:Zombie) {
+    let heading=std.f32.atan2(z.charge_vy,z.charge_vx)
+    for i in 0u8..2u8+z.mind.stage {
+        let spread=0.48+i.to_f32()*0.26
+        let speed=395.0-i.to_f32()*42.0
+        for side in [-1.0f32,1.0f32] {
+            let a=heading+side*spread
+            apex_shot(mut g,z,std.f32.cos(a),std.f32.sin(a),speed)
+        }
+    }
+}
+
+// The second crest follows the *original* target, never the dodging player.
+priv fn leviathan_crest(mut g:Game,z:Zombie) {
+    let gate=(g.salvo%4u32).to_f32()*std.f32.HALF_PI
+    let pairs=if z.mind.stage==2u8 {3u8} else {2u8}
+    for i in 1u8..pairs+1u8 {
+        for side in [-1.0f32,1.0f32] {
+            let a=gate+side*i.to_f32()*0.785398
+            let x=z.mind.target_x+std.f32.cos(a)*326.0
+            let y=z.mind.target_y+std.f32.sin(a)*326.0
+            strike(mut g,x,y,86.0,31.0,1.05+i.to_f32()*0.17)
+        }
     }
 }
 
@@ -39,16 +108,26 @@ priv fn apex_tick(mut g:Game,mut z:Zombie,dt:f32,fx:f32,fy:f32) -> (f32,f32) {
     if old>1.52 {
         z.mind.rush_hit=false
         z.mind.stage=apex_stage(z)
-        z.mind.ranged=z.mind.stage>=1u8 && g.salvo%2u32==1u32
-        let speed:f32=if g.district==0u8 || g.district==5u8 {575.0} else {460.0}
+        z.mind.target_x=g.px
+        z.mind.target_y=g.py
+        z.mind.ranged=if g.district==3u8 {g.salvo%2u32==0u32}
+            else {z.mind.stage>=1u8 && g.salvo%2u32==1u32}
+        let speed:f32=if g.district==0u8 {575.0+z.mind.stage.to_f32()*42.0}
+            else if g.district==5u8 {575.0} else {460.0}
         z.charge_vx=fx*speed
         z.charge_vy=fy*speed
         z.vx=0.0
         z.vy=0.0
         z.atk_cd=2.15
-        if z.mind.ranged {
-            // In the second stage a planted bombardment alternates with the
-            // rush. The final stage adds the district's enraged pattern.
+        if z.mind.ranged && g.district==3u8 {
+            strike(mut g,g.px,g.py,94.0,28.0,1.52)
+            for i in 0u8..z.mind.stage {
+                let r=154.0+i.to_f32()*144.0
+                let fuse=1.76+i.to_f32()*0.22
+                strike(mut g,g.px-fy*r,g.py+fx*r,80.0,28.0,fuse)
+                strike(mut g,g.px+fy*r,g.py-fx*r,80.0,28.0,fuse)
+            }
+        } else if z.mind.ranged {
             bombard(mut g,z.mind.stage==2u8)
         }
     }
@@ -60,31 +139,56 @@ priv fn apex_tick(mut g:Game,mut z:Zombie,dt:f32,fx:f32,fy:f32) -> (f32,f32) {
         return (0.0,0.0)
     }
     if z.phase_t>0.0 {
-        if z.mind.ranged {return (0.0,0.0)}
+        if old>0.65 {
+            let angle=std.f32.atan2(z.charge_vy,z.charge_vx)
+            cue(mut g,6u8,1u8,z.x,z.y,angle,1.0)
+            if g.district==0u8 && !z.mind.ranged {breacher_steps(mut g,z)}
+            if g.district==3u8 && z.mind.ranged {
+                furnace_fan(mut g,z)
+                g.sfx2=g.sfx2 | 16u8
+            }
+            if g.district==8u8 && z.mind.ranged {leviathan_crest(mut g,z)}
+        }
+        if z.mind.ranged {
+            z.atk_anim=0.55*z.phase_t/0.65
+            return (0.0,0.0)
+        }
         z.mind.rush=z.phase_t
         z.atk_anim=1.0
         return (z.charge_vx,z.charge_vy)
     }
-    g.salvo+=1u32
     let stage=z.mind.stage
     let d=g.district
-    z.phase_t=(if d==3u8 {3.65f32} else if d==5u8 {3.85} else {4.45})-stage.to_f32()*0.32
+    // Use this move's index for both undertow and its protected orb corridor.
+    // Incrementing first would repeat the next planted cast's opening.
+    if d==8u8 && !z.mind.ranged {
+        bombard(mut g,stage==2u8)
+        apex_orbs(mut g,z,stage)
+    }
+    g.salvo+=1u32
+    // Boss rounds have no wave clock. Earn one magazine by surviving three
+    // complete attack cycles. The chamber stays empty until reload finishes.
+    if g.salvo%3u32==0u32 && !g.arena {supply(mut g)}
+    z.phase_t=(if d==3u8 {3.55f32} else if d==5u8 {3.85} else if d==0u8 {4.10} else {4.45})-stage.to_f32()*0.32
     z.mind.rush=0.0
     z.mind.exposed=if stage==2u8 {0.74} else {1.05}
     z.atk_cd=z.mind.exposed
     z.atk_anim=0.0
     z.vx=0.0
     z.vy=0.0
-    if d==1u8 && g.zombies.len()<84u64 && g.director.recovery<=0.0 {
-        for _ in 0u64..3u64 {spawn_zombie(mut g,0u8)}
+    if d==1u8 && g.director.recovery<=0.0 {
+        for _ in 0u64..3u64 {
+            if g.zombies.len()>=STREET_LIMIT {break}
+            spawn_zombie(mut g,0u8)
+        }
     }
-    if !z.mind.ranged {
-        if d>=6u8 || g.salvo%2u32==0u32 {bombard(mut g,stage==2u8)}
+    if !z.mind.ranged && d!=8u8 {
+        if d>=6u8 || (d!=3u8 && g.salvo%2u32==0u32) {bombard(mut g,stage==2u8)}
         apex_orbs(mut g,z,stage)
-    } else if stage==2u8 {
+    } else if stage==2u8 && d!=8u8 && d!=3u8 {
         apex_orbs(mut g,z,stage)
     }
-    if stage==2u8 && d<6u8 && !z.mind.ranged {
+    if stage==2u8 && d>0u8 && d<6u8 && !z.mind.ranged {
         // Two flanking shocks leave the lane directly away from the charge open.
         let x=z.charge_vx*0.28
         let y=z.charge_vy*0.28

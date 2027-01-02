@@ -1,5 +1,5 @@
 // Local +Z points down the barrel. Grip centre is the origin in metres.
-export function fittings(id,evo,p,l,m,len,paint,lit){
+export function fittings(id,evo,p,l,m,len,paint,lit,mag,bolt,issue){
  const black=0x18242c,slate=0x354654,silver=0xaebdc2,rubber=0x101920,gold=0xe3ae54;
  const sides=[-1,1],trim=evo?gold:silver;
  function collar(z,r,w,color=slate,y=.071){
@@ -44,15 +44,17 @@ export function fittings(id,evo,p,l,m,len,paint,lit){
    for(const side of sides)l.box(lit,side*.018,.155,.033,.006,.008,.003);
  }
  // An offset charging handle with knurled grip and polished runner.
- p.box(rubber,-.061,.077,.119,.009,.024,.078);
- p.box(slate,-.066,.079,.116,.004,.012,.066);
- p.pipe(trim,-.066,.079,.095,-.09,.079,.095,.008,.008,8);
- p.pipe(black,-.089,.079,.095,-.115,.079,.095,.013,.016,8);
- for(let j=0;j<3;j++){
-   const x=-.096-j*.008;
-   p.pipe(slate,x,.079,.095,x-.003,.079,.095,.016,.016,8);
+ if(issue!==21){
+   p.box(rubber,.061,.077,.065,.009,.024,.143);
+   p.box(slate,.066,.079,.065,.004,.012,.135);
+   bolt.pipe(trim,.066,.079,.095,.09,.079,.095,.008,.008,8);
+   bolt.pipe(black,.089,.079,.095,.115,.079,.095,.013,.016,8);
+   for(let j=0;j<3;j++){
+     const x=.096+j*.008;
+     bolt.pipe(slate,x,.079,.095,x+.003,.079,.095,.016,.016,8);
+   }
  }
- for(const side of sides){
+ if(issue!==21)for(const side of sides){
    p.box(slate,side*.059,.109,.227,.006,.009,.099);
    p.box(trim,side*.062,.112,.198,.003,.003,.028);
    p.box(trim,side*.062,.112,.222,.003,.003,.009);
@@ -60,7 +62,7 @@ export function fittings(id,evo,p,l,m,len,paint,lit){
  }
  // Receiver pins, ribbed grip, selector, ejection port, machined heel and trigger guard.
  for(const s of sides){
-   for(const z of [-.026,.073,.156,.291])for(const y of [.033,.094]){
+   for(const z of (issue===21?[-.026,.073,.156]:[-.026,.073,.156,.291]))for(const y of [.033,.094]){
      p.pipe(rubber,s*.052,y,z,s*.062,y,z,.009,.009,10);
      p.pipe(trim,s*.061,y,z,s*.064,y,z,.005,.005,6);
    }
@@ -69,7 +71,7 @@ export function fittings(id,evo,p,l,m,len,paint,lit){
    p.box(slate,s*.046,.063,-.152,.014,.041,.144,-.04);
    for(let j=0;j<5;j++)p.box(rubber,s*.049,.062,-.087-.022*j,.014,.033,.009,-.36);
    for(let j=0;j<6;j++)p.box(black,s*.033,-.079+j*.016,-.007+j*.003,.009,.005,.055);
-   if(evo)for(let j=0;j<4;j++)l.box(lit,s*.065,.046,.193+j*.024,.004,.014,.012);
+   if(evo&&issue!==21)for(let j=0;j<4;j++)l.box(lit,s*.065,.046,.193+j*.024,.004,.014,.012);
  }
  p.box(rubber,.061,.079,.111,.007,.034,.089);
  p.box(silver,.065,.08,.131,.007,.022,.039);
@@ -78,14 +80,15 @@ export function fittings(id,evo,p,l,m,len,paint,lit){
  p.box(black,0,-.008,.104,.03,.05,.01);
  p.box(trim,0,-.001,.054,.015,.038,.009,-.34);
  p.box(rubber,0,.045,-.292,.087,.148,.012,.08);
- if(id===0||id===10||id===11||id===14||id===1){
-   for(let j=0;j<5;j++)p.box(slate,0,-.112+j*.021,.151-j*.005,.079,.008,.091,-.23);
-   p.box(paint,0,-.139,.163,.082,.026,.098,-.23);
+ if(issue===21)return;
+ if(id===0||id===10||id===11||id===14){
+   for(let j=0;j<5;j++)mag.box(slate,0,-.112+j*.021,.151-j*.005,.079,.008,.091,-.23);
+   mag.box(paint,0,-.139,.163,.082,.026,.098,-.23);
    if(id!==1&&id!==14&&!evo){
      for(let j=0;j<(id===10?4:8);j++)p.box(paint,0,.063,.333+j*.029,.123,.108,.021);
    }
  }
- if(id===0&&evo){
+ if(id===0&&evo&&issue!==20){
    for(let j=0;j<6;j++){
      const a=j*Math.PI/3,x=Math.cos(a)*.049,y=Math.sin(a)*.049;
      m.pipe(black,x,y,len-.018,x,y,len+.037,.019,.019,12);
@@ -165,8 +168,8 @@ export function fittings(id,evo,p,l,m,len,paint,lit){
      p.pipe(black,s*.275,.076,.26,s*.014,.086,.074,.005);
      if(evo)l.pipe(lit,s*.404,.052,.258,s*.14,.055,.45,.013);
    }
-   p.pipe(silver,0,.112,.156,0,.112,.713,.011);
-   l.pipe(lit,0,.112,.682,0,.112,.782,.039,.001);
+   mag.pipe(silver,0,.112,.156,0,.112,.713,.011);
+   mag.pipe(lit,0,.112,.682,0,.112,.782,.039,.001);
  }else{
    collar(len-.075,.043,.122,black);
    for(let j=0;j<4;j++)collar(len-.065+.025*j,.045,.008,trim);

@@ -7,6 +7,8 @@ const sat=x=>max(0,min(1,x)), rand=(a,b)=>a+(b-a)*random();
 const at=(e,h=1.28)=>new V(e.x*.05,h,e.y*.05);
 const dir=(a,y=0)=>new V(cos(a),y,sin(a));
 const ice=0x66d9ff,amber=0xff8b24,hot=0xffe5a7,core=0xfff9ef,red=0xff4120;
+const apexColors=[0xffb24b,0xff7171,0xb9e957,0xff510d,0x4ddfda,0xff9937,0xbe8dfb,0x90ccff,0x57deff];
+const playerRadius=17.5,contact=.55;
 
 function turbulence(){
   let seed=809;
@@ -118,7 +120,7 @@ export function createCombatFX(scene,camera,light){
   const right=new V(),up=new V(),view=new V(),east=new V(1,0,0),north=new V(0,0,1);
   const motes=[],history=[],trail=[];
   let now=0,lastTime=-1,low=false,lastCut=0,stepDistance=0,previous,previousState;
-  let flash=0;
+  let flash=0,reduced=false,danger=red,apex=amber;
   const offset=(p,v,n)=>p.clone().addScaledVector(v,n);
   function sprite(p,r,color,a,k=1,seed=0,stretch=1,spin=0,ground=false){
     if(a<.006||r<=0)return;
@@ -157,17 +159,19 @@ export function createCombatFX(scene,camera,light){
     }
   }
   function illuminate(p,c,strength){
+    if(reduced)strength*=.28;
     if(strength<=flash)return;
     light.position.copy(p);light.color.setHex(c);flash=strength;
   }
   function explode(e){
     const p=at(e,.38),r=min(6,max(1.2,e.size*.05)),blue=e.kind===1&&e.source===1;
-    const col=blue?ice:0xff5a0a;
-    illuminate(at(e,1.5),blue?ice:amber,65*r);
-    emit('flash',p,new V(),.21,r*1.72,blue?ice:hot);
-    emit('shock',at(e,.12),new V(),.36,r*1.25,blue?ice:0xffcc83);
+    const bombard=e.kind===0&&e.source===9;
+    const col=bombard?apex:blue?ice:0xff5a0a;
+    illuminate(at(e,1.5),bombard?apex:blue?ice:amber,65*r);
+    emit('flash',p,new V(),.21,r*1.72,bombard?apex:blue?ice:hot);
+    emit('shock',at(e,.12),new V(),.36,bombard?r:r*1.25,bombard?apex:blue?ice:0xffcc83);
     emit('char',at(e,.048),new V(),5,r*1.18,0x100f12);
-    const n=low?10:16;
+    const n=reduced?4:low?10:16;
     for(let i=0;i<n;i++){
       const a=i*2.4+rand(-.3,.3),d=rand(.32,1),v=dir(a,rand(.15,.8)).multiplyScalar(d*r);
       emit('flame',p,v.clone().multiplyScalar(3.2),rand(.31,.67),r*rand(.36,.67),col,-1.6,4.6);
@@ -175,29 +179,50 @@ export function createCombatFX(scene,camera,light){
       emit('dust',at(e,.23),dir(a,.063).multiplyScalar(r*4),rand(.54,1.05),r*.42,0x968374,0,3.1);
       emit('chip',p,dir(a,rand(.3,1.6)).multiplyScalar(rand(4,10)),rand(.48,1.18),rand(.025,.089),0x292125,19,1);
     }
-    sparks(p,54,blue?ice:amber,22);
+    sparks(p,reduced?6:54,bombard?apex:blue?ice:amber,22);
   }
-  function event(e,held,kit){
+  function event(e,held,kit,driving){
+    if(driving&&(e.kind===2||e.kind===6))return;
     const p=at(e),k=e.source,aim=dir(e.angle);
     if(e.kind<=1){explode(e);return}
-    if(e.kind===2){
+    if(e.kind===10){
+      const force=sat(e.size-1),tint=k===6?apex:k===5?0xd989ff:k===3?0xbaff44:amber;
+      p.y=.86;
+      emit('contact',p,new V(),.13,1.05+.63*force,tint);
+      emit('dust',p,aim.multiplyScalar(3+force*3),.36,.68+.34*force,k===3?0x789d37:0x922823,1,3);
+      if(reduced)return;
+      illuminate(p,tint,7+force*9);
+      sparks(p,6+force*6,tint,8+force*6,e.angle);
+      if(!low&&force>.5)emit('shock',at(e,.11),new V(),.23,1.5+force,tint);
+      for(let i=0;i<(low?2:5);i++){
+        const v=dir(e.angle+rand(-.87,.87),rand(.18,.8)).multiplyScalar(rand(3,6)+force*3);
+        emit('chip',p,v,.54,rand(.035,.077),k===3?0x546421:0x5c1415,17,1.6);
+      }
+    }else if(e.kind===2){
       if(k!==held.id)return; // Auxiliary weapons do not flash the held barrel.
-      const tip=held.g.localToWorld(new V(0,.071,held.len));
+      const twin=held.issue===21,arc=held.issue===22,trident=held.issue===20;
+      const tip=held.g.localToWorld(new V(twin?(held.shotSide||1)*.041:0,.071,held.len));
       const axis=held.g.getWorldDirection(new V());
-      const tint=k===3||k===9||k===17||k===19?ice:k===7?0xcc66ff:k===8?0x58ffce:amber;
+      const tint=arc||k===3||k===9||k===17||k===19?ice:k===7?0xcc66ff:trident||k===8?0x58ffce:amber;
       if(k!==12&&k!==16&&!(kit&8)){
         illuminate(tip,tint,18*e.size);
-        emit('muzzle',tip,axis,.066,.69*e.size,tint);
+        emit('muzzle',tip,axis,.066,(trident?.4:.69)*e.size,tint);
+        if(trident&&!reduced)for(const side of [-1,1]){
+          const nozzle=held.g.localToWorld(new V(side*.058,.071,held.len+.024));
+          emit('muzzle',nozzle,axis,.055,.32,tint);
+        }
+        if(arc&&!reduced)emit('shock',tip,new V(),.12,.49,ice);
         emit('smoke',tip,axis.clone().multiplyScalar(1.9),.41,.31,0x939496,-2,2);
         if(k===1||k===11||k===13)sparks(tip,7,tint,6,e.angle);
       }
-      if([0,1,10,11,14,18].includes(k)){
+      if(!twin&&!arc&&[0,1,10,11,14,18].includes(k)){
         const breech=held.g.localToWorld(new V(-.065,.09,.09));
         emit('brass',breech,dir(e.angle+1.62,1.1).multiplyScalar(rand(1.6,2.7)),1.42,.045,0xffce74,13,1);
       }
     }else if(e.kind<=5){
       const wall=e.kind===4,metal=wall||e.size===2,slash=k===5;
-      const c=k===4?0xacff36:slash||k===17||k===19?ice:metal?amber:0xff6033;
+      const critical=e.kind===3&&e.size===3;
+      const c=k===4?0xacff36:k===9?apex:slash||k===17||k===19?ice:critical?0xffbd58:metal?amber:0xff6033;
       if(wall&&e.size===0)p.y=.06;
       if(e.size===3)p.y=1.7;
       if(k===19||k===17){
@@ -208,9 +233,13 @@ export function createCombatFX(scene,camera,light){
         illuminate(p,c,3.7);
         emit('char',at(e,.053),new V(),2.4,.26,0x1e1912);
       }
-      if(metal||slash)sparks(p,slash?12:8,c,slash?11:7,e.angle);
-      else sparks(p,3,amber,4,e.angle);
-      emit('flash',p,new V(),.098,metal||slash?1.04:.64,c);
+      // Hit cues give the target centre. Bring the flare to the incoming
+      // side of the body so the mesh doesn't swallow the first frame.
+      if(e.kind===3)p.addScaledVector(aim,metal?-.65:-.31);
+      if(metal||slash||critical)sparks(p,slash?12:8,c,slash?11:7,e.angle);
+      else sparks(p,low?3:5,c,5,e.angle);
+      if(critical)illuminate(p,c,8);
+      emit(e.kind===3?'contact':'flash',p,new V(),critical?.145:.098,critical?1.25:metal||slash?1.04:.64,c);
       emit('dust',p,aim.multiplyScalar(1.7),.34,.62,metal?0xb4aaa3:k===4?0x7cb92f:0x842626,1,3);
       if(!metal)for(let i=0;i<5;i++)emit('chip',p,dir(e.angle+rand(-.72,.72),rand(-.5,.6)).multiplyScalar(rand(2,6)),.46,.028,0x570f12,13,2);
     }else if(e.kind===6){
@@ -219,9 +248,10 @@ export function createCombatFX(scene,camera,light){
       sparks(offset(p,aim,1.25),7,c,6,e.angle);
     }else if(e.kind===8){
       const hit=offset(p,aim,-.32);
-      emit('flash',hit,new V(),.11,.88,red);
+      const tint=k===6?apex:k===5?0xdc95ff:danger;
+      emit('contact',hit,new V(),.11,k===6?1.42:k===2?1.1:.88,tint);
       emit('dust',hit,aim.multiplyScalar(2.1),.31,.51,0x9c3928,1,4);
-      sparks(hit,6,0xff905a,4.8,e.angle);
+      sparks(hit,k===6?10:6,tint,4.8,e.angle);
     }else if(e.kind===9){
       const c=k===1?0x96f7ed:k===2?0xff875e:0xffcc84;
       sparks(p,k===1?17:k===3?4:10,c,k===1?9:6,e.angle);
@@ -264,10 +294,16 @@ export function createCombatFX(scene,camera,light){
         ring(p,r*(1-a*a*a),r*.091,col,a*a*.65);
         sprite(p,r*(1-a*a)*1.8,col,a*a*.5,1,0,1,0,true);
       }else if(kind==='char')sprite(p,r,col,sat(a*3)*.92,5,seed,1,seed,true);
-      else if(kind==='flash')sprite(p,r*(1+.5*f),col,a*a*1.4);
+      else if(kind==='flash'||kind==='contact'){
+        sprite(p,r*(1+.5*f),col,a*a*(reduced?.55:1.4));
+        if(kind==='contact'&&!reduced){
+          sprite(p,r*.33,core,a);
+          sprite(p,r*(.55+.9*f),col,a*a,1,0,.072,seed*.008-.18);
+        }
+      }
       else if(kind==='flame'){
         const sz=r*(.38+.66*sin(f*2.89));
-        sprite(p,sz,col,sat(a*1.72),col===ice?4:3,seed+age*2,1.19,seed+f);
+        sprite(p,sz,col,sat(a*1.72),(col&255)>(col>>16)?4:3,seed+age*2,1.19,seed+f);
         sprite(p,sz*1.53,col,a*.113);
       }else if(kind==='smoke'){
         sprite(p,r*(.34+f*1.29),col,sat(f*7)*sat(a*1.8)*.78,2,seed+age,.94,seed+f*.57);
@@ -293,7 +329,8 @@ export function createCombatFX(scene,camera,light){
     if(held.blade&&u>.17&&u<.61){
       const tip=held.g.localToWorld(new V(0,.06,held.len));
       const base=held.g.localToWorld(new V(0,0,.167));
-      history.push({tip,base,time:now});
+      if(history.length>=18)history.shift();
+      if(history.at(-1)?.time!==now)history.push({tip,base,time:now});
       sprite(tip,.53,color,.72);
       streak(base,tip,.034,color,.99);
     }
@@ -337,7 +374,7 @@ export function createCombatFX(scene,camera,light){
   function bullet(b){
     const p=at(b,1.28+b.altitude*.05),k=b.kind,v=new V(b.vx,b.vz||0,b.vy).normalize();
     if(k===5){crescent(b,p,v);return}
-    const tint=k===4?0xaaff16:k===9?red:k===7?0xe452ff:k===8?0x33ffde:k===2||k===12||k===17||k===19?ice:b.evo?0xff6737:amber;
+    const tint=k===4?0xaaff16:k===9?apex:k===7?0xe452ff:k===8?0x33ffde:k===2||k===12||k===17||k===19?ice:b.evo?0xff6737:amber;
     if(k===16){
       line(offset(p,v,-1.6),p,.069,0x435669,1);
       line(offset(p,v,-1.55),p,.018,0xe0d9c3,1);
@@ -362,19 +399,163 @@ export function createCombatFX(scene,camera,light){
       if(k===6||k===3)sprite(offset(p,v,-.24),.37,amber,.88,3,now*4);
     }else if([4,7,8,9].includes(k)){
       const r=k===7?.72:.42;
-      sprite(p,r*2.27,tint,.85);sprite(p,r,tint,1,3,now*3);
-      streak(offset(p,v,-r*2),p,r*.31,tint,.93);
+      sprite(p,r*2.27,tint,.85);sprite(p,r,tint,1,k===9&&(tint&255)>(tint>>16)?4:3,now*3);
+      streak(offset(p,v,-r*2),p,r*.31,k===9?danger:tint,.93);
     }else{
-      const len=k===11?2.5:k===1||k===14?.68:k===12?.87:1.38;
+      const len=(reduced?.55:1)*min(k===11?2.8:k===1||k===14?.85:k===12?.95:1.85,
+        max(.36,Math.hypot(b.vx,b.vy)*.0017));
       streak(offset(p,v,-len),p,k===11?.067:.042,tint,.88);
       sprite(p,.26,tint,.86);
     }
   }
+  // Strike direction is locked on the first observed windup. Charge beams
+  // already contain the simulation's exact origin and committed endpoint.
+  const windups=new Map(),nearby=[],scores=[];
+  const edgeA=new V(),edgeB=new V(),innerA=new V(),innerB=new V();
+  function warningArc(z,angle,charge){
+    const reach=(z.r+playerRadius+15)*.05,steps=low?8:14;
+    const x=z.x*.05,y=z.y*.05,fade=.36+.53*charge;
+    for(let i=0;i<=steps;i++){
+      const a=angle+Math.PI*(i/steps-.5),dx=cos(a),dz=sin(a);
+      const inner=reach-(reduced?.14:.08+.26*charge);
+      edgeB.set(x+dx*reach,.106,y+dz*reach);
+      innerB.set(x+dx*inner,.106,y+dz*inner);
+      if(i)lightFX.quad(edgeA,edgeB,innerB,innerA,danger,fade,0,0,fade,0,0);
+      edgeA.copy(edgeB);innerA.copy(innerB);
+    }
+  }
+  function swipe(z,angle,tint){
+    // .55 is contact, not a guarantee of damage. Only cue 8 makes a hit flash.
+    const head=sat((contact+.116-z.atkAnim)/.232);
+    const opacity=sat(head*3)*sat((z.atkAnim-.34)/.16);
+    if(opacity<=0||reduced)return;
+    const heavy=z.kind===2||z.kind===6,side=z.id%2?1:-1;
+    const reach=z.r*.05+.62,height=heavy?2.1:1.32,steps=low?4:7;
+    const x=z.x*.05,y=z.y*.05;
+    let prior=0;
+    for(let i=0;i<=steps;i++){
+      const u=i/steps,t=max(0,head-(1-u)*.49)-.5;
+      const yaw=angle+side*t*(heavy?.86:2.52);
+      const r=reach*(1-.78*t*t),h=height-t*(heavy?2.86:.86);
+      const dx=cos(yaw),dz=sin(yaw),weight=u*opacity;
+      edgeB.set(x+dx*r,h,y+dz*r);
+      innerB.set(x+dx*(r-.32),h-.13,y+dz*(r-.32));
+      if(i){
+        lightFX.quad(edgeA,edgeB,innerB,innerA,tint,prior*.66,0,0,weight*.66,0,0);
+        line(edgeA,edgeB,heavy?.064:.037,hot,weight,prior/weight);
+      }
+      edgeA.copy(edgeB);innerA.copy(innerB);prior=weight;
+    }
+  }
+  function lane(b,z,charge,tint){
+    const start=new V(b.x1*.05,.115,b.y1*.05),end=new V(b.x2*.05,.115,b.y2*.05);
+    const axis=end.clone().sub(start).normalize(),side=new V(-axis.z,0,axis.x);
+    const radius=(z.r+playerRadius)*.05;
+    lightFX.quad(offset(start,side,-radius),offset(start,side,radius),
+      offset(end,side,radius),offset(end,side,-radius),danger,.035+.062*charge);
+    for(const sign of [-1,1]){
+      const a=offset(start,side,sign*radius),q=offset(end,side,sign*radius);
+      line(a,q,.088,danger,.55+.42*charge);
+      line(q,offset(q,side,-sign*.43),.09,tint,.95);
+    }
+    line(start,end,.066,danger,.74);
+    const tip=start.clone().lerp(end,reduced?.82:.12+.86*charge);
+    for(const sign of [-1,1])line(offset(tip,axis,-.69).addScaledVector(side,sign*.64),tip,.12,tint,.98);
+  }
+  function rush(z,angle,tint,district){
+    const boss=z.kind===6,p=at(z,.13),forward=dir(angle),side=dir(angle+Math.PI/2);
+    const r=z.r*.05;
+    for(const sign of [-1,1]){
+      const q=offset(p,side,sign*r*.66);
+      if(!reduced){
+        const tail=offset(q,forward,boss?-3.75:z.kind===5?-2.56:-1.24);
+        tail.y+=boss?.41:.15;
+        if(boss&&district===8)tail.addScaledVector(side,sign*1.18);
+        line(tail,q,boss?.33:.13,tint,.64,0);
+        line(tail,q,.054,hot,.86,0);
+        if(boss&&district===3)sprite(tail,.68,tint,.72,3,now*3+sign,1.54);
+        if(boss&&district===0)line(offset(tail,side,.28*sign),offset(q,side,.28*sign),.09,amber,.85,0);
+      }
+      sprite(q,r*.76,danger,.84,1,0,1,0,true);
+    }
+  }
+  function infected(st){
+    // Rank first, then draw only a handful of actions, even in a stampede.
+    // No per-enemy meshes or timers. Replays and paused frames use atkAnim.
+    const limit=low?4:9;
+    nearby.length=scores.length=0;
+    if(!st.field.floor)for(const z of st.zombies){
+      const f=z.flags;
+      if(z.culled||z.hp<=0||(!(f&96)&&(!(z.atkAnim>.34)||f&4)))continue;
+      const d=(st.px-z.x)**2+(st.py-z.y)**2;
+      if(d>(z.kind===6?880:420)**2)continue;
+      const score=d-(z.kind===6?1000000:z.kind===5&&f&176?200000:0);
+      let i=nearby.length;
+      if(i>=limit&&score>=scores[limit-1])continue;
+      while(i&&scores[i-1]>score){
+        if(i<limit){scores[i]=scores[i-1];nearby[i]=nearby[i-1]}
+        i--;
+      }
+      scores[i]=score;nearby[i]=z;
+    }
+    for(const [id,track] of windups)if(!nearby.some(z=>z.id===id))windups.delete(id);
+    for(const z of nearby){
+      const f=z.flags,boss=z.kind===6,elite=z.kind===5;
+      const tint=boss?apex:elite?0xd989ff:z.kind===3?0xbaff44:danger;
+      const dx=st.px-z.x,dy=st.py-z.y;
+      let track=windups.get(z.id);
+      if(!track||(!(f&32)&&z.atkAnim>track.anim+.01)){
+        track={angle:Math.atan2(dy,dx),x:z.x,y:z.y,
+          ranged:(z.kind===3||boss)&&(dx*dx+dy*dy>(z.r+playerRadius+12)**2||(!boss&&st.elevation>=21))};
+        windups.set(z.id,track);
+      }
+      const prev=track.flags;
+      track.anim=z.atkAnim;track.flags=f;
+      if(f&32&&(track.x!==z.x||track.y!==z.y))track.angle=Math.atan2(z.y-track.y,z.x-track.x);
+      track.x=z.x;track.y=z.y;
+      if(f&64){
+        const p=at(z,boss?2.3:1.62),r=z.r*.05;
+        sprite(p,r*.98,0x66ffd4,.59);
+        for(const sign of [-1,1]){
+          const tip=offset(p,right,sign*r*.55),base=offset(p,right,sign*r*.78);
+          line(offset(base,up,.21),tip,.067,0x85ffcf,.92);
+          line(offset(base,up,-.21),tip,.067,0x85ffcf,.92);
+        }
+        if(prev!==undefined&&!(prev&64)&&!reduced){
+          sparks(at(z,.42),boss?12:6,tint,boss?9:5);
+          emit('dust',at(z,.21),new V(0,.57,0),.4,r*1.22,0x998b7d);
+        }
+        continue;
+      }
+      if(f&32){rush(z,track.angle,tint,st.district);continue}
+      if((boss||elite)&&(f&128)){
+        const b=st.beams.find(b=>b.kind===3&&!!b.evo===boss&&(b.x1-z.x)**2+(b.y1-z.y)**2<16**2);
+        if(b){
+          track.angle=Math.atan2(b.y2-b.y1,b.x2-b.x1);
+          lane(b,z,sat((1-z.atkAnim)/.44),tint);
+          continue;
+        }
+      }
+      const charge=sat((1-z.atkAnim)/(1-contact));
+      if(track.ranged){
+        const mouth=offset(at(z,boss?2.6:1.48),dir(track.angle),boss?.78:.43);
+        const strength=sat((z.atkAnim-.41)/.14);
+        sprite(mouth,(boss?2.3:.92)*(.44+.56*charge),tint,strength*(.54+.54*charge));
+        if(!reduced)sprite(mouth,boss?.43:.2,core,strength*charge);
+        continue;
+      }
+      if(!boss&&st.elevation>=21)continue;
+      if(z.atkAnim>contact)warningArc(z,track.angle,charge);
+      swipe(z,track.angle,tint);
+    }
+  }
   function beam(b){
-    const sky=b.kind===2,warning=b.kind===3;
-    const a=new V(b.x1*.05,warning?.19:1.32,b.y1*.05);
+    // Charge lanes are consumed once per live attacker above. The simulation
+    // can send several overlapping kind-3 beams for a single Stalker.
+    if(b.kind===3)return;
+    const sky=b.kind===2;
+    const a=new V(b.x1*.05,1.32,b.y1*.05);
     const end=sky?new V(a.x,16,a.z):new V(b.x2*.05,a.y,b.y2*.05);
-    if(warning){line(a,end,.26,red,.43);line(a,end,.078,red,1);return}
     if(b.kind===4){
       const toward=end.clone().sub(a).normalize();
       crescent({radius:28,evo:true,life:b.a*.25},a.lerp(end,1-b.a*b.a),toward);
@@ -385,7 +566,7 @@ export function createCombatFX(scene,camera,light){
       streak(a,end,.16*b.a,b.evo?amber:ice,b.a);
       return;
     }
-    const tint=sky||b.evo?0xd578ff:ice;
+    const tint=sky?apex:b.evo?0xd578ff:ice;
     let last=a;
     const count=min(42,Math.ceil(a.distanceTo(end)*3.7)+3);
     for(let i=1;i<=count;i++){
@@ -404,9 +585,9 @@ export function createCombatFX(scene,camera,light){
     if(z.kind===3){
       // Remains visible below the first-person warning, even if the blast
       // centre falls outside the view. Inner ring contracts towards impact.
-      ring(p,r,.17,red,.94);
-      ring(p,r*sat(z.a),.12,hot,.94);
-      sprite(p,r,red,.42+.31*(1-z.a),1,0,1,0,true);
+      ring(p,r,.17,danger,.94);
+      if(!reduced)ring(p,r*sat(z.a),.12,hot,.94);
+      sprite(p,r,danger,.42+.31*(1-z.a),1,0,1,0,true);
       return;
     }
     if(z.kind===2){
@@ -447,7 +628,7 @@ export function createCombatFX(scene,camera,light){
       lightFX.quad(offset(origin,right,-.24),offset(origin,right,.24),
         offset(base,right,2.9),offset(base,right,-2.9),st.lampColor,opacity,6);
     }
-    if(!st.flashlight||st.first||!st.torchDirection)return;
+    if(!st.flashlight||st.first||st.car?.time>0||!st.torchDirection)return;
     const axis=st.torchDirection,side=new V(-axis.z,0,axis.x).normalize();
     const start=offset(p,axis,.53);start.y+=1.4+st.elevation*.05-.56*st.stance;
     const end=offset(start,axis,9);
@@ -458,7 +639,10 @@ export function createCombatFX(scene,camera,light){
     if(st.reduced||st.first){trail.length=0;return}
     if(st.dashT>0&&previous&&p.distanceToSquared(previous)<25){
       if(!trail.length)trail.push({p:previous,time:now-.02});
-      if(p.distanceToSquared(trail[trail.length-1].p)>.012)trail.push({p,time:now});
+      if(p.distanceToSquared(trail[trail.length-1].p)>.012){
+        if(trail.length>=18)trail.shift();
+        trail.push({p,time:now});
+      }
     }
     while(trail.length&&now-trail[0].time>.185)trail.shift();
     for(let i=1;i<trail.length;i++){
@@ -472,24 +656,59 @@ export function createCombatFX(scene,camera,light){
       }
     }
   }
+  function tireSpray(st,p,dt){
+    if(!previous||dt<=0)return;
+    const distance=Math.hypot(p.x-previous.x,p.z-previous.z);
+    if(distance<=0||distance>5)return;
+    const speed=sat(distance/(dt*16)),wet=st.rain>.15;
+    // Space puffs by road distance so idle and paused cars leave no trail.
+    stepDistance+=distance;
+    const spacing=reduced?2.6:low?1.28:.78;
+    const spray=stepDistance>=spacing,streaks=!low&&speed>.46;
+    if(!spray&&!streaks)return;
+    if(spray)stepDistance%=spacing;
+    const forward=dir(st.aim),side=new V(-forward.z,0,forward.x);
+    const axle=offset(p,forward,-1.45);
+    for(const sign of [-1,1]){
+      const tire=offset(axle,side,sign*.91);
+      if(spray){
+        const v=forward.clone().multiplyScalar(-1-speed*2).addScaledVector(side,sign*rand(.42,1.2));
+        v.y=wet?1.2:.65;
+        emit('dust',tire,v,wet?.26:.39,.19+.28*speed,wet?0x9eb8ca:0x9d8873,wet?4:0,1.7);
+      }
+      if(streaks){
+        const tail=offset(tire,forward,-2.3*speed).addScaledVector(side,.18*sign);
+        line(tail,tire,.045,wet?0xbce5ff:0xffce94,(speed-.46)*.66,0);
+      }
+    }
+  }
   function update(st,dt,held,small){
-    low=small;now+=dt;
+    reduced=!!st.reduced;
+    low=small||reduced||budget.live<=7;now+=dt;
+    danger=st.danger?parseInt(st.danger.slice(1),16):red;
+    apex=apexColors[st.district]??amber;
     right.setFromMatrixColumn(camera.matrixWorld,0);
     up.setFromMatrixColumn(camera.matrixWorld,1);
     view.setFromMatrixColumn(camera.matrixWorld,2);
-    if(!st.phase||st.runTimeS<lastTime||previousState?.field.floor!==st.field.floor){
+    if(!st.phase||st.runTimeS<lastTime||previousState?.field.floor!==st.field.floor||previousState?.district!==st.district){
       motes.length=history.length=trail.length=0;flash=stepDistance=0;previous=null;
+      windups.clear();nearby.length=0;
     }
     lastTime=st.runTimeS;
     flash*=exp(-17*dt);
     if(st.phase){
       const p=new V(st.px*.05,.085,st.py*.05);
+      const driving=st.car?.time>0;
+      if(driving!==(previousState?.car?.time>0)){
+        previous=null;stepDistance=history.length=trail.length=0;
+      }
       const reach=(st.immersive?(low?33:49):low?24:33)**2;
       const near=(o,extra=0)=>(o.x-st.px)**2+(o.y-st.py)**2<reach*400+extra;
       shafts(st,p);
       p.y+=st.elevation*.05;
-      dashTrail(st,p);
-      if(previous){
+      if(driving)tireSpray(st,p,dt);
+      else dashTrail(st,p);
+      if(!driving&&previous){
         const distance=p.distanceTo(previous);
         stepDistance+=distance;
         if(distance>0&&stepDistance>(st.dashT>0?.43:1.86)){
@@ -499,12 +718,13 @@ export function createCombatFX(scene,camera,light){
         }
       }
       previous=p;
-      if(st!==previousState)for(const e of st.cues)if(near(e))event(e,held,st.kitMask);
+      if(st!==previousState)for(const e of st.cues)if(near(e))event(e,held,st.kitMask,driving);
       previousState=st;
-      sword(st,held);
+      infected(st);
+      if(!driving)sword(st,held);
       for(const b of st.beams)beam(b);
       const count=min(6,st.wepLv[5]+1);
-      if(!st.field.floor&&st.wepLv[5])for(let i=0;i<count;i++){
+      if(!driving&&!st.field.floor&&st.wepLv[5])for(let i=0;i<count;i++){
         const a=st.orbitAng+i*TAU/count;
         const radius=(86+st.wepLv[5]*5)*.05*(1+.15*st.pasLv[4])*(st.heroId===3?1.22:1);
         const center=new V(p.x,.91,p.z);

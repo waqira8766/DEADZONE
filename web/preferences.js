@@ -4,7 +4,7 @@ import {switchLayout} from './layout.js';
 const $=id=>document.getElementById(id);
 const root=document.documentElement;
 const defaults={
-  limited:false,pad:true,padLayout:"Standard",padMap:"",deadzone:16,opacity:100,hudSize:100,display:'Full',palette:'Standard',contrast:false,
+  pad:true,padLayout:"Standard",padMap:"",deadzone:16,opacity:100,hudSize:100,display:'Full',palette:'Standard',contrast:false,
   shake:100,reduce:matchMedia('(prefers-reduced-motion:reduce)').matches,haptics:false,largeText:false,reach:'Center',
   master:90,music:35,ambience:70,effects:100,scale:100,shadow:'Auto',particles:'Auto',battery:false,
   fps:'60',monitor:false,tips:false,cross:'Classic',reticle:'Mint',fov:0,
@@ -110,7 +110,6 @@ export function setUpSettings({graphics,mix,gyro,benchmark}){
     b.onclick=handler;group(page).append(b);return b;
   }
   field('Input','profile','Layout slot',['Standard','Precision','Custom']);
-  field('Input','limited','Magazines on next hangar deployment');
   field('Input','pad','Gamepad');
   field('Input','padLayout','Gamepad layout',['Standard','Alternate','Custom']);
   field('Input','deadzone','Stick dead zone',[5,40,1]);

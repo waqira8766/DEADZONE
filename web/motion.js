@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {supportGrip} from './reload.js';
 const V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0),front=new V(0,0,1);
 const pi=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -161,13 +162,13 @@ export function driveArms(unit,st,held,dt,moving,menu){
   const phase=cutting?1-st.bladeTime/st.bladePeriod:0;
   const sword=swordPose(phase,st.cut,st.field.guard);
   const shot=st.cues.find(e=>e.kind===2&&e.source===held.id);
-  const impulse=held.id===17?1.16:held.id===18?.37:held.id===19?.28:.85;
+  const impulse=held.issue===21?1.32:held.issue===22?1.09:held.issue===20?.68:held.id===17?1.16:held.id===18?.37:held.id===19?.28:.85;
   if(shot&&unit.lastShot!==shot){
     unit.recoil=Math.min(1.5,(unit.recoil||0)+shot.size*impulse);
     unit.lastShot=shot;
   }else unit.recoil=(unit.recoil||0)*Math.exp(-18*dt);
   const recoil=unit.recoil*(st.kitMask&2?.72:1);
-  const service=st.field.reload?Math.sin(pi*st.field.reload/st.field.duration):0;
+  const service=held.reload;
   const dressing=st.field.heal?Math.sin(pi*st.field.heal/(st.field.using===0?1.25:.9)):0;
   const goal=menu?unit.heading:cutting?pi/2-st.bladeAngle:pi/2-st.aim;
   unit.aimYaw=turn(unit.aimYaw,goal,cutting?34:23,dt);
@@ -185,6 +186,7 @@ export function driveArms(unit,st,held,dt,moving,menu){
     twist(unit,z.neck_01,leanAxis,unit.lean*.56);
   }
   twist(unit,z.spine_02,side,-recoil*.072+(cutting?.13*sword.attack:0)+(st.dashT>0?.32:0));
+  twist(unit,z.neck_01,side,.17*service.lift);
   const chest=z.spine_03.getWorldPosition(new V());
   const shoulder=z.upperarm_r.getWorldPosition(new V()).lerp(z.upperarm_l.getWorldPosition(new V()),.5);
   chest.lerp(shoulder,.72);
@@ -196,14 +198,17 @@ export function driveArms(unit,st,held,dt,moving,menu){
   const heavy=held.id===18||held.id===19||held.id===13;
   const breath=Math.sin((st.timeS||0)*2.57);
   const gunOffset=new V(-.11,-.058-recoil*.014-rest*.095-(heavy?.053:0), (held.id===17?.449:.268)-recoil*.065);
+  gunOffset.x+=.065*service.lift;
+  gunOffset.y-=.048*service.lift-.018*service.seat;
+  gunOffset.z-=.061*service.lift;
   if(!menu&&moving){
     const phase=2*pi*unit.action.time/unit.action.getClip().duration;
     gunOffset.x+=.019*Math.sin(phase);gunOffset.y+=.016*Math.cos(2*phase);
   }else gunOffset.y+=.005*breath;
   const grip=(blade?sword.grip:gunOffset).applyQuaternion(aim).multiplyScalar(scale).add(chest);
-  const pitch=blade?sword.pitch:rest*.32-(st.immersive?Math.atan(st.gunSlope||0):.025)-recoil*(held.id===17?.219:heavy?.052:.113)+.009*breath;
-  const yaw=blade?sword.yaw:rest*.58+service*.38+dressing*.44;
-  const rotation=aim.clone().multiply(new Q().setFromEuler(new T.Euler(pitch,yaw,blade?sword.roll:rest*-.14-service*.62,'YXZ')));
+  const pitch=blade?sword.pitch:rest*.32-(st.immersive?Math.atan(st.gunSlope||0):.025)*(1-service.lift)+service.pitch-recoil*(held.id===17?.219:heavy?.052:.113)+.009*breath;
+  const yaw=blade?sword.yaw:rest*.58+service.lift*.32+dressing*.44;
+  const rotation=aim.clone().multiply(new Q().setFromEuler(new T.Euler(pitch,yaw,blade?sword.roll:rest*-.14+service.bank,'YXZ')));
   const rightOffset=blade?.012:0;
   const reach=new V(0,0,1).applyQuaternion(rotation);
   const chestSide=new V(1,0,0).applyAxisAngle(up,unit.heading+twistAngle);
@@ -211,12 +216,11 @@ export function driveArms(unit,st,held,dt,moving,menu){
     const left=s==='l',hand=z['hand_'+s];
     const handle=grip.clone().addScaledVector(reach,scale*(left?(blade?-.112:(held.supportZ??.198)):rightOffset));
     if(!blade&&left){
-      handle.y-=(service*.15+dressing*.23)*scale;
-      handle.addScaledVector(reach,-(service*.09+dressing*.15)*scale);
-      handle.y+=(held.id===17?-.041:held.id>=16?-.034:.015)*scale;
-      if(held.id===17)handle.addScaledVector(chestSide,.047*scale);
+      supportGrip(handle,held,.198).applyQuaternion(rotation).multiplyScalar(scale).add(grip);
+      handle.y-=dressing*.23*scale;
+      handle.addScaledVector(reach,-dressing*.15*scale);
       // Free the support arm when firing over the shoulder.
-      const reverse=ease((Math.abs(offset)-2.12)/.82);
+      const reverse=ease((Math.abs(offset)-2.12)/.82)*(1-service.reach);
       if(reverse>0){
         const rest=chest.clone().addScaledVector(chestSide,.23*scale).addScaledVector(up,-.45*scale);
         handle.lerp(rest,reverse);
@@ -238,34 +242,142 @@ export function driveArms(unit,st,held,dt,moving,menu){
   weapon.visible=true;
 }
 
-// Layer a reach, weight transfer and recovery onto the infected attack clips.
-// The simulation resolves contact at 45% of the action.
-export function infectedStrike(unit,kind,phase,side){
-  const z=unit.bones,root=unit.node;
-  const heavy=kind===2||kind===6,spit=kind===3;
-  const wind=ease(phase/.24)*(1-ease((phase-.24)/.18));
-  const hit=ease((phase-.24)/.21)*(1-ease((phase-.45)/.32));
-  const follow=ease((phase-.44)/.14)*(1-ease((phase-.58)/.42));
-  const forward=front.clone().applyQuaternion(root.quaternion);
-  const right=new V(1,0,0).applyQuaternion(root.quaternion);
-  const scale=root.scale.x;
-  root.position.addScaledVector(forward,scale*((heavy?.28:.22)*hit-.074*wind+.068*follow));
-  root.position.y-=.054*wind+.038*hit;
-  twist(unit,z.spine_01,right,-.15*wind+(spit?.35:.18)*hit);
-  twist(unit,z.spine_02,up,side*(.28*wind-.21*hit-.28*follow));
-  twist(unit,z.neck_01,right,spit?-.37*wind+.28*hit:-.13*hit);
-  const chest=z.spine_03.getWorldPosition(new V());
-  for(const s of ['l','r']){
-    const sign=s==='l'?1:-1;
-    const dominant=sign===side||heavy||kind===4;
-    const weight=dominant?1:.44;
-    const hand=z['hand_'+s],shoulder=z['upperarm_'+s];
-    const target=chest.clone()
-      .addScaledVector(forward,scale*(.34-.43*wind+.61*hit*weight+.23*follow))
-      .addScaledVector(right,scale*sign*(.24+.32*wind-.19*hit-.48*follow*weight));
-    target.y+=scale*(.08+wind*(heavy?.56:.3)-hit*(heavy?.31:.056)-follow*.31);
-    const dest=hand.getWorldPosition(new V()).lerp(target,Math.min(1,wind+hit+follow)*weight);
-    limb(unit,shoulder,z['lowerarm_'+s],hand,dest,right.clone().multiplyScalar(sign).addScaledVector(up,-.47));
+// Wind, contact and follow-through. Each row: forward transfer, pitch, twist,
+// bank, neck pitch, then two wrist targets (x,y,z) relative to the chest.
+// Author the lead arm on +X; mirroring happens once, before choosing the LOD.
+const strikes=[
+  [ // Walker: raised claw dragged diagonally across the body
+    [-.09,-.14,.29,.11,-.17, .54,.39,.05, -.23,-.18,.4],
+    [.31,.15,-.26,-.09,-.16, .06,.08,.78, -.42,-.25,.04],
+    [.19,.21,-.4,-.16,-.08, -.29,-.31,.41, -.48,-.16,-.13]],
+  [ // Runner: low coil, head-first pounce, trailing arm catches up
+    [-.13,.27,.25,-.16,-.17, .42,-.32,-.24, -.3,.07,.39],
+    [.23,.11,-.15,.09,-.23, .13,.19,.82, -.32,-.04,.6],
+    [.12,.18,-.29,.16,-.09, .02,-.19,.51, -.18,.12,.63]],
+  [ // Riot Brute: both fists overhead, crush down past the target
+    [-.13,-.26,.07,0,-.09, .24,.81,.09, -.24,.81,.09],
+    [.37,.49,-.08,.04,-.21, .13,-.21,.83, -.13,-.21,.83],
+    [.28,.63,-.13,.07,-.13, .26,-.52,.39, -.26,-.52,.39]],
+  [ // Spitter: inhale with hands drawn in, whip neck forward, recoil
+    [-.12,-.31,.08,-.06,-.32, .15,.22,.31, -.15,.22,.31],
+    [.2,.51,0,0,-.24, .56,-.21,-.18, -.56,-.21,-.18],
+    [.04,.12,.1,.07,.18, .42,-.39,.05, -.42,-.39,.05]],
+  [ // Boomer: spread arms around the belly, close in a bear hug
+    [-.1,-.15,0,0,-.13, .84,.14,-.06, -.84,.14,-.06],
+    [.36,.26,0,0,-.17, .33,.02,.74, -.33,.02,.74],
+    [.24,.35,.04,.08,-.04, -.04,-.1,.51, .04,.06,.51]],
+  [ // Stalker: sideways lean, scything backhand, high finish
+    [-.09,.07,.47,-.45,-.13, .69,-.28,.03, -.12,.27,.31],
+    [.29,.16,-.2,.19,-.18, .03,.09,.84, -.48,.12,-.12],
+    [.17,.03,-.54,.37,-.06, -.4,.39,.3, -.52,-.18,-.19]],
+  [ // Apex: one huge descending hammer blow, off-hand guards the chest
+    [-.17,-.22,.45,.24,-.09, .57,.82,-.12, -.21,.09,.59],
+    [.49,.54,-.32,-.15,-.32, .03,-.29,1.04, -.63,.08,.06],
+    [.33,.66,-.47,-.22,-.12, -.34,-.58,.55, -.67,-.12,-.22]]
+];
+const cast=[
+  [-.07,-.23,0,0,-.18, .19,.53,.36, -.19,.53,.36],
+  [.09,.15,0,0,-.15, .96,.45,.16, -.96,.45,.16],
+  [.04,.24,0,0,-.08, .74,-.08,.41, -.74,-.08,.41]];
+const charge=[
+  [-.14,.37,-.33,.18,-.27, .18,.13,.44, -.59,-.12,-.17],
+  [.14,.29,-.24,.11,-.25, .12,.18,.66, -.58,-.14,-.25]];
+const windEnd=[.26,.24,.31,.3,.26,.31,.28];
+// Native clip contact frames, measured against forward wrist extension.
+const clipHit=[.32,.61,.34,.45,.34,.58,.27];
+function wrists(v,a,b,t,i,side){
+  v.set(side*mix(a[i],b[i],t),mix(a[i+1],b[i+1],t),mix(a[i+2],b[i+2],t));
+}
+// One persistent record per visible ID. Blood counts DOWN through .55 on
+// contact; flag 32 is authoritative even for a blocked rush or zero atkAnim.
+export function infectedMotion(m,z,st,dt){
+  const k=z.kind,atk=clamp(z.atkAnim||0,0,1),face=Math.atan2(st.px-z.x,st.py-z.y);
+  const fresh=!m||m.kind!==k||z.animT<m.animT;
+  if(fresh)m={kind:k,side:z.id%2?1:-1,yaw:face,atk:0,mode:'idle',stagger:0,
+    weight:0,forward:0,pitch:0,twist:0,roll:0,neck:0,lead:new V(),guard:new V()};
+  const dx=z.x-m.x,dz=z.y-m.y,moving=dx*dx+dz*dz>.0004;
+  const rush=!!(z.flags&32),exposed=!!(z.flags&64);
+  const start=atk>0&&!rush&&(!m.atk||atk>m.atk+.01||m.mode==='rush');
+  const clock=z.animT||0;
+  if(start){
+    m.side=-m.side;m.lock=face;m.mode='strike';
+    if(k>=5){
+      const beam=st.beams?.find(b=>b.kind===3&&(b.x1-z.x)**2+(b.y1-z.y)**2<25);
+      if(beam){
+        m.mode='brace';m.lock=Math.atan2(beam.x2-beam.x1,beam.y2-beam.y1);
+      }else if(k===6&&st.zones?.some(h=>h.kind===3&&h.a>.28))m.mode='cast';
+    }
+  }
+  if(rush&&m.mode!=='rush'){
+    if(m.mode!=='brace')m.lock=moving?Math.atan2(dx,dz):face;
+    m.mode='rush';m.launch=clock;
+  }
+  if(!rush&&!atk)m.mode='idle';
+  const goal=m.mode==='idle'?(moving&&!exposed?Math.atan2(dx,dz):face):m.lock;
+  m.yaw=fresh?goal:turn(m.yaw,goal,m.mode==='idle'?22:32,dt);
+  m.x=z.x;m.y=z.y;m.atk=atk;m.animT=clock;
+  m.stagger=mix(m.stagger,+exposed,1-Math.exp(-dt*(exposed?18:9)));
+  const strength=st.reduced?.47:1;
+  if(m.mode==='idle'){
+    // Broken shells, parries and the end of a rush clear the timer instantly.
+    // Let only the visual overlay settle while the mixer returns to locomotion.
+    if(m.weight){
+      const fade=m.weight<.003?0:Math.exp(-22*dt);
+      m.weight*=fade;m.forward*=fade;m.pitch*=fade;
+      m.twist*=fade;m.roll*=fade;m.neck*=fade;
+    }
+    return m;
+  }
+  const p=1-atk,wind=windEnd[k],hit=clipHit[k];
+  let frames=strikes[k],i=p<.45?0:1;
+  let blend=i?ease((p-.45)/.19):ease((p-wind)/(.45-wind));
+  m.weight=ease(p/wind)*(1-ease((p-.64)/.36));
+  m.clip=p<.45?hit*p/.45:mix(hit,.985,(p-.45)/.55);
+  if(m.mode==='cast'){
+    frames=cast;
+    // Apex spends .87s winding and then resumes the regular countdown.
+    m.clip=.06+.88*p;
+  }else if(rush||m.mode==='brace'){
+    const elapsed=rush?clamp((clock-m.launch)/(8.2*.65),0,1):0;
+    frames=charge;i=0;blend=rush?1:ease((p-.29)/.15);
+    m.weight=rush?1:ease(p/.27);
+    m.clip=rush?.14+elapsed*.25:.14*blend;
+  }
+  const a=frames[i],b=frames[i+1],w=m.weight*strength;
+  m.forward=mix(a[0],b[0],blend)*w;
+  m.pitch=mix(a[1],b[1],blend)*w;
+  m.twist=mix(a[2],b[2],blend)*w*m.side;
+  m.roll=mix(a[3],b[3],blend)*w*m.side;
+  m.neck=mix(a[4],b[4],blend)*w;
+  wrists(m.lead,a,b,blend,5,m.side);wrists(m.guard,a,b,blend,8,m.side);
+  if(st.reduced)m.weight*=.78;
+  return m;
+}
+
+const rightAxis=new V(),headingAxis=new V(),sternum=new V(),targetHand=new V(),elbowPole=new V();
+const hands=['l','r'];
+export function infectedStrike(unit,m){
+  const z=unit.bones,root=unit.node,scale=root.scale.x;
+  const forward=headingAxis.copy(front).applyQuaternion(root.quaternion);
+  const right=rightAxis.set(1,0,0).applyQuaternion(root.quaternion);
+  root.position.addScaledVector(forward,scale*m.forward);
+  twist(unit,z.spine_01,right,m.pitch+.32*m.stagger);
+  twist(unit,z.spine_02,up,m.twist);
+  twist(unit,z.spine_03,forward,m.roll);
+  twist(unit,z.neck_01,right,m.neck+.23*m.stagger);
+  if(!m.weight)return;
+  z.spine_03.getWorldPosition(sternum);
+  for(const s of hands){
+    const sign=s==='l'?1:-1,guide=sign===m.side?m.lead:m.guard;
+    const arm=z['upperarm_'+s],lower=z['lowerarm_'+s],hand=z['hand_'+s];
+    targetHand.copy(guide).applyQuaternion(root.quaternion).multiplyScalar(scale).add(sternum);
+    elbowPole.copy(right).multiplyScalar(sign).addScaledVector(up,-.61).addScaledVector(forward,-.21);
+    limb(unit,arm,lower,hand,targetHand,elbowPole);
+    // Blend joint rotations (not only wrist targets) to avoid an elbow pop.
+    if(m.weight<1&&unit.edits.has(arm)){
+      arm.quaternion.slerp(unit.edits.get(arm),1-m.weight);
+      lower.quaternion.slerp(unit.edits.get(lower),1-m.weight);
+    }
   }
 }
 

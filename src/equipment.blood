@@ -37,6 +37,12 @@ priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, spe
             damage = 110.0 + lv * 52.0
             radius = if evo { 14.0 } else { 8.0 }
             pierce = if evo { 12u8 } else { 4u8 }
+            if g.starter==ARC_DRIVER {
+                velocity=1410.0
+                interval=if evo {0.68} else {1.15-lv*0.07}
+                damage=164.0+lv*60.0
+                pierce=if evo {14u8} else {5u8}
+            }
             sound = 8u8
             g.shake_t = 0.11
         } else if wi == WEP_CROSSBOW {
@@ -134,7 +140,7 @@ priv fn fire_equipment(mut g: Game, dt: f32, aim: f32, ready: bool, cd: f32, spe
 
 // Shock arcs seek nearby targets. Evolved cryo fractures spread chill to the group.
 priv fn discharge(mut g: Game, index: u64, b: Bullet) {
-    let arc = b.kind==17u8
+    let arc = b.kind==17u8 || b.kind==11u8
     if !arc && b.evo==0u8 { return }
     let limit = if !arc { 3u64 } else if b.evo!=0u8 { 5u64 } else { 2u64 }
     let reach: f32 = if !arc { 84.0 } else if b.evo!=0u8 { 182.0 } else { 120.0 }

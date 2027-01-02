@@ -41,8 +41,10 @@ export function fieldEffects(T,camera,ctx){
     const floor=st.elevation*.05;
     const center=project(st.px,st.py,floor+.045);
     const cx=center.x,cy=center.y;
-    ground(st.px,st.py,23,'#06131988',1,3,floor+.045);
-    ground(st.px,st.py,23,st.powerT>0?skill:'#94feddb3',1,1.2,floor+.045);
+    if(!st.car?.time){
+      ground(st.px,st.py,23,'#06131988',1,3,floor+.045);
+      ground(st.px,st.py,23,st.powerT>0?skill:'#94feddb3',1,1.2,floor+.045);
+    }
     if(st.field.floor){ctx.restore();return}
     if(st.powerT>0){
       const elapsed=5-st.powerT;
@@ -51,14 +53,6 @@ export function fieldEffects(T,camera,ctx){
         ctx.globalAlpha=1-elapsed/.58;
         ground(st.px,st.py,25+elapsed*474,skill,1,5);
         ctx.globalAlpha=1;
-      }
-    }
-    if(st.dashT>0){
-      ctx.strokeStyle='#8effeda8';ctx.lineWidth=2;
-      for(const side of [-1,1]){
-        const x=st.px+st.pvy*.014*side,y=st.py-st.pvx*.014*side;
-        const a=project(x,y,.55);ctx.beginPath();ctx.moveTo(a.x,a.y);
-        const b=project(x-st.pvx*.094,y-st.pvy*.094,.55);ctx.lineTo(b.x,b.y);ctx.stroke();
       }
     }
     const threats=Array(10).fill(null);
@@ -70,7 +64,7 @@ export function fieldEffects(T,camera,ctx){
         const a=Math.atan2(z.y-st.py,z.x-st.px)+(st.mapYaw||0);
         const i=(Math.floor((a+Math.PI)/tau*10)%10+10)%10;
         if(!threats[i]||threats[i].d>d||z.kind===6)threats[i]={a,d,kind:z.kind};
-      }else if(z.kind>=5||z.kind===4&&d<195){
+      }else if(!(z.flags&224)&&(z.kind>=5||z.kind===4&&d<195)){
         ground(z.x,z.y,z.r*1.25,z.kind===6?'#ff452f':z.kind===5?'#de93ff':'#ff9249',1,2);
       }
     }
@@ -86,10 +80,10 @@ export function fieldEffects(T,camera,ctx){
     }
     for(const zone of st.zones){
       if(zone.kind===3){
-        ground(zone.x,zone.y,zone.r,'#160b12de',1,6);
-        ctx.fillStyle=(st.danger||'#ff4327')+'20';ctx.fill();
-        ground(zone.x,zone.y,zone.r,st.danger||'#ff4327',1,3);
-        ground(zone.x,zone.y,zone.r*(1-zone.a),'#ffc385',1,2);
+        // The world renderer owns the perimeter and contracting fuse in all
+        // cameras. Keep a contrast wash and a centre marker on the map.
+        ground(zone.x,zone.y,zone.r,'#160b1266',1,1);
+        ctx.fillStyle=(st.danger||'#ff4327')+'1c';ctx.fill();
         const p=project(zone.x,zone.y);
         ctx.fillStyle='#ffddbc';ctx.font='20px Anton';ctx.textAlign='center';ctx.fillText('!',p.x,p.y+8);
       }else{
@@ -100,15 +94,14 @@ export function fieldEffects(T,camera,ctx){
     }
     for(const b of st.bullets){
       if(b.kind!==9&&b.kind!==4)continue;
-      const p=project(b.x,b.y,1.25);
+      const p=project(b.x,b.y,1.28+b.altitude*.05);
       if(p.z>1||p.x<0||p.y<0||p.x>w||p.y>h)continue;
       const x=p.x,y=p.y;
 
-      const tint=b.kind===4?'#c5ff2f':st.danger;
-      light(x,y,16,tint);circle(x,y,6.5,'#fff4ce',1,1.2,1);
-      const tail=project(b.x-b.vx*.028,b.y-b.vy*.028,1.25);
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tail.x,tail.y);
-      ctx.strokeStyle=tint+'83';ctx.lineWidth=4;ctx.stroke();
+      // Keep hostile rounds readable against bright pavement. The tracer
+      // and glow already follow the 3D projectile, including its altitude.
+      circle(x,y,6.5,'#110b11c9',1,3.5,1);
+      circle(x,y,6.5,b.kind===4?'#c5ff2f':st.danger||'#ff4939',1,1.6,1);
     }
     for(const item of st.pickups){
       const p=project(item.x,item.y,.55+Math.sin(item.pulse)*.18);
@@ -122,7 +115,7 @@ export function fieldEffects(T,camera,ctx){
         ctx.fillStyle=color;ctx.fillText(['MEDKIT','MAGNET','NUKE','CACHE'][item.kind-3],p.x,p.y-20);
       }
     }
-    if(st.stage===0){
+    if(st.stage===0&&!(st.city&&st.targetProgress>0)){
       const relay=st.objectiveDone===st.objectiveGoal;
       const value=relay?st.relay:st.targetProgress;
       const d=Math.hypot(st.px-st.targetX,st.py-st.targetY);
@@ -143,13 +136,14 @@ export function fieldEffects(T,camera,ctx){
     previous=st.kills;
     ctx.restore();
   }
-  let lastTime=-1,impact,impactAt=-1,attackAt=-1,bearing;
+  let lastTime=-1,impact,impactAt=-Infinity,attackAt=-Infinity,bearing;
   const markers=[];
   // Incoming event angles are the attacker's travel direction, so rotate by
   // half a turn before converting world space to the active camera frame.
   draw.feedback=(st,w,h)=>{
     const time=st.runTimeS,danger=st.danger||'#ff4939';
-    if(time<lastTime){impactAt=attackAt=-1;impact=null}
+    if(time<lastTime||st.field?.floor){impactAt=attackAt=-Infinity;impact=null}
+    if(st.field?.floor){lastTime=time;return}
     if(time!==lastTime)for(const e of st.cues){
       if(e.kind===3&&(impactAt!==time||e.size===3)){impact=e;impactAt=time}
       if(st.hurtT>0&&(e.kind===5||e.kind===8)){bearing=e.angle+Math.PI;attackAt=time}
@@ -181,7 +175,9 @@ export function fieldEffects(T,camera,ctx){
         ctx.save();ctx.translate((p.x+1)*w*.5,(1-p.y)*h*.5);
         ctx.globalAlpha=Math.min(1,(.18-time+impactAt)*10);
         ctx.beginPath();
-        for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.moveTo(4,4);ctx.lineTo(9,9)}
+        const gap=st.reduced?4:4+Math.max(0,1-(time-impactAt)*14)*3;
+        const length=impact.size===3?8:5;
+        for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.moveTo(gap,gap);ctx.lineTo(gap+length,gap+length)}
         ctx.strokeStyle='#0c0b0b';ctx.lineWidth=4;ctx.stroke();
         ctx.strokeStyle=impact.size===3?'#ffc55b':'#efffff';ctx.lineWidth=2;ctx.stroke();ctx.restore();
       }
@@ -191,24 +187,32 @@ export function fieldEffects(T,camera,ctx){
     markers.length=0;
     ctx.font='bold 12px monospace';
     for(let priority=0;priority<2;priority++)for(const z of st.zombies){
-      const flags=z.flags,active=flags&224,elite=z.kind>=5;
+      const flags=z.flags,active=flags&4?flags&64:flags&224,elite=z.kind>=5;
       if(markers.length>=12)break;
-      if(!elite&&!(flags&240)||priority!==Number(!active&&!elite))continue;
+      if(z.culled||z.hp<=0||(!elite&&!active&&!(flags&16))||priority!==Number(!active&&z.kind!==6))continue;
       const dist=(z.x-st.px)**2+(z.y-st.py)**2;
       if(!elite&&dist>(active?500**2:215**2))continue;
-      const p=point.set(z.x*.05,z.kind===6?4.16:elite||z.kind===2?3.66:2.65,z.y*.05).project(camera);
+      const p=point.set(z.x*.05,z.kind===6?4.16:z.kind>=2?3.84:2.85,z.y*.05).project(camera);
       if(!visible(p))continue;
       const x=(1+p.x)*w*.5,y=(1-p.y)*h*.5;
-      if(y<72||markers.some(m=>Math.abs(m.x-x)<21&&Math.abs(m.y-y)<18))continue;
-      markers.push({x,y});
-      const bright=flags&64?'#8affd7':active?danger:elite?'#deb1ff':'#ffcb80';
       const shield=z.kind===5&&(flags&16)&&!active;
-      const glyph=flags&64?'◎':flags&32?'»':flags&128?'!':z.kind===5&&(flags&16)?'ARMOR':elite?'◆':'?';
+      const half=shield?23:12;
+      if(y<72||markers.some(m=>Math.abs(m.x-x)<m.half+half&&Math.abs(m.y-y)<22))continue;
+      markers.push({x,y,half});
+      const bright=active&64?'#8affd7':active?danger:elite?'#deb1ff':'#ffcb80';
+      const glyph=active&64?'◎':active&32?'»':active&128?'!':shield?'ARMOR':elite?'◆':'?';
       ctx.beginPath();
       if(shield)ctx.roundRect(x-22,y-9,44,18,3);
       else{ctx.moveTo(x,y-10);ctx.lineTo(x+10,y);ctx.lineTo(x,y+10);ctx.lineTo(x-10,y);ctx.closePath()}
       ctx.fillStyle='#061018ec';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=bright;ctx.stroke();
       ctx.fillStyle=bright;ctx.fillText(glyph,x,y+4);
+      if(active&128){
+        // The short fuse drains to contact even when the player cannot see
+        // the floor in first-person view. No pulsing or camera movement.
+        const fraction=Math.min(1,Math.max(0,(z.atkAnim-.55)/.45));
+        ctx.fillStyle='#061018';ctx.fillRect(x-11,y-16,22,4);
+        ctx.fillStyle=bright;ctx.fillRect(x-10*fraction,y-15,20*fraction,2);
+      }
     }
     const message=st.lightNotice;
     if(message){

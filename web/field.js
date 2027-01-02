@@ -1,11 +1,12 @@
 import {library,unlock} from './fusions.js';
 import {depots} from './depot.js';
 import {kits} from './bench.js';
+import {issueFor} from './issue.js';
 
 export function configuration(prefs){
   // This fits in 53 significant bits. Only split at the WASM boundary.
   const packed=[0,1,9,10,11,12,13,14,15,16,17,18,19].reduce(
-    (n,id,j)=>n+(kits[id]&15)*2**(1+4*j),Number(!!prefs.limited));
+    (n,id,j)=>n+(kits[id]&15)*2**(1+4*j),1);
   return [packed%2**28,Math.floor(packed/2**28)];
 }
 const catalog=[
@@ -83,9 +84,10 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     let content='';
     if(page===3){content=library(s,weapons)}else if(page===2){
       const guns=items.concat(Array.from({length:12},(_,i)=>8+i)).filter(i=>s.wepLv[i]&&i!==5&&i!==6);
-      content=`<div id="holster"><strong>${weapons[s.activeGun].name}</strong>${guns.map((i,j)=>{
+      const name=i=>(issueFor(s,i)||weapons[i])[s.wepLv[i]>=6?'evo':'name'];
+      content=`<div id="holster"><strong>${name(s.activeGun)}</strong>${guns.map((i,j)=>{
         const theta=j*2*Math.PI/guns.length;
-        return `<button data-weapon="${i}" aria-label="${weapons[i].name}" aria-pressed="${i===s.activeGun}" style="left:${50+36*Math.sin(theta)}%;top:${50-36*Math.cos(theta)}%">${icon(i)}<small>${weapons[i].name}</small></button>`;
+        return `<button data-weapon="${i}" aria-label="${name(i)}" aria-pressed="${i===s.activeGun}" style="left:${50+36*Math.sin(theta)}%;top:${50-36*Math.cos(theta)}%">${icon(i)}<small>${name(i)}</small></button>`;
       }).join('')}</div>`;
     }else if(page===1){
       content=`<div class="craft-list">${[0,1,6,7].map(i=>{
@@ -172,7 +174,12 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
   $('stow').onclick=()=>action(32);
   pack.onclick=()=>open();
   near.onclick=interact;
-  reload.onclick=()=>action(state().activeGun===2?28:22);
+  reload.onclick=()=>{
+    const s=state();
+    if(s.activeGun===2)return action(28);
+    if(!s.field.reserve)return say(s.field.bag[2]?'Use ammunition in your pack':'Loot supplies or survive the wave');
+    action(22);
+  };
   function key(code){
     if(!enabled)return false;
     if(state().field.toss.state===1){
@@ -191,13 +198,13 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
     }
     return true;
   }
-  let lastMask=0;
+  let lastMask=0,previous=null;
   function sync(st,lab){
     if(!lab&&!st.city&&st.fusionMask!==lastMask){
       const earned=unlock(st.fusionMask&~lastMask);lastMask=st.fusionMask;
       if(earned)say('Fusion   /   '+earned);
     }
-    enabled=st.phase===1&&st.stage!==2&&!lab;
+    enabled=st.phase===1&&st.stage!==2&&!lab&&!st.car?.time;
     pack.hidden=!enabled;
     const track=$('armor-track');
     track.hidden=!enabled||!st.field.armor;
@@ -220,12 +227,23 @@ export function fieldStation({T,scene,camera,action,atmosphere,state,weapons,ico
       }
     }
     $('release').hidden=$('stow').hidden=!enabled||!aiming;
-    reload.hidden=aiming||!enabled||(blade&&!!a.floor)||(!blade&&(!a.limited||!a.capacity));
+    reload.hidden=aiming||(!enabled&&!(lab&&st.phase===1&&!blade))||(blade&&!!a.floor)||(!blade&&(!a.limited||!a.capacity));
     if(!reload.hidden){
-      const p=blade?a.guardCd/1.05:a.reload/a.duration;
-      label(reload,blade?(a.guard>0?'Guarding':(a.chain||0)+' / 3  ·  Guard'):(a.reload>0?'Reload  ':'')+a.rounds+' / '+a.reserve);
-      reload.style.setProperty('--ready',Math.round(100*(1-(p||0)))+'%');
+      const dry=!blade&&!a.reserve&&!a.rounds;
+      const ready=blade?1-a.guardCd/1.05:a.reload?1-a.reload/a.duration:a.rounds/a.capacity;
+      const status=blade?(a.guard>0?'Guarding':(a.chain||0)+' / 3  ·  Guard'):
+        dry?'Empty · 0 / 0':(a.reload?'Reload '+a.reload.toFixed(1)+'s  ':'')+a.rounds+' / '+a.reserve;
+      label(reload,status);
+      reload.setAttribute('aria-label',(blade?'Guard':'Reload')+' · '+status);
+      reload.classList.toggle('low',!blade&&a.rounds<=a.capacity*.25);
+      reload.classList.toggle('dry',dry);
+      reload.style.setProperty('--ready',Math.round(100*ready)+'%');
+      if(enabled&&previous?.phase===1&&previous.activeGun===st.activeGun&&!blade){
+        if(dry&&(previous.field.rounds||previous.field.reserve))say(a.bag[2]?'Use pack ammo · B':'Out of ammo · Loot or switch weapons');
+        if(a.rounds+a.reserve>previous.field.rounds+previous.field.reserve)say('Ammo +'+(a.rounds+a.reserve-previous.field.rounds-previous.field.reserve));
+      }
     }
+    previous=st;
     if(!enabled){near.hidden=note.hidden=true;until=0;return}
     note.hidden=performance.now()>until;
     if(a.heal>0){until=0;note.hidden=false;label(note,(a.using?'Fitting plate  ':'Treating wounds  ')+a.heal.toFixed(1)+' s')}

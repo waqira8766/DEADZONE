@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import {swordPose,wrap} from './motion.js';
+import {supportGrip} from './reload.js';
 import {coverHeights as heights} from './scenery.js';
 
 const V=T.Vector3,pi=Math.PI,{cos,sin,min,max,abs}=Math;
@@ -26,7 +27,7 @@ function cloudTile(){
 
 export function perspective(scene,camera){
   const ray=new T.Ray(),bounds=new T.Box3(),point=new V(),up=new V(0,1,0);
-  let distance=4,prev=0,weapon,original,model;
+  let distance=4,prev=0,weapon,original,model,inCar=false;
   const setting=['wide','close','third','first'],names=['WIDE','CLOSE','THIRD PERSON','FIRST PERSON'];
   let mode=0;
   try{mode=max(0,setting.indexOf(localStorage.dzCamera))}catch{}
@@ -73,20 +74,95 @@ export function perspective(scene,camera){
   const key=new T.DirectionalLight(0xffddaf,3.4);key.position.set(-3,5,-2);
   armsScene.add(key,new T.HemisphereLight(0xc3dfff,0xa28f82,1.86));
   const arms=[];
-  const glove=new T.MeshStandardMaterial({color:0x24272b,roughness:.81});
-  const sleeve=new T.MeshStandardMaterial({color:0x465551});
-  const guard=new T.MeshStandardMaterial({color:0x10181c,metalness:.35});
-  const palm=new T.SphereGeometry(.067,12,9).scale(.79,1,1.33);
-  const finger=new T.CapsuleGeometry(.014,.049,3,6).rotateZ(1.15);
-  const armGeo=new T.CylinderGeometry(.06,.09,1,10);
-  const cuffGeo=new T.CylinderGeometry(.069,.075,.069,10);
-  for(const sign of [-1,1]){
-    // All fingers follow the grip as one rigid piece. One draw per glove.
-    const parts=[palm];
-    for(let i=0;i<4;i++)parts.push(finger.clone().translate(sign*-.024,.031-i*.024,-.044));
-    const hand=new T.Mesh(mergeGeometries(parts),glove);
-    const arm=new T.Mesh(armGeo,sleeve),cuff=new T.Mesh(cuffGeo,guard);
-    armsScene.add(hand,arm,cuff);arms.push({sign,hand,arm,cuff});
+  {
+    // One local, mipmapped grain tile for the rubber and woven panels.
+    const pixels=new Uint8Array(64*64*4);
+    let seed=731;
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const value=192+(seed>>>27)+(((x>>1)^(y>>1))&1)*25;
+      pixels.set([value,value,value,255],(64*y+x)*4);
+    }
+    const grain=new T.DataTexture(pixels,64,64);
+    grain.wrapS=grain.wrapT=T.RepeatWrapping;
+    grain.magFilter=T.LinearFilter;grain.minFilter=T.LinearMipmapLinearFilter;
+    grain.generateMipmaps=true;grain.needsUpdate=true;
+    const fabric=(roughness,bumpScale)=>new T.MeshStandardMaterial({
+      vertexColors:true,map:grain,bumpMap:grain,bumpScale,roughness
+    });
+    const glove=fabric(.64,.0012),sleeve=fabric(.95,.0019),guard=fabric(.78,.001);
+    const rubber=0x191f22,leather=0x31393a,pad=0x41494a,thread=0x879185;
+    function tint(g,hex,u=1,v=1){
+      const c=new T.Color(hex),uv=g.attributes.uv,colors=new Float32Array(uv.count*3);
+      for(let i=0;i<uv.count;i++){
+        c.toArray(colors,i*3);
+        uv.setXY(i,uv.getX(i)*u,uv.getY(i)*v);
+      }
+      return g.setAttribute('color',new T.BufferAttribute(colors,3));
+    }
+    const shell=(profile,hex,v)=>tint(new T.LatheGeometry(
+      profile.map(([y,r])=>new T.Vector2(r,y)),28),hex,4,v);
+    // The sleeve stretches along local Y. Gather the cloth just behind the fixed-size cuff.
+    const armGeo=shell([[-.5,.092],[-.29,.088],[-.18,.082],[-.11,.087],[-.075,.081],
+      [.06,.078],[.12,.082],[.15,.074],[.19,.079],[.24,.073],[.27,.077],
+      [.30,.068],[.33,.071],[.36,.061],[.44,.053]],0x495851,6);
+    const cloth=armGeo.attributes.position;
+    for(let i=0;i<cloth.count;i++){
+      const x=cloth.getX(i),y=cloth.getY(i),z=cloth.getZ(i),a=Math.atan2(x,z);
+      const fold=1+.035*sin(6*a+9*y)+.019*cos(9*a-5*y);
+      cloth.setXYZ(i,x*fold,y+.017*cos(3*a+8*y),z*fold*.95);
+    }
+    armGeo.computeVertexNormals();
+    const bands=[
+      shell([[-.018,.058],[.034,.055],[.057,.047],[.076,.034],[.079,0]],leather,.9),
+      shell([[-.037,.062],[-.036,.074],[-.03,.076],[.026,.069],[.036,.063],[.036,.051]],rubber,.7),
+      shell([[-.022,.074],[-.019,.078],[.013,.074],[.016,.069]],0x394440,.48),
+      shell([[-.031,.075],[-.029,.077],[-.026,.075]],0x565f55,.06),
+      shell([[.021,.069],[.024,.071],[.027,.068]],0x505a54,.06)
+    ];
+    const patch=(w,h,d,x,y,z,color)=>tint(new T.BoxGeometry(w,h,d).translate(x,y,z),color);
+    bands.push(patch(.057,.031,.008,0,-.003,.074,rubber),patch(.046,.021,.003,0,-.003,.079,0x505952));
+    for(let i=-3;i<=3;i++)bands.push(patch(.002,.014,.002,i*.005,-.003,.081,0x21282a));
+    const cuffGeo=mergeGeometries(bands);
+    for(const sign of [-1,1]){
+      // Weapon-local +Z is forward; positive X here means the outside of either fist.
+      const parts=[],p=(x,y,z)=>new V(-sign*x,y,z);
+      function panel(x,y,z,rx,ry,rz,color,tilt=0){
+        const g=new T.SphereGeometry(1,14,10).scale(rx,ry,rz).rotateY(-sign*tilt);
+        parts.push(tint(g.translate(-sign*x,y,z),color,rx*54,ry*32));
+      }
+      function stroke(points,r,color,steps=12){
+        const curve=new T.CatmullRomCurve3(points);
+        parts.push(tint(new T.TubeGeometry(curve,steps,r,8),color,curve.getLength()*10,r*63));
+      }
+      panel(.014,-.006,-.017,.044,.059,.057,leather);
+      panel(.033,-.006,-.021,.028,.049,.041,0x394341);
+      panel(.043,-.004,.013,.016,.052,.024,rubber);
+      for(let i=0;i<4;i++){
+        const y=.034-i*.025,r=[.0125,.013,.012,.0105][i],z=[.015,.019,.015,.006][i];
+        const trigger=sign>0&&i===0,tip=trigger?.071:.025-i*.003;
+        const x=trigger?-.009:-.032+i*.002;
+        stroke([p(.036,y,z-.017),p(.042,y,z),p(.029,y,z+.025),
+          p(.006,y-.003,z+.037),p(x,y-.006,tip)],r,leather);
+        panel(x,y-.006,tip,r,r,r,rubber);
+        panel(.055,y,z,.011,r*.89,.019,pad,.22);
+        panel(.036,y,z+.023,.009,r*.83,.014,rubber,.68);
+        for(const dz of [-.006,0,.006])
+          panel(.065,y,z+dz,.0018,r*.59,.0016,rubber);
+      }
+      // The firing thumb hooks behind the grip; the support thumb rides the fore-end.
+      const thumb=sign>0?[p(.006,.004,-.045),p(-.022,.021,-.047),p(-.042,.034,-.019),p(-.043,.037,.012)]:
+        [p(.021,.005,-.044),p(.039,.034,-.029),p(.036,.052,.005),p(.029,.053,.045)];
+      stroke(thumb,.016,leather);
+      const end=thumb[3];
+      panel(-sign*end.x,end.y,end.z,.016,.016,.017,rubber);
+      panel(.013,.038,-.031,.031,.016,.028,0x424c47);
+      stroke([p(.054,-.033,-.032),p(.061,-.009,-.023),p(.058,.014,-.015),
+        p(.049,.033,-.023),p(.025,.05,-.032),p(.002,.052,-.029)],.0013,thread);
+      const hand=new T.Mesh(mergeGeometries(parts),glove);
+      const arm=new T.Mesh(armGeo,sleeve),cuff=new T.Mesh(cuffGeo,guard);
+      armsScene.add(hand,arm,cuff);arms.push({sign,hand,arm,cuff});
+    }
   }
   const elbow=new V(),axis=new V();
   function firstPerson(st,held){
@@ -97,11 +173,13 @@ export function perspective(scene,camera){
       armsScene.add(weapon);
     }
     const narrow=cap(camera.aspect/.86,.54,1);
+    model.shotSide=held.shotSide;
     const stride=min(1,Math.hypot(st.pvx,st.pvy)/245);
-    const bob=sin(st.walkT)*stride*.014*(1-.58*st.prone);
-    const service=st.field.reload?sin(pi*st.field.reload/st.field.duration):0;
+    const bob=st.reduced?0:sin(st.walkT)*stride*.014*(1-.58*st.prone);
+    const service=held.reload;
     const dressing=st.field.heal?sin(pi*st.field.heal/(st.field.using===0?1.25:.9)):0;
-    const kick=cap(st.muzzleT/.072,0,1)*(st.kitMask&2?.72:1);
+    const kick=cap((held.kick||0),0,1)*(st.kitMask&2?.72:1)*(st.reduced?.45:1)*
+      (held.issue===21?1.46:held.issue===22?1.2:held.issue===20?.75:1);
     const tuck=sin(pi*st.roll/.48);
     const climb=sin(pi*st.mantle/.62);
     const cut=st.field.guard>0?swordPose(0,st.cut,st.field.guard):
@@ -113,9 +191,12 @@ export function perspective(scene,camera){
     weapon.rotation.set(-.098-.12*kick+.48*tuck,pi+.142,-.041-.46*tuck,'YXZ');
     if(!blade){
       weapon.position.x*=1-.85*zoom;
-      weapon.position.y-=service*.082+dressing*.27;
-      weapon.rotation.z-=service*(heavyGuns.has(held.id)?.55:.91);
-      weapon.rotation.x+=service*(held.id===1?.26:.48)+dressing*.43;
+      weapon.position.y+=service.lift*.119+service.seat*.017-dressing*.27;
+      weapon.position.x-=service.lift*.081*narrow;
+      weapon.position.z-=service.lift*.13;
+      weapon.rotation.z+=service.bank;
+      weapon.rotation.x+=service.pitch+dressing*.43;
+      weapon.rotation.y+=service.lift*.26;
       weapon.position.x+=sin(st.timeS*1.9)*.005*(1-.8*zoom)*(1-.68*st.prone)*(st.kitMask&2?.65:1);
       const heavy=heavyGuns.has(held.id);
       weapon.position.z-=(heavy?.15:.03)+zoom*.104;
@@ -133,9 +214,16 @@ export function perspective(scene,camera){
     // Weapon and hands are siblings in the untransformed overlay scene.
     weapon.updateMatrix();
     for(const {sign,hand,arm,cuff} of arms){
-      const target=hand.position.set(0,sign<0&&!blade?.007-.21*service:-.03,sign<0?(blade?-.1:(held.supportZ??.239)-service*.089):0).applyMatrix4(weapon.matrix);
+      const target=hand.position;
+      if(sign<0&&!blade)supportGrip(target,held,.239);
+      else target.set(0,-.03,sign<0?-.1:0);
+      target.applyMatrix4(weapon.matrix);
       if(st.mantle>0)target.set(.156*sign*narrow,-.32+.31*climb,-.47-.04*sign);
       hand.quaternion.copy(weapon.quaternion);
+      if(sign<0&&!blade){
+        hand.rotateZ(.51*service.reach-.83*service.turn);
+        hand.rotateX(.39*service.drop);
+      }
       elbow.set(sign*.36*narrow,-.55-.13*tuck,.024);
       axis.subVectors(target,elbow);
       arm.position.copy(elbow).lerp(target,.5);arm.scale.y=axis.length();
@@ -170,7 +258,7 @@ export function perspective(scene,camera){
     roofAlpha=st.reduced||!st.city||blend===1?Number(st.immersive):
       st.immersive?startAlpha+(1-startAlpha)*max(0,1-5*(1-blend)):startAlpha*max(0,1-5*blend);
     st.roofAlpha=roofAlpha;
-    st.first=!!st.phase&&((mode===3&&progress>.79)||(mode!==3&&wasFirst&&progress<.074));
+    st.first=!inCar&&!!st.phase&&((mode===3&&progress>.79)||(mode!==3&&wasFirst&&progress<.074));
     firstVisible=st.first;
     st.blending=blend<1;
   }
@@ -256,7 +344,7 @@ export function perspective(scene,camera){
       critical=e.size===3;impact=critical?.26:.145;
     }
 
-    const active=mode>=2&&st.phase!==0;
+    const active=!inCar&&mode>=2&&st.phase!==0;
     sky.visible=st.field.floor!==2&&(active||st.blending||st.intro);
     if(sky.visible){
       sky.material.uniforms.haze.value.copy(scene.fog.color).convertLinearToSRGB();
@@ -265,9 +353,9 @@ export function perspective(scene,camera){
       sky.material.uniforms.climate.value.set(st.daylight||0,st.rain||0,st.mist||0);
       sky.material.uniforms.wind.value=st.timeS*.013;
     }
-    zoom+=(Number(active&&focus&&!st.roll&&!st.mantle&&!st.field.floor)-zoom)*(1-Math.exp(-14*dt));
+    zoom+=(Number(active&&focus&&!st.roll&&!st.mantle&&!st.field.floor&&!st.field.reload&&!st.field.heal)-zoom)*(1-Math.exp(-14*dt));
     if(Math.abs(zoom-Math.round(zoom))<.001)zoom=Math.round(zoom);
-    const fov=active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*(st.kitMask&1?.43:.31)):33;
+    const fov=inCar?46:active?(cap(70/camera.aspect**.38,59,92)+(st.fovOffset||0))*(1-zoom*(st.kitMask&1?.43:.31)):33;
     if(camera.fov!==fov||camera.near!==(active?.064:1)){camera.fov=fov;camera.near=active?.064:1;camera.updateProjectionMatrix()}
     if(!active){prev=0;finish();sky.position.copy(camera.position);return st.first?firstPerson(st,held):held}
     const fp=mode===3,fx=cos(yaw),fz=sin(yaw),h=st.elevation*.05;
@@ -398,7 +486,7 @@ export function perspective(scene,camera){
       }
       ctx.fillStyle=({White:'#fff',Amber:'#ffb947',Pink:'#ff85d2'})[st.reticle]||'#afffe6';ctx.fillRect(-1.5,-1.5,3,3);ctx.restore();
     }
-    if(st.stage===0){
+    if(st.stage===0&&!(st.city&&st.targetProgress>0)){
       const a=wrap(dir-yaw),mx=x+cap(a*92,-w*.28,w*.28),my=h<500?126:158;
       ctx.fillStyle='#06141ced';ctx.fillRect(mx-32,my-11,64,22);
       ctx.font='bold 11px monospace';ctx.fillStyle='#7bffda';
@@ -432,7 +520,8 @@ export function perspective(scene,camera){
   return {get focus(){return focus}, set focus(value){focus=!!value},
     set adsSpeed(value){adsSpeed=cap(value,.2,1)},
     set sensitivity(value){sensitivity=cap(value,.4,1.8)},get side(){return sideSign},set side(v){sideSign=v<0?-1:1},
-    get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return mode>=2},
+    get mode(){return mode},get yaw(){return yaw},get label(){return names[mode]},get active(){return !inCar&&mode>=2},
+    vehicle(active){inCar=active;lastMode=-1;blend=1;zoom=0;firstVisible=false;prev=0},
     restart(i){mode=i;yaw=0;pitch=-.06;zoom=0;lastMode=-1;blend=1;impact=0;prev=0;distance=4},
     get pitch(){return pitch},
     face(a,tilt=-.06){yaw=a;pitch=tilt},

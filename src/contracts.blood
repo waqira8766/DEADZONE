@@ -18,7 +18,7 @@ priv fn rush_round(mut g:Game) {
     g.spawn_t=4.0
     g.energy=100.0
     spawn_zombie(mut g,2u8)
-    let hp=1800.0+g.cleared.to_f32()*1700.0
+    let hp=(1800.0+g.cleared.to_f32()*1700.0)*BOSS_HEALTH_SCALE
     g.zombies[0].hp=hp
     g.zombies[0].max_hp=hp
     g.boss_hp=hp
@@ -68,9 +68,12 @@ priv fn contract_tick(mut g:Game,dt:f32) {
         g.swarm_warn_t=2.6
         g.sfx2=g.sfx2 | 4u8
         field_cache(mut g)
-        if g.wave%2u32==0u32 || (g.contract & 4u32)!=0u32 { spawn_zombie(mut g,1u8) }
-        for _ in 0u32..g.wave {
-            if g.zombies.len()<80u64 {spawn_zombie(mut g,11u8)}
+        if g.zombies.len()<STREET_LIMIT && (g.wave%2u32==0u32 || (g.contract & 4u32)!=0u32) {
+            spawn_zombie(mut g,1u8)
+        }
+        for _ in 0u32..(g.wave+6u32) {
+            if g.zombies.len()>=STREET_LIMIT {break}
+            spawn_zombie(mut g,11u8)
         }
     }
 }

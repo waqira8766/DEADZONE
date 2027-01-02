@@ -1,16 +1,20 @@
 # DEADZONE • Extraction
 
-**1.14.0** · Browser and Android · Single player
+**Web 1.15.0** · Single player
 
-**[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Download Android APK and web build](https://github.com/waqira8766/DEADZONE/releases/latest)
+**[Play in your browser](https://waqira8766.github.io/DEADZONE/)** · [Skip to hangar](https://waqira8766.github.io/DEADZONE/?intro=0) · [Latest tagged Android and web downloads](https://github.com/waqira8766/DEADZONE/releases/latest)
 
 Survive Last Stand, attempt the daily siege or face three bosses in Boss Rush. Fight through nine quarantine districts, evolve your loadout and decide when to extract. Switch between two overhead views, third person and first person during the same encounter.
+
+**New in 1.15:** Street swarms can grow to 128 infected. When 24 or more close in, find open ground and press **E** to drive the armored Interceptor for up to a minute, once per district. [Driving controls](docs/playing.md#interceptor-07) · [Ammunition and weapons](docs/playing.md#ammunition-and-weapons)
+
+Try the Trident, Breach Twin or Arc Driver in the hangar. Infected take more punishment, and bosses have ten times their previous health. Watch the attack wind-up, dodge at contact and use the recovery window to reload. The opening, hangar and pause menu all offer fullscreen on supported browsers.
 
 **Web preview: [City / Overpass](docs/playing.md#city--overpass-trial).** Choose **Districts → City / Overpass** to explore a connected 300 × 300 m area. Search Night Mart, visit the clinic, climb to the rooftop or shelter in the basement. Hold either exit for 12 seconds to extract. Pause to save the encounter, then choose **Resume City** in the same browser. [City roadmap](Plan.md)
 
 ![Refinery at sunset with the mobile controls](docs/refinery-112.jpg)
 
-Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Magazines are optional. Progress from 1.11 is supported.
+Search supply lockers, craft gear and manage infection. Combine weapons into eight fusions, break elite armor and choose whether to risk a final black box recovery before extraction. Ammunition is limited. Survive waves or loot supplies to replenish your reserves.
 
 Look for mint strips on fences and window sills in each district. In first or third person, line up with the opening and tap **VAULT** or press **Space** to cross.
 
@@ -74,7 +78,7 @@ Additional checks use the same local URL.
 
 ## Models
 
-The four starting survivors and seven infected classes use the eleven Bloodlathe GLBs under web/units. The humanoid animation credit is in web/units/LICENSE-quaternius.txt. Medic, Ranger and distant or still-loading enemies use the procedural rigs. The nearby animated enemy limit is seven in the APK, ten on low quality and twenty on high. On devices that struggle to run the game, open the web link with ?safe=1 for lower resolution and simplified enemies. The game shares weapon geometry between the armory and combat. The standalone weapon files use vertex colors and include moving parts where applicable.
+All six survivors and seven infected classes have rigged models under `web/units`. Equipment moves with each survivor's skeleton. Distant or still-loading infected use lighter procedural models. The nearby animated enemy limit depends on the device and quality settings, up to twenty on high. Use [safe mode](https://waqira8766.github.io/DEADZONE/?safe=1) for lower resolution and simplified enemies. The game shares weapon geometry between the Armory and combat. Magazines, charging handles and break-action barrels move with the reload timer.
 
 
 ## Credits

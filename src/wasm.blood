@@ -57,14 +57,18 @@ pub fn dz_step(h: u64, dt: f32, move_x: f32, move_y: f32, aim: f32, fire: u32, s
 /// 4 = hangar, 5 = extract, 7 = endless, 8 = restore unlocks, 9 = starter
 /// 6 = pick upgrade (arg1=0..2)
 /// 10 = special, 11 = reroll, 12 = workshop ranks and mode
-/// 33 = activate infection overdrive
+/// 33 = activate infection overdrive, 34 = room interaction, 35 = enter/exit interceptor
 @export("dz_action")
 pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameView } {
     let .Some(s) = std.hot.try_box_take<Slot>(h) else { return 0 }
     s.game.cues.clear()
     s.game.sfx1 = 0u8
     s.game.sfx2 = 0u8
-    if kind == 16u32 && arg1 >= 0i32 && arg2 >= 0i32 {
+    if kind==35u32 {
+        toggle_motor(mut s.game)
+    } else if s.game.motor_ticks>0u32 && s.game.phase==PHASE_PLAYING && kind!=4u32 && kind!=1u32 {
+        // Ignore on-foot commands from any input device while behind the wheel.
+    } else if kind == 16u32 && arg1 >= 0i32 && arg2 >= 0i32 {
         open_arena(mut s.game,arg1.to_u32(),arg2.to_u32())
     } else if kind==20u32 && s.game.phase==PHASE_MENU && arg1>=0i32 && arg2>=0i32 {
         s.game.kit.options=arg1.to_u64() | (arg2.to_u64() << 28)
@@ -95,7 +99,6 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
         change_stance(mut s.game)
     } else if kind == 1u32 {
         s.game.start_run()
-        refill_kit(mut s.game)
     } else if kind == 2u32 {
         if s.game.phase == PHASE_MENU && arg1 >= 0i32 && arg1 <= 5i32 { s.game.select_hero(arg1.to_u8()) }
     } else if kind == 3u32 {
@@ -139,6 +142,17 @@ pub fn dz_action(h: u64, kind: u32, arg1: i32, arg2: i32) -> u64 needs { FrameVi
     let span = FrameView.bytes(s.out.view_of())
     std.hot.box_put(h, move s)
     span
+}
+
+// Separate from the variable-length public frame, including the City tail.
+// Bits 0..11 are ticks left, 12 ready, 13 spent and 14..31 ram count.
+@export("dz_motor")
+pub fn dz_motor(h:u64) -> u32 {
+    let .Some(s)=std.hot.try_box_take<Slot>(h) else {return 0u32}
+    let flags=if s.game.motor_used {8192u32} else if motor_ready(s.game) {4096u32} else {0u32}
+    let value=s.game.motor_ticks | flags | (s.game.motor_hits << 14u32)
+    std.hot.box_put(h,move s)
+    value
 }
 
 @export("dz_free")

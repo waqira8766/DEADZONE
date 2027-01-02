@@ -1,3 +1,5 @@
+import {issueFor} from './issue.js';
+
 // Only profile progress crosses origins. Device layouts and graphics stay local.
 const keys=['dzFusions','dzOptics','dzWorkshop','dz3d_evo_career','dzRecord1','dz05Unlocks','dzHero','dzStarter'];
 const undoKey='dzRestorePoint1',autoKey='dzAutoSave1';
@@ -17,7 +19,7 @@ const validate={
   dzWorkshop:d=>d&&uint(d.balance)&&typeof d.blitz==='boolean'&&nums(d.ranks,4)&&d.ranks.every(x=>x<=3),
   dz3d_evo_career:d=>d&&uint(d.wave)&&uint(d.score)&&uint(d.kills),
   dzRecord1:validRecord,dz05Unlocks:n=>uint(n,9),dzHero:n=>uint(n,5),
-  dzStarter:n=>uint(n,19)||n===254||n===255
+  dzStarter:n=>uint(n,22)||n===254||n===255
 };
 function pack(){
   const data={};
@@ -154,7 +156,9 @@ export async function cityJournal(wasm){
       if(!span)return 0;
       const frame=view(span);
       record.hero=frame[5];
-      record.gun=frame[6];
+      // The frame header holds the receiver slot. Preview the variant only
+      // when that receiver is still in hand at the saved checkpoint.
+      record.gun=issueFor(record,frame[6])?.id??frame[6];
       return frame[4];
     }finally{wasm.dz_free(probe)}
   }
@@ -208,10 +212,10 @@ export async function cityJournal(wasm){
     get current(){return current},
     get active(){return current?.phase===1||current?.phase===2},
     restore(h){return restore(h,current)},
-    save(h,phase,camera,yaw,pitch){
+    save(h,phase,camera,yaw,pitch,starter){
       const span=wasm.dz_city_save(h);
       if(!span)return Promise.reject(Error('Invalid City state'));
-      const record={bytes:view(span).slice(),phase,camera,yaw,pitch};
+      const record={bytes:view(span).slice(),phase,camera,yaw,pitch,starter};
       const task=queue.then(()=>commit(record));
       queue=task.catch(()=>{});
       return task;

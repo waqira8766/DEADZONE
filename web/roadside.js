@@ -136,6 +136,8 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas,
         light(cx,3.03,face-.13,1.32,.07,.08,bay===0?0x91ffda:0xffdfa1);
       }
       sign(x,3.42,face-.06,4.35,.61,fascia('FIRST AID','+','#1c3937','#b1f4d7'),true);
+      upper(x,1.05,face-.29,1.38,.065,.58,steel);
+      light(x,1.055,face-.584,1.31,.021,.012,0x93ffe1);
       const kit=new T.Group();
       kit.name='shop-supplies';
       kit.position.set(x,1.45,face-.13);
@@ -153,7 +155,7 @@ export function roadside(T,city,high,obstacles,district,{box,upper,light,canvas,
     roof?.(st);
     if(!supplies)return;
     slot??=st.obstacles.findIndex(o=>o.kind===14);
-    supplies.visible=slot>=0&&slot<32&&!(st.field.opened>>>slot&1);
+    supplies.visible=!st.shelfCase&&slot>=0&&slot<32&&!(st.field.opened>>>slot&1);
   };
 }
 // Keep roofs outside the upper-wall batch: they fade independently as the

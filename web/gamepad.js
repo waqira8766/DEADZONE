@@ -1,7 +1,7 @@
 // Indices follow the standard browser mapping. A custom binding is a
 // permutation, so choosing an occupied button swaps the two actions.
 export const padNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad up','D-pad down','D-pad left','D-pad right'];
-export const padActions=['Jump / dash','Roll','Crouch / slide','Next weapon','Camera','Ability','Aim down sights','Fire','Field kit','Pause','Go prone','Flashlight','Search / throw','Reload / guard','Quick item 1','Quick item 2'];
+export const padActions=['Jump / dash','Roll','Crouch / slide','Next weapon','Camera','Ability / drive','Aim down sights','Fire','Field kit','Pause','Go prone','Flashlight','Search / throw','Reload / guard','Quick item 1','Quick item 2'];
 const standard=padNames.map((_,i)=>i);
 const alternate=[1,0,...standard.slice(2)];
 let cachedKey,custom;
@@ -28,7 +28,7 @@ export function analog(ax,ay,dead){
  return [ax*f,ay*f];
 }
 
-export function controller(prefs,pov,focus,station,prone){
+export function controller(prefs,pov,focus,station,prone,toggleCar){
  const state={x:0,y:0,fire:false,angle:null};
  let prev=[],aim=false,promptMap;
  function hints(map){
@@ -42,7 +42,7 @@ export function controller(prefs,pov,focus,station,prone){
    }
    document.body.classList.toggle('with-pad',!!map);
  }
- state.poll=(dt,phase,paused,blocked)=>{
+ state.poll=(dt,phase,paused,blocked,car)=>{
    let gamepad;
    if((!blocked||station?.open)&&!document.hidden&&prefs.pad){
      try{gamepad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
@@ -63,8 +63,13 @@ export function controller(prefs,pov,focus,station,prone){
      if(phase===1&&press(9))click(paused?'btn-resume':'pause-btn');
      else if(active){
        const d=Math.min(.45,Math.max(.05,prefs.deadzone/100));
-       const [x,y,u,v]=gamepad.axes;
-       [state.x,state.y]=analog(x||0,y||0,d);
+        const [x,y,u,v]=gamepad.axes;
+        [state.x,state.y]=analog(x||0,y||0,d);
+        if(car?.time||car?.ready&&press(5)){
+          if(press(5))toggleCar();
+          prev=down;
+          return;
+        }
        const [a,b]=analog(u||0,v||0,d);
        if(pov.active){
          pov.look(a*dt*3,b*dt*2);
@@ -76,7 +81,7 @@ export function controller(prefs,pov,focus,station,prone){
        if(press(2)&&pov.active)click('stance');
        if(press(3))click('gun-info');
        if(press(4))click('cycle-view');
-       if(press(5))click('power');
+        if(press(5))click('power');
        if(press(10)&&pov.active)prone?.();
        if(press(11))station?.key('KeyF');
        if(press(8))station?.key('KeyB');

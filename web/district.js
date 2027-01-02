@@ -107,9 +107,19 @@ export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110
  }
  const marker=new T.Group();city.add(marker);
  const glow=new T.MeshBasicMaterial({color:0x79ffd2,transparent:true,opacity:.88,depthWrite:false,side:T.DoubleSide});
- for(const radius of [1,.91]){
-  const ring=new T.Mesh(new T.RingGeometry(radius-.022,radius,56),glow);ring.rotation.x=-Math.PI/2;marker.add(ring)
- }
+  for(const radius of [1,.91]){
+   const ring=new T.Mesh(new T.RingGeometry(radius-.022,radius,56),glow);ring.rotation.x=-Math.PI/2;marker.add(ring)
+  }
+  // One sweep and twelve one-second marks, in world space for all cameras.
+  const mint=new T.MeshBasicMaterial({color:0x76ffda,side:T.DoubleSide,toneMapped:false});
+  const arc=new T.Mesh(new T.RingGeometry(.942,1,240,1,Math.PI/2),mint);
+  arc.rotation.x=-Math.PI/2;arc.scale.x=-1;arc.position.y=.013;
+  const ticks=new T.InstancedMesh(new T.BoxGeometry(.019,.008,.094),mint,12);
+  for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6;
+    ticks.setMatrixAt(i,new T.Matrix4().makeRotationY(-angle).setPosition(.85*Math.sin(angle),.01,-.85*Math.cos(angle)));
+  }
+  marker.add(arc,ticks);
  const mast=new T.Group();city.add(mast);
  const stripe=new T.MeshBasicMaterial({color:0x84ffdf});
  const panel=new T.MeshStandardMaterial({color:0x243843,roughness:.53});
@@ -126,11 +136,16 @@ export function detailWorld(T,city,district,obstacles,layout,width=150,depth=110
    stream?.(st);
    rooms?.(st);
    marker.visible=st.phase!==0&&st.stage===0;
-   mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
-   if(marker.visible){
+    mast.visible=marker.visible&&(!st.city||!!st.objectiveDone);
+    if(marker.visible){
+      const exit=st.city&&st.objectiveDone===1;
+      ticks.visible=exit;arc.visible=exit&&st.targetProgress>0;
+      if(arc.visible)arc.geometry.setDrawRange(0,6*Math.round(st.targetProgress*240));
+      mint.color.setHex(st.hp<=st.maxHp*.25?0xff9763:0x76ffda);
      mast.position.set(st.targetX*.05,0,(st.targetY-st.targetRadius*.88)*.05);
      stripe.color.setHex(st.objectiveDone===st.objectiveGoal?0xffba53:0x79ffd2);
-     beacon.rotation.y=st.timeS*2;beacon.position.y=2.16+.105*Math.sin(st.timeS*4);
-     glow.color.setHex(st.objectiveDone===st.objectiveGoal?0xffba53:0x79ffd2);marker.position.set(st.targetX*.05,.082,st.targetY*.05);marker.scale.setScalar(st.targetRadius*.05);glow.opacity=.7+.25*Math.sin(st.timeS*4)}
+      const pulse=st.reduced?0:Math.sin(st.timeS*4);
+      beacon.rotation.y=st.reduced?0:st.timeS*2;beacon.position.y=2.16+.105*pulse;
+      glow.color.setHex(st.objectiveDone===st.objectiveGoal?0xffba53:0x79ffd2);marker.position.set(st.targetX*.05,.082,st.targetY*.05);marker.scale.setScalar(st.targetRadius*.05);glow.opacity=exit?.36:.7+.25*pulse}
  }};
 }

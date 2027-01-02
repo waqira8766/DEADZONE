@@ -28,7 +28,7 @@ priv fn valid_city(g:Game) -> bool {
         g.run_time_s<0.0 || g.run_time_s>10000000.0 || g.next_id>4000000000u32 ||
         g.score>4200000000u32 || g.kills>100000000u32 || g.combo>100000000u32 ||
         g.level>1000000u32 || g.xp>100000000u32 || g.xp_next>100000000u32 {return false}
-    if g.hero_id>=6u8 || g.unlocks>9u32 || (g.starter>=20u8 && g.starter<254u8) ||
+    if g.hero_id>=6u8 || g.unlocks>9u32 || (g.starter>ARC_DRIVER && g.starter<254u8) ||
         g.active_gun>=20u8 || g.wep_lv[g.active_gun.to_u64()]==0u16 ||
         g.p_hp>g.p_max_hp || dead!=(g.p_hp<=0.0) || g.p_max_hp<=0.0 {return false}
     let key=city_chunk(g.px,g.py)
@@ -44,7 +44,8 @@ priv fn valid_city(g:Game) -> bool {
     for lv in g.pas_lv {if lv>5u8 {return false}}
     for i in 0u64..WEAPON_COUNT {
         let cap=capacity(g,i)
-        if g.wep_lv[i]>10000u16 || g.kit.rounds[i]>cap || g.kit.reserve[i]>cap*3u32 {return false}
+        if g.wep_lv[i]>10000u16 || g.kit.rounds[i]>cap || g.kit.reserve[i]>cap*3u32 ||
+            g.kit.reload[i]<0.0 || g.kit.reload[i]>reload_seconds(g,i) {return false}
     }
     for i in 0u64..8u64 {if g.kit.count[i]>stack_limit(i) {return false}}
     if !g.kit.initialized || g.kit.weather>3u32 || g.kit.seed>65520u32 || load_mass(g)>80u32 ||
@@ -56,7 +57,7 @@ priv fn valid_city(g:Game) -> bool {
     if g.kit.heal>0.0 && (item>1u64 || g.kit.count[item]==0u8) {return false}
     for z in g.zombies {
         if z.kind>Z_BOSS || z.burn_source>GUNBLADE || z.mind.mutation.source>WEAPON_COUNT ||
-            z.id==0u32 || z.id>g.next_id || z.max_hp<=0.0 || z.radius<=0.0 {return false}
+            z.id==0u32 || z.id>g.next_id || z.max_hp<=0.0 || z.hp>z.max_hp || z.dmg<0.0 || z.radius<=0.0 {return false}
     }
     for z in g.corpses {if z.kind>Z_BOSS {return false}}
     for b in g.bullets {if b.kind>=20u8 {return false}}
@@ -70,6 +71,11 @@ priv fn save_city(g:Game,mut out:std.bytes.Bytes) -> bool {
     if !valid_city(g) {return false}
     for value in [CITY_MAGIC,CITY_SCHEMA,LAYOUT_VERSION,LAYOUT_SEED] {out.push_u32_le(value)}
     store_game(g,mut out)
+    if g.motor_used {
+        out.push_u32_le(0x3152_4143u32) // CAR1
+        out.push_u32_le(g.motor_ticks)
+        out.push_u32_le(g.motor_hits)
+    }
     let checksum=std.hash.crc32(out.view_of())
     out.push_u32_le(checksum)
     out.len()<=CITY_MAX_BYTES
@@ -85,7 +91,28 @@ priv fn read_city(bytes:[u8]) -> Option<Game> {
         if value!=expected {return .None}
     }
     let g=Game.new(1u32)
-    if !load_game(mut r,mut g) || !r.is_empty() || !valid_city(g) {return .None}
+    if !load_game(mut r,mut g) || !valid_city(g) {return .None}
+    if !r.is_empty() {
+        let tag=r.u32_le() ?? {return .None}
+        if tag!=0x3152_4143u32 {return .None}
+        g.motor_ticks=r.u32_le() ?? {return .None}
+        g.motor_hits=r.u32_le() ?? {return .None}
+        g.motor_used=true
+        if !r.is_empty() || g.motor_ticks>MOTOR_DURATION || g.motor_hits>262143u32 {return .None}
+        if g.motor_ticks>0u32 && (g.blocks.floor!=0u8 || g.elevation!=0.0 || g.exit_ticks!=0u32 ||
+            (g.phase!=PHASE_PLAYING && g.phase!=PHASE_LEVELUP)) {return .None}
+    }
+    // Legacy checkpoints never allocated cells for these slots. Migrate only
+    // those slots; never refill a spent firearm or restart an in-flight reload.
+    if (g.kit.options & FINITE_CELLS)==0u64 {
+        for i in [WEP_TESLA,WEP_MOLOTOV,WEP_DRONE,WEP_VOID,WEP_QUANTUM] {
+            let n=capacity(g,i)
+            g.kit.rounds[i]=n
+            g.kit.reserve[i]=n*3u32
+        }
+        g.kit.options=g.kit.options | FINITE_CELLS
+        g.kit.last_supply=g.wave
+    }
     add_cover(mut g)
     place_depot(mut g)
     add_crossings(mut g)

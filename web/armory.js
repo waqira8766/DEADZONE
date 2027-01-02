@@ -32,7 +32,8 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
  const parts=$('bench').querySelectorAll('[data-bit]');
  const comparison=$('comparison'),rows=comparison.querySelector('tbody');
  function compare(){
-   const values=compareKit(index,evo,kits[index],draft);
+   const slot=guns[index].slot??index;
+   const values=compareKit(index,evo,kits[slot],draft);
    comparison.hidden=!values;
    for(const btn of parts){
      btn.hidden=!values;
@@ -48,31 +49,32 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
      if(before!==after)cell.className=(parseInt(after)>parseInt(before))!==(name==='Recoil')?'better':'worse';
    }
    const extras=[draft&1?'43% scope zoom':'31% scope zoom',draft&2?'−35% sway':'',
-     draft&4?'Larger mag, +15% reload time':'',draft&8?'Quieter shots':''];
+     draft&4?(index===21?'Fast loader · 1.18 s':'Larger mag, +15% reload time'):'',draft&8?'Quieter shots':''];
+   if(slot!==index)extras.push('Shared with '+guns[slot].name);
    $('part-info').textContent=extras.filter(Boolean).join(' · ');
-   $('reset-kit').disabled=$('apply-kit').disabled=draft===kits[index];
+   $('reset-kit').disabled=$('apply-kit').disabled=draft===kits[slot];
  }
  function select(i,previewKit){
    split?.(0);expansion=0;
    index=(i+guns.length)%guns.length;
-   draft=previewKit??kits[index];
+   draft=previewKit??kits[guns[index].slot??index];
    const w=guns[index],key=index+guns.length*Number(evo)+100*draft;
    // The inspection models own their geometry. Retain nearby selections only
    // and leave the shared materials and cloth texture in the renderer cache.
-   model=cache.get(key)||actors.weapon(index,evo,draft);
+   model=cache.get(key)||actors.weapon(w.slot??index,evo,draft,w.id);
    cache.delete(key);cache.set(key,model);
    pivot.clear();pivot.add(model.g);split=diagram(model.g);
    compare();
    $('pathway').textContent=w.name+'  L5 + '+passives[w.pair].name+'  →  '+w.evo+'  L6';
 
-   const pair=preview(index,guns);
+   const pair=preview(w.slot??index,guns);
    if(pair)$('pathway').append(document.createElement('br'),'Fusion  /  '+pair);
    if(cache.size>5){
      const first=cache.keys().next().value;
      cache.get(first).g.traverse(o=>o.geometry?.dispose());
      cache.delete(first);
    }
-   if(model.moving)model.moving.position.z=0;
+   if(model.moving&&model.issue!==21)model.moving.position.z=0;
    if(model.fire)model.fire.removeFromParent();
    base.rotation.set(0,0,0);pivot.position.set(0,0,0);
    base.updateMatrixWorld(true);box.setFromObject(model.g);box.getCenter(center);box.getSize(size);
@@ -98,15 +100,20 @@ export function armory(T,renderer,actors,guns,passives,icons,card){
  for(const btn of parts)btn.onclick=()=>select(index,draft^Number(btn.dataset.bit));
  $('reset-kit').onclick=()=>select(index);
  $('apply-kit').onclick=()=>{
-   const next=kits.slice();next[index]=draft;
+   const slot=guns[index].slot??index;
+   const next=kits.slice();next[slot]=draft;
    try{localStorage.dzOptics=JSON.stringify(next)}catch{
      $('part-info').textContent='Could not save. Check device storage.';
      return;
    }
-   kits[index]=draft;
+   kits[slot]=draft;
    compare();
  };
- $('inspect').onclick=()=>{wrap.classList.add('show');select(index)};
+ $('inspect').onclick=()=>{
+   wrap.classList.add('show');
+   const current=Number($('kit').value);
+   select(current>=20&&current<guns.length?current:index);
+ };
  $('close-armory').onclick=()=>{wrap.classList.remove('show');touches.clear()};
  $('prev-arm').onclick=()=>select(index-1);
  $('next-arm').onclick=()=>select(index+1);

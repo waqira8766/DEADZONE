@@ -25,12 +25,12 @@ test "magazines spend one shell per volley and recover after an interrupted relo
     assert !spend_round(mut g,1u64)
     g.run_time_s=8.2
     kit_tick(mut g,0.04)
-    assert g.kit.reserve[1]==3u32
+    assert g.kit.reserve[1]==0u32
     supply(mut g)
-    assert g.kit.reserve[1]==12u32
+    assert g.kit.reserve[1]==9u32
 }
 
-test "every equipment family reloads separately and arcade remains unlimited" {
+test "every equipment family reloads separately with finite reserves" {
     let g=Game.new(512u32)
     g.start_run()
     assert spend_round(mut g,WEP_RIFLE)

@@ -1,5 +1,41 @@
 namespace deadzone
 
+test "City infected round the joined window wall and use the available doorway" {
+    for open in [false,true] {
+        let g=Game.new(1729u32)
+        select_route(mut g,CITY_ROUTE)
+        g.start_run()
+        let z=g.zombies[0]
+        g.zombies.clear()
+        g.auto_attack=false
+        g.spawn_t=20.0
+        let p=room_center(9u8)
+        g.px=p.0-184.0;g.py=p.1
+        stream_city(mut g)
+        if open {use_room(mut g,1u8)}
+        g.px=p.0
+        z.kind=Z_WALKER;z.radius=16.0;z.speed=130.0
+        z.x=p.0-24.0;z.y=p.1-168.0
+        z.mind=fresh_mind()
+        g.zombies.push(z)
+        leave_trace(mut g,g.px,g.py,420.0,6.0)
+        let crossed=false
+        for _ in 0u64..360u64 {
+            g.step(1.0/60.0,0.0,0.0,0.0,false)
+            let walker=g.zombies[0]
+            let x=walker.x-p.0
+            let y=walker.y-p.1
+            if std.f32.abs(x)<160.0 && std.f32.abs(x)>148.0 && std.f32.abs(y)<40.0 {
+                assert (x<0.0)==open && std.f32.abs(y)<=24.01
+                crossed=true
+            }
+            if x*x+y*y<50.0*50.0 {break}
+        }
+        assert crossed
+        assert std.f32.abs(g.zombies[0].x-p.0)<50.0 && std.f32.abs(g.zombies[0].y-p.1)<50.0
+    }
+}
+
 test "infected route around a long obstruction and rejoin the chase" {
     let g=Game.new(735u32)
     g.start_run()

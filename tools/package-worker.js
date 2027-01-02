@@ -4,16 +4,21 @@ const FILES = __DEADZONE_FILES__;
 const BASE = self.registration.scope;
 const NAME = 'deadzone-extraction:' + new URL(BASE).pathname + ':';
 const CACHE = NAME + VERSION;
-const URLS = new Set(FILES.map(([path]) => new URL(path, BASE).href));
+// A shared HTTP cache can still have the previous deploy at the same path.
+// Use the expected content as its cache key, independent of game query flags.
+const ASSETS = new Map(FILES.map(([path, integrity]) => {
+  const url = new URL(path, BASE);
+  const key = url.href;
+  url.searchParams.set('dz', integrity);
+  return [key, new Request(url, { cache: 'reload', integrity, credentials: 'same-origin' })];
+}));
 const START = new URL('index.html', BASE).href;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     // addAll is atomic. A partial install leaves the last verified build active.
     const cache = await caches.open(CACHE);
-    await cache.addAll(FILES.map(([path, integrity]) => new Request(new URL(path, BASE), {
-      cache: 'reload', integrity, credentials: 'same-origin'
-    })));
+    await cache.addAll([...ASSETS.values()]);
   })());
 });
 self.addEventListener('activate', event => {
@@ -33,12 +38,13 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   url.search = '';
   url.hash = '';
-  const key = url.href === BASE ? START : url.href;
-  if (!URLS.has(key)) return;
+  const asset = ASSETS.get(url.href === BASE ? START : url.href);
+  if (!asset) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(key);
+    const hit = await cache.match(asset);
     if (hit) return hit;
-    return fetch(request);
+    // An evicted asset must still match this build, including WASM and modules.
+    return fetch(asset);
   })());
 });

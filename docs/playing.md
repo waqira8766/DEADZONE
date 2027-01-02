@@ -1,10 +1,12 @@
-# Field guide
+# Field guide · Web 1.15.0
 
 [Return to the repository](../README.md)
 
 ## Play
 
 Serve the web directory over HTTP. Use HTTPS or localhost to install the offline version. If a previous version is installed, press Update in the hangar once downloading finishes. The APK includes the assets for local use.
+
+Select **Fullscreen** in the opening, hangar or pause menu, or use **F11** or **Alt + Enter** where supported. The [direct hangar link](https://waqira8766.github.io/DEADZONE/?intro=0) skips the opening film.
 
 | Action | Touch | Keyboard or mouse |
 | --- | --- | --- |
@@ -30,7 +32,9 @@ Serve the web directory over HTTP. Use HTTPS or localhost to install the offline
 | Throw a prepared item | Throw or Cancel | T or G to release, R or Esc to cancel |
 | Trigger Surge | Surge at 40% exposure | I |
 | Change held weapon | Tap the weapon strip | Q |
-| Use charged skill | Skill button | E |
+| Use charged skill on foot | Skill button | H, or E when Drive is unavailable |
+| Enter or exit Interceptor | Drive / Exit | E |
+| Steer and brake | Drag on the left, release to brake | WASD or arrows, release to brake |
 | Choose upgrade | Tap a card | 1–3 |
 | Reroll | Reroll button | R |
 | Pause | Pause button | Esc or P |
@@ -49,11 +53,31 @@ Feet follow movement while the upper body tracks aim. Walk with a short left-sti
 
 Open Settings in the hangar or pause menu to toggle Auto Attack. The choice is saved locally. With it on, weapons fire automatically. With it off, use the manual controls for your view. Shots and swings already in progress finish normally. Kills and objectives charge the survivor skill. Stay inside the mint mission ring to complete the current objective. Hold the gold relay for five seconds to call the boss early, earn extra salvage and fully charge your skill. Avoid red strike zones. Clear Outfall and extract, or continue into another district.
 
-From Districts, choose Full Campaign for the nine-stage route or tap any map to play one district in Free Run. Use the starting weapon selector in the hangar to try any of 18 handheld weapons in Free Run. Free Run awards salvage. Progress through the campaign to unlock starting kits permanently. Random Duo draws a handheld plus a drone or orbiting blades each time you deploy. The final three stops are Quarantine Market, Shipbreaker and Outfall. Watch for a supply drop early in each district and stay with the escort for a pulse that stuns nearby infected.
+From Districts, choose Full Campaign for the nine-stage route or tap any map to play one district in Free Run. The hangar offers 18 standard handheld weapons and three variants in Free Run. Free Run awards salvage. Progress through the campaign to unlock starting kits permanently. Random Duo draws a handheld plus a drone or orbiting blades each time you deploy. The final three stops are Quarantine Market, Shipbreaker and Outfall. Watch for a supply drop early in each district and stay with the escort for a pulse that stuns nearby infected.
 
 Campaign has a 100-second boss timer per district. Blitz reduces it to 42 seconds and increases movement speed and spawn frequency for enemies. Both require completing the district objective. Blitz pays double salvage. Workshop upgrades are permanent on the same browser origin or app installation. The hangar saves four upgrade tracks, kit, mode, unlocks and records locally.
 
-There are six survivors and twenty weapon families. Each weapon evolves at level six with a paired passive and can reach level 36. The four new weapons are the Harpoon, Shock Pistol, Rotary Cannon and Frost Lance. Open Armory to inspect both forms, drag to rotate and tap the magnifier to zoom. Unlock additional starting kits by clearing districts.
+## Interceptor 07
+
+After six seconds in a district, **Drive** appears on open ground when at least 24 live infected are within 30 metres. Move away from walls, parked vehicles and buildings. Finish any vault, roll, dash, treatment or throw first. Driving is unavailable during boss fights, the recorder recovery, extraction holds and sandbox play.
+
+Press **E**, tap **Drive** or press **RB** on a standard controller. The view switches overhead. Steer toward the direction you want to travel with WASD, the arrows or the left stick. Release to brake. Build speed before hitting infected with the front plow. A fast pass can flatten ordinary infected; Brutes and Elites can survive slower hits. The armor absorbs more damage while moving at speed.
+
+The dashboard shows time left, speed and hits. You get **one dispatch per district**, lasting up to **60 seconds of play**. Pausing or choosing an upgrade stops the clock. Exit early with the same control to resume shooting, searching or holding a City exit. Unused time is lost on exit. The boss cage also ends the drive. City checkpoints remember time left and whether the dispatch was spent.
+
+## Ammunition and weapons
+
+Firearms, launchers, energy weapons and drones start loaded with three magazines in reserve. **R** reloads your held weapon. Empty weapons reload automatically if they have ammunition. Rolling, sliding, dashing or mantling interrupts a reload. The katana and orbiting blades work without ammunition.
+
+Survive a wave to earn one magazine per weapon, up to three in reserve. City waves take 20 seconds of active street time. Boss fights grant a magazine every third attack cycle. When you run dry, use ammo from the Field kit, search a supply locker or switch weapons. Waiting alone does not regenerate ammo.
+
+The six survivors share twenty weapon families. The three new starters use their parent weapon's attachments, fusion recipes and progression. Select a variant in the hangar or inspect its standard and evolved forms in the Armory.
+
+| Starter | Weapon family | How it fires |
+| --- | --- | --- |
+| Trident | Carbine | Fires three piercing darts per cartridge, with 15 cartridges in a stock magazine. |
+| Breach Twin | Shotgun | Fires two quick shots before the barrels hinge open to reload. The magazine attachment acts as a fast loader. |
+| Arc Driver | Marksman | Fires five charged slugs per cell. The first impact arcs to nearby infected. |
 
 
 ## City / Overpass trial
@@ -118,7 +142,7 @@ At a qualifying extraction, bank the run immediately or take the optional record
 
 Open **Districts → Boss Rush / Last Stand / Daily**. Your survivor and current kit carry over. You can try any handheld by selecting Free Run before starting a contract. Campaign unlocks stay separate.
 
-- **Boss Rush** starts the equipped weapons at level four. Defeat the Breacher at Overpass, the Furnace at Refinery and the Leviathan at Outfall. Faster wins earn extra points.
+- **Boss Rush** starts the equipped weapons at level four. Defeat the Breacher at Overpass (18,000 HP), the Furnace at Refinery (35,000 HP) and the Leviathan at Outfall (52,000 HP). Faster wins earn extra points.
 - **Last Stand** runs for 90 seconds on your chosen map. Survive six waves with field caches between them. Remaining health contributes to your bonus.
 - **Daily Siege** uses the same survival rules with a district and opening seed based on the UTC date when you open the contracts panel. Retry uses the same seed.
 
@@ -142,10 +166,10 @@ Tap a part to preview it on the model. **Apply** saves all selected parts for th
 
 Damage, first-person recoil and projectile range are percentages of the stock weapon. Accuracy shows the maximum angle either side of aim for a standing volley at level 1 or evolved level 6. A smaller angle means tighter spread. The optic and grip affect the view; the shot pattern stays the same.
 
-The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. The extended magazine adds half the base capacity, rounded down, and takes 15% longer to reload. The suppressor softens gunfire, adds 8% projectile damage and reduces projectile lifetime by 10%. Enable **Settings → Input → Magazines on next hangar deployment** for limited ammunition. The default arcade setting keeps ammunition unlimited. Rolling, sliding or mantling interrupts a reload.
+The optic narrows the scoped field of view by 43% instead of 31%. The grip reduces first-person recoil animation by 28% and steadies idle sway. The extended magazine adds half the base capacity, rounded down, and takes 15% longer to reload. On the Breach Twin it shortens the reload from 1.40 to 1.18 seconds while keeping the two-shell capacity. The suppressor softens gunfire, adds 8% projectile damage and reduces projectile lifetime by 10%.
 
 Wide and Close pull back during dense encounters. Pinch to take manual zoom control. Reduced motion disables the automatic pullback. The health bar has ten segments. A warning appears at 25% health and the diamond shows damage reduction from armor. Exported profiles include saved optics and grips.
 
 ## Standard gamepads
 
-Use the left stick to move. In overhead views, the right stick aims and fires. In ground views, use the right stick to look, LT to aim and RT to shoot. A jumps or dashes, B rolls or dashes, X crouches, Y switches weapon, LB changes camera, RB uses your skill and Start pauses. A, B and X select upgrades. View opens the kit, the left stick button toggles prone and the right stick button switches the flashlight. D-pad up searches or throws and down reloads, guards or cancels. Left and right use quick slots. In the kit, move between controls with the D-pad, A confirms and B closes. During extraction A leaves, X takes the recorder job when offered and Y continues when available. Settings → Input lets you remap 16 gameplay buttons and adjust the stick dead zone. Menu inputs retain their standard bindings. Run `node tools/gamepad.mjs` for simulated controller checks.
+Use the left stick to move or steer. In overhead views, the right stick aims and fires. In ground views, use the right stick to look, LT to aim and RT to shoot. A jumps or dashes, B rolls or dashes, X crouches, Y switches weapon, LB changes camera and Start pauses. RB enters or exits the Interceptor when prompted and otherwise uses your skill. A, B and X select upgrades. View opens the kit, the left stick button toggles prone and the right stick button switches the flashlight. D-pad up searches or throws and down reloads, guards or cancels. Left and right use quick slots. In the kit, move between controls with the D-pad, A confirms and B closes. During extraction A leaves, X takes the recorder job when offered and Y continues when available. Settings → Input lets you remap 16 gameplay buttons and adjust the stick dead zone. Menu inputs retain their standard bindings. Run `node tools/gamepad.mjs` for simulated controller checks.

@@ -1,13 +1,156 @@
 import {budget} from './budget.js';
-import {traversalPose,restore,initPose,travel,gait,plant,driveArms,infectedStrike,turn} from './motion.js';
+import {traversalPose,restore,initPose,travel,gait,plant,driveArms,infectedMotion,infectedStrike} from './motion.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {clone} from './vendor/utils/SkeletonUtils.js';
+import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 
 const heroes=['vanguard','ronin','volt','pyro','medic','helper'];
 const infected=['zombie-walker','crimson-runner','riot-brute','bio-acid-spitter','volatile-boomer','elite-stalker','apex-boss'];
 const size=[1.18,1.13,1.29,1.14,1.25,1.33,1.72];
 const attacks=['Zombie_Scratch','Melee_Hook','Punch_Cross','Spell_Simple_Shoot','Punch_Cross','Melee_Hook','Punch_Jab'];
+const infection=[0xffab52,0xff4225,0xffb735,0xb6ff37,0xff761d,0xe188ff,0xff5b30];
+// Canvas, webbing, unit stripe, rear and front offsets from spine_03 (metres).
+const harness=[
+  [0x465953,0x958963,0x61d6ff,.17,.174],
+  [0x282932,0x574746,0xe34145,.14,.126],
+  [0x34495a,0x677880,0xffc837,.12,.087],
+  [0x524439,0x8f7155,0xff852b,.17,.175],
+  [0x496760,0x9ca894,0x89efc4,.16,.166],
+  [0x625440,0x9c805b,0xe8ba69,.15,.14]
+];
+
+// Make a single rigid attachment on the template. SkeletonUtils shares the
+// geometry across the pool and the existing mixer carries it through every pose.
+function outfit(scene,name){
+  const joint=scene.getObjectByName('spine_03'),id=heroes.indexOf(name),k=infected.indexOf(name);
+  if(!joint||id<0&&k<2)return;
+  const parts=[],up=new T.Vector3(0,1,0),trim=0x242c2f,steel=0x889390;
+  function piece(g,color,x,y,z){
+    const rgb=new T.Color(color),v=g.attributes.position,n=g.attributes.normal;
+    const colors=new Float32Array(v.count*3);
+    for(let i=0;i<v.count;i++){
+      const light=.92+.14*n.getY(i);
+      colors[i*3]=rgb.r*light;colors[i*3+1]=rgb.g*light;colors[i*3+2]=rgb.b*light;
+    }
+    g.setAttribute('color',new T.BufferAttribute(colors,3));
+    parts.push(g.translate(x,y,z));
+  }
+  function box(color,x,y,z,w,h,d,pitch=0,roll=0,r=0){
+    const s=r?3:1,g=new T.BoxGeometry(w,h,d,s,s,s);
+    if(r){
+      // Round only the large fabric panels; buckles keep a crisp edge.
+      const {position,normal}=g.attributes,p=new T.Vector3(),q=new T.Vector3();
+      const limit=new T.Vector3(w/2-r,h/2-r,d/2-r),min=limit.clone().negate();
+      for(let i=0;i<position.count;i++){
+        p.fromBufferAttribute(position,i);q.copy(p).clamp(min,limit);
+        p.sub(q).normalize();normal.setXYZ(i,p.x,p.y,p.z);
+        q.addScaledVector(p,r);position.setXYZ(i,q.x,q.y,q.z);
+      }
+    }
+    piece(g.rotateX(pitch).rotateZ(roll),color,x,y,z);
+  }
+  function tube(color,x,y,z,X,Y,Z,r,end=r){
+    const axis=new T.Vector3(X-x,Y-y,Z-z);
+    const g=new T.CylinderGeometry(end,r,axis.length(),9);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,axis.normalize()));
+    piece(g,color,(x+X)/2,(y+Y)/2,(z+Z)/2);
+  }
+  if(id>=0){
+    const [canvas,web,mark,back,front]=harness[id];
+    const width=id===1?.235:id===2?.265:.313;
+    const rear=-back-(id===1?.079:.13),depth=rear*-1-back+.036;
+    box(canvas,0,.01,rear+depth/2,width,.342,depth,0,0,.029);
+    box(trim,0,.152,rear+.014,width*.94,.018,.056);
+    for(const side of [-1,1]){
+      const x=side*(id===2?.089:.111);
+      // Front shoulder webbing and two-piece quick-release fittings.
+      box(web,x,.094,front-.013,.049,.196,.042,-.29,-side*.094);
+      box(trim,x,.076,front+.013,.056,.057,.018,-.29);
+      box(steel,x,.082,front+.023,.041,.009,.009,-.29);
+      box(mark,x,.054,front+.029,.034,.013,.008,-.29);
+      box(web,side*width*.36,.012,rear-.003,.029,.317,.016);
+      box(trim,side*width*.36,.103,rear-.015,.039,.046,.014);
+      box(steel,side*width*.36,.11,rear-.024,.029,.009,.006);
+    }
+    if(id===1){
+      // Empty scabbard, brass throat and crimson bindings.
+      const z=rear-.036;
+      tube(trim,-.255,-.322,z,.226,.341,z,.017,.03);
+      for(const t of [.14,.65,.71,.96]){
+        const x=-.255+.481*t,y=-.322+.663*t;
+        tube(t===.96?0xc29856:mark,x,y,z,x+.014,y+.019,z,.021+.013*t);
+      }
+    }else if(id===3){
+      for(const side of [-1,1]){
+        const x=side*.078,z=rear-.007;
+        tube(0x984727,x,-.15,z,x,.184,z,.069);
+        tube(steel,x,.183,z,x,.219,z,.062,.032);
+        tube(trim,x,.216,z,x,.244,z,.029);
+        for(const y of [-.116,.103,.145])tube(y===.145?mark:trim,x,y,z,x,y+.022,z,.072);
+      }
+    }else{
+      box(canvas,0,-.03,rear-.018,width*.65,.191,.063,0,0,.018);
+      box(web,0,.036,rear-.049,width*.67,.057,.016,-.12);
+      if(id===4){
+        box(mark,0,-.056,rear-.052,.108,.033,.008);
+        box(mark,0,-.056,rear-.053,.033,.108,.008);
+      }else{
+        for(let i=0;i<3;i++)box(i===0?mark:trim,0,-.018-i*.034,rear-.053,.132,.015,.009);
+      }
+      if(id===0||id===5){
+        const y=id===5?.185:-.155,z=rear+.006;
+        tube(web,-.19,y,z,.19,y,z,.056);
+        for(const x of [-.131,.11])tube(trim,x,y,z,x+.022,y,z,.059);
+      }
+      if(id===0||id===2){
+        const x=width*.47,z=-back-.061;
+        box(trim,x,.115,z,.066,.157,.073,0,0,.012);
+        tube(steel,x,.19,z,x,.224,z,.015);
+        tube(trim,x,.22,z,x+.024,.41,z,.008,.004);
+        box(mark,x,.157,z-.039,.042,.016,.007);
+      }
+      if(id===5){
+        tube(trim,-.14,-.109,rear,-.188,.187,rear,.041,.05);
+        for(let i=0;i<3;i++){
+          const x=-.207+.02*i,y=.3+.032*(i%2);
+          tube(steel,x,.171,rear,x-.024,y,rear,.005);
+          box(mark,x-.023,y-.014,rear,.015,.047,.013,0,.15);
+        }
+      }
+    }
+  }else{
+    const mark=infection[k];
+    for(const side of [-1,1]){
+      if(k===2){
+        // Remnant riot plates and reflective hazard paint.
+        box(0x394750,side*.183,.139,.153,.164,.157,.092,-.21,-side*.24,.024);
+        box(mark,side*.184,.142,.201,.127,.022,.012,-.21,-side*.24);
+      }else if(k===3||k===4){
+        const bloat=k===4,r=bloat?.098:.068,z=bloat?-.23:-.112;
+        for(let i=0;i<3;i++){
+          const x=side*((bloat?.202:.108)+.027*i),y=.201-.097*i;
+          const sac=new T.SphereGeometry(r*(1-i*.16),8,5).scale(.9,1.24,1);
+          piece(sac,i===0?mark:bloat?0xb55224:0x88a13a,x,y,z);
+        }
+      }else{
+        const boss=k===6;
+        for(let i=0;i<3;i++){
+          const x=side*((boss?.312:.18)-i*.052),y=(boss?.198:.094)+i*.021,z=boss?-.14:-.066;
+          const X=x+side*(.126-i*.032),Y=y+(boss?.264:.169)+i*.042;
+          tube(boss?0x805b49:0x614960,x,y,z,X,Y,z-.103,boss?.074:.046,.006);
+          tube(mark,x,y,z,x+(X-x)*.35,y+(Y-y)*.35,z-.036,boss?.076:.048,boss?.056:.036);
+        }
+      }
+    }
+  }
+  const kit=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.69,metalness:.12
+  }));
+  kit.name='FieldKit';kit.castShadow=id>=0;
+  joint.add(kit);
+}
+
 class Unit {
   constructor(name,source,parent){
     this.node=clone(source.scene);
@@ -19,6 +162,10 @@ class Unit {
     // and inverse bind matrices, so only upload that unit's pose once.
     this.skeletons=[];
     this.node.traverse(o=>{
+      if(o.name==='FieldKit'){
+        o.material=o.material.clone();
+        this.mats.push({material:o.material,base:o.material.emissive.clone()});
+      }
       if(!o.isSkinnedMesh)return;
       const {bones,boneInverses}=o.skeleton;
       const skin=this.skeletons.find(s=>s.bones.length===bones.length&&
@@ -26,35 +173,47 @@ class Unit {
       if(skin)o.skeleton=skin;
       else this.skeletons.push(o.skeleton);
       o.frustumCulled=false;o.castShadow=true;
-      o.material=o.material.clone();
-      o.material.roughness=Math.max(.76,o.material.roughness);
-      this.mats.push(o.material);
+      const material=o.material=o.material.clone(),kind=infected.indexOf(name);
+      const eye=material.name.startsWith('eye-'),arms=material.name==='arms';
+      // Scale the authored GLB roughness, metal and normal maps in place.
+      material.roughness=eye?.43:arms?.8:kind===2?.76:.91;
+      material.metalness=eye?.08:kind<0||kind===2?.81:.36;
+      material.normalScale.multiplyScalar(eye?.48:arms?.91:1.08);
+      material.aoMapIntensity=eye?.55:kind<0?.79:.89;
+      const base=new T.Color(eye?infection[kind]:kind<0?0x1e2a34:0x281e1c);
+      base.multiplyScalar(eye?.65:arms?.24:.32);
+      this.mats.push({material,base,eye});
     });
     this.node.visible=false;
     initPose(this);
     parent.add(this.node);
   }
-  play(key,dt,speed=1,offset=0){
+  play(key,dt,speed=1,offset=0,sample){
     const clip=this.clips.get(key)||this.clips.get('Idle_Loop')||this.clips.get('Zombie_Idle_Loop');
     const next=this.mixer.clipAction(clip);
     if(next!==this.action){
       next.reset().play();
       next.time=offset*clip.duration;
       if(this.action){
-        const blend=attacks.includes(key)||key==='Shield_Dash'?.064:.13;
+        const blend=sample!==undefined?.073:.13;
         this.action.fadeOut(blend);next.fadeIn(blend);
       }
       this.action=next;
     }
-    next.timeScale=speed;
+    // Sample once at the authoritative simulation pose, even after an LOD
+    // promotion. No wall-clock playback or looping for strike and dash clips.
+    if(sample!==undefined)next.time=Math.min(.999,sample)*clip.duration;
+    next.timeScale=sample===undefined?speed:0;
     this.mixer.update(dt);
   }
   tint(flags){
-    if(flags===this.flags)return;
-    this.flags=flags;
-    for(const m of this.mats){
-      m.emissive.setHex(flags&1?0xff7048:flags&4?0x007fa2:flags&2?0xaa3405:flags&8?0x176d93:0);
-      m.emissiveIntensity=flags&1?.37:.38;
+    const state=this.falling?-1:flags&15;
+    if(state===this.flags)return;
+    this.flags=state;
+    const effect=flags&1?0xff7048:flags&4?0x007fa2:flags&2?0xaa3405:flags&8?0x176d93:0;
+    for(const {material,base,eye} of this.mats){
+      material.emissive.setHex(effect).multiplyScalar(flags&1?.37:.38);
+      if(!eye||!this.falling)material.emissive.add(base);
     }
   }
   dispose(){
@@ -62,14 +221,14 @@ class Unit {
     this.mixer.uncacheRoot(this.node);
     this.node.removeFromParent();
     for(const skeleton of this.skeletons)skeleton.dispose();
-    for(const material of this.mats)material.dispose();
+    for(const {material} of this.mats)material.dispose();
   }
   release(){
     this.node.visible=false;
     restore(this);this.x=this.z=NaN;this.upperTurn=0;this.recoil=0;this.menu=null;
     this.action=null;this.backward=false;this.lastShot=null;this.lean=0;
     this.mixer.stopAllAction();
-    this.falling=false;this.node.rotation.x=0;this.attack=0;this.swing=0;this.lastHit=false;
+    this.falling=false;this.node.rotation.x=0;this.motion=null;
   }
 }
 export function createRigs(parent){
@@ -106,6 +265,7 @@ export function createRigs(parent){
           }catch{}
         }
       }
+      outfit(gltf.scene,name);
       failed.delete(name);
       templates.set(name,{scene:gltf.scene,clips});
     }catch(error){
@@ -128,12 +288,15 @@ export function createRigs(parent){
     if(player!==chosen){
       player?.release();player=chosen;
     }
+    // Suppress both the skinned body and the fallback, including during decode.
+    if(st.first||st.car?.time>0){
+      if(player){player.node.visible=false;player.menu=null}
+      return true;
+    }
     // A pending download is not a failed model. Never flash a proxy in the hangar.
     if(!player)return name&&!failed.has(name)?null:false;
     const p=player,menu=st.phase===0,blade=held.blade;
-    p.node.visible=!st.first;
-    // The dedicated first-person hands are already drawn in the camera scene.
-    if(st.first){p.menu=null;return true}
+    p.node.visible=true;
     restore(p);
     const aimed=menu?yaw:blade&&st.bladeTime>0?Math.PI/2-st.bladeAngle:yaw;
     p.node.scale.setScalar(menu?1:1.2);
@@ -158,7 +321,7 @@ export function createRigs(parent){
     return true;
   }
   const near=[],wanted=new Set(),ranked=[];
-  function enemies(st,dt,low,contact){
+  function enemies(st,dt,low,contact,headings){
     near.length=0;wanted.clear();
     const fx=Math.cos(st.viewYaw),fy=Math.sin(st.viewYaw);
     if(st.phase!==0)for(const z of st.zombies){
@@ -171,7 +334,7 @@ export function createRigs(parent){
       const entry=ranked[near.length]??={};
       entry.z=z;entry.name=name;
       entry.dist=dx*dx+dy*dy+(st.immersive&&dx*fx+dy*fy<-36?300000:0)
-        -(z.kind>=5?50000:0)-(alive.has(z.id)?z.atkAnim>0?12000:2400:0);
+        -(z.kind>=5?50000:0)-(alive.has(z.id)?z.atkAnim>0||z.flags&32?12000:2400:0);
       near.push(entry);
     }
     near.sort((a,b)=>a.dist-b.dist);
@@ -228,40 +391,36 @@ export function createRigs(parent){
         u=free.get(name).pop()||new Unit(name,templates.get(name),parent);
         u.node.visible=true;u.node.scale.setScalar(size[k]);alive.set(z.id,u);
         u.node.rotation.y=Math.atan2(st.px-z.x,st.py-z.y);
-        u.lastAttack=0;u.handSide=z.id%2?1:-1;
       }
       restore(u);
-      const face=Math.atan2(st.px-z.x,st.py-z.y);
-      const speed=travel(u,z.x*.05,z.y*.05,dt,face);
-      if(z.atkAnim>0){
-        if(z.atkAnim>u.lastAttack+.01)u.handSide*=-1;
-        const phase=1-z.atkAnim;
-        const rush=k===6&&z.atkAnim===1&&speed>10;
-        u.heading=turn(u.heading,face,32,dt);
-        u.node.rotation.y=u.heading;
-        const key=rush?'Shield_Dash':attacks[k];
-        // Drive the source pose from simulation phase so a late-loaded rig
-        // enters the current attack at the same point as the collision check.
-        u.play(key,dt,rush?1:0);
-        if(!rush){
-          u.action.time=phase*u.action.getClip().duration*.96;
-          u.mixer.update(0);
-          infectedStrike(u,k,phase,u.handSide);
+      const m=headings?.get(z.id)??infectedMotion(u.motion,z,st,dt);
+      u.motion=m;
+      const speed=travel(u,z.x*.05,z.y*.05,dt,m.yaw);
+      u.node.rotation.y=u.heading=m.yaw;
+      if(m.mode!=='idle'){
+        if(u.contacts.l||u.contacts.r)u.contacts={};
+        if(m.mode==='rush'&&k!==6){
+          // Surge walkers, runners and charging Stalkers keep taking strides.
+          u.play(u.clips.has('Sprint_Loop')?'Sprint_Loop':'Jog_Fwd_Loop',dt,1.58);
+        }else{
+          const key=k===6&&(m.mode==='brace'||m.mode==='rush')?'Shield_Dash':
+            m.mode==='cast'?'Zombie_Idle_Loop':attacks[k];
+          u.play(key,dt,0,0,m.clip);
         }
       }else{
         gait(u,speed>.1||u.speed>.24,false,dt,(z.id*.618)%1);
         if(!low&&speed>.15&&Math.abs(st.px-z.x)+Math.abs(st.py-z.y)<320)plant(u,dt);
         else if(u.contacts.l||u.contacts.r)u.contacts={};
       }
-      u.lastAttack=z.atkAnim;
+      if(m.weight||m.stagger>.001)infectedStrike(u,m);
       if(z.flags&1){
-        u.node.rotateX(-.13);
-        u.node.position.x-=.064*Math.sin(face);
-        u.node.position.z-=.064*Math.cos(face);
+        const recoil=st.reduced?.24:1-.68*m.weight;
+        u.node.rotateX(-.13*recoil);
+        u.node.position.x-=.064*recoil*Math.sin(m.yaw);
+        u.node.position.z-=.064*recoil*Math.cos(m.yaw);
       }
-      if(!(z.flags&1))u.node.rotation.x=0;
       u.tint(z.flags);
-      contact(z.x*.05,z.y*.05,size[k]*1.54,size[k]*1.34);
+      contact(u.node.position.x,u.node.position.z,size[k]*1.54,size[k]*1.34);
     }
     // Bound idle skeleton textures across all seven types combined.
     let idle=0;

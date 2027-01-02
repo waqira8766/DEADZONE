@@ -46,18 +46,22 @@ export function street(T,city,d,obstacles,rand,sheltered){
     }
     for(let i=0;i<1500;i++)c.clearRect(rand()*256-128,rand()*256-128,rand()*4,rand()*3);
   }),94,.63);
-  const paint=ground(canvas(512,256,c=>{
+  // Keep new wear independent of the random sequence used by vehicles and rain.
+  let seed=0x795b1d+(d+1)*811;
+  const wear=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const marks=roadSheet(T,city);
+  const paint=marks.tile(0,0,512,256,.47,c=>{
     c.fillStyle='#fff';
     c.fillRect(20,69,316,30);c.fillRect(20,109,316,30);
     c.beginPath();c.moveTo(312,14);c.lineTo(486,104);c.lineTo(312,194);c.fill();
     c.fillRect(20,184,216,8);
     for(let j=0;j<11;j++)c.fillRect(20+j*20,200,12,16);
     for(let i=0;i<4400;i++)c.clearRect(rand()*512,rand()*256,rand()*9,rand()*6);
-  }),32,.47);
+  });
   for(const z of [25,55,85]){
     for(const x of [12,44,70,97,132]){
-      place(paint,x,.033,z+2.7,3.65,1,1.82,accent,pi);
-      place(paint,x+8,.033,z-2.76,3.65,1,1.82,0xdce0cd);
+      paint(x,.033,z+2.7,3.65,1.82,accent,pi);
+      paint(x+8,.033,z-2.76,3.65,1.82,0xdce0cd);
     }
     for(let i=0;i<10;i++){
       const x=rand()*140+5,yaw=pi/2+(rand()-.5)*.65,len=6+rand()*13,offset=rand()*7-3.5;
@@ -169,18 +173,18 @@ export function street(T,city,d,obstacles,rand,sheltered){
     }
   }
   // Evacuation lanes are flanked by paired hazard chevrons and utility covers.
-  const stripe=ground(canvas(512,128,c=>{
+  const stripe=marks.tile(512,0,512,128,.59,c=>{
     c.fillStyle='#fff';
     for(let i=0;i<12;i++){
       const x=i*44;
       c.beginPath();c.moveTo(x,10);c.lineTo(x+21,10);c.lineTo(x-14,118);c.lineTo(x-35,118);c.fill();
     }
     for(let i=0;i<2700;i++)c.clearRect(rand()*512,rand()*128,rand()*8,rand()*5);
-  }),72,.59);
+  });
   for(const x of [25,75,125])for(const z of [25,55,85]){
     for(const sign of [-1,1]){
-      place(stripe,x+sign*3.08,.047,z-4.51,4.5,1,.56,accent);
-      place(stripe,x+sign*3.08,.047,z+4.51,4.5,1,.56,accent,pi);
+      stripe(x+sign*3.08,.047,z-4.51,4.5,.56,accent);
+      stripe(x+sign*3.08,.047,z+4.51,4.5,.56,accent,pi);
     }
     place(tire,x-1.14,.037,z, .36,1,15,0x0c1217,.38);
     place(tire,x+.78,.037,z, .36,1,15,0x0c1217,.38);
@@ -189,6 +193,124 @@ export function street(T,city,d,obstacles,rand,sheltered){
     place(pools,x+4.57,.064,z+6.7,9.6,1,8.31,0xff9035);
     place(glint,x+4.64,.071,z+5.44,1.71,1,5.08,0xffb544,-.19);
   }
+  const chip=(c,w,h,n)=>{
+    for(let i=0;i<n;i++)c.clearRect(wear()*w,wear()*h,1+wear()**3*21,1+wear()*4);
+  };
+  const evac=marks.tile(512,128,512,128,.57,c=>{
+    c.fillStyle=c.strokeStyle='#fff';c.lineWidth=5;
+    c.font='900 104px Arial,sans-serif';c.fillText('EVAC',12,101,298);
+    c.strokeRect(339,17,156,92);
+    c.font='bold 80px monospace';c.fillText(String(d+1).padStart(2,'0'),368,92);
+    for(let x=48;x<500;x+=74)c.clearRect(x,8,4,112);
+    c.clearRect(0,64,512,4);
+    chip(c,512,128,1450);
+  });
+  // The outer edge of the strip faces the pavement. Recessed joints, road
+  // tar and worn amber blocks are all flat, including the reflective studs.
+  const curb=marks.tile(0,256,1024,128,.83,c=>{
+    const dirt=c.createLinearGradient(0,10,0,124);
+    dirt.addColorStop(0,'rgba(13,19,22,0)');dirt.addColorStop(1,'rgba(13,19,22,.82)');
+    c.fillStyle=dirt;c.fillRect(0,10,1024,114);
+    for(let i=0;i<8;i++){
+      const x=i*128;
+      c.fillStyle=i%2?'#697171':'#787c77';c.fillRect(x+2,93,124,28);
+      c.fillStyle='#a7a99d';c.fillRect(x+2,93,124,3);
+      c.fillStyle='#232d31';c.fillRect(x,91,3,32);
+      if(i%4<2){
+        c.fillStyle=i%2?'#b8803d':'#dfac55';c.fillRect(x+2,94,124,18);
+      }
+      c.fillStyle='#b9b7a0';c.fillRect(x+10,49,71,7);
+      if(i%4===0){
+        c.fillStyle='#151e22';c.fillRect(x+10,65,23,15);
+        c.fillStyle='#ffa633';c.fillRect(x+13,68,17,8);
+        c.fillStyle='#ffedb0';c.fillRect(x+13,68,17,2);
+      }
+    }
+    chip(c,1024,128,1950);
+  });
+  const cracks=marks.tile(0,384,512,128,.66,c=>{
+    c.lineJoin='round';c.beginPath();
+    let y=64;
+    for(let x=8;x<503;x+=9+wear()*14){
+      y=Math.min(93,Math.max(35,y+wear()*30-15));
+      c.lineTo(x,y);
+      if(wear()<.24){
+        const side=wear()>.5?1:-1;
+        c.lineTo(x-13,y+side*9);c.lineTo(x-9,y+side*21);
+        c.lineTo(x-28,y+side*30);c.moveTo(x,y);
+      }
+    }
+    c.strokeStyle='#8b8b7c';c.lineWidth=5;c.stroke();
+    c.translate(0,-1);c.strokeStyle='#0c151a';c.lineWidth=4;c.stroke();
+    chip(c,512,128,460);
+  });
+  const notices=marks.tile(512,384,256,128,.81,c=>{
+    for(const [x,y,a] of [[51,65,-.3],[110,58,.23],[205,69,-.58]]){
+      c.save();c.translate(x,y);c.rotate(a);
+      c.fillStyle='#111a20';c.fillRect(-28,-36,62,82);
+      c.fillStyle='#c7bea1';c.fillRect(-31,-40,62,82);
+      c.fillStyle='#8a3925';c.fillRect(-26,-35,52,11);
+      c.fillStyle='#474744';
+      for(let i=0;i<6;i++)c.fillRect(-24,-17+i*5,28+wear()*20,2);
+      c.fillRect(-24,21,24,10);c.restore();
+    }
+    chip(c,256,128,205);
+  });
+  const flare=marks.tile(768,384,256,128,.98,c=>{
+    c.fillStyle='#10191b';c.fillRect(37,53,173,34);
+    c.fillStyle='#a73d25';c.fillRect(42,50,141,27);
+    c.fillStyle='#eece8d';c.fillRect(70,50,17,27);
+    c.fillStyle='#ff7525';c.fillRect(171,50,35,27);
+    c.fillStyle='#fff3b4';c.fillRect(193,53,23,21);
+    for(let i=0;i<30;i++)c.fillRect(194+wear()*54,32+wear()*64,wear()*6,2);
+  });
+  const wet=ground(canvas(512,256,c=>{
+    // Irregular water line with a thin sky reflection and interrupted ripples.
+    c.beginPath();
+    for(let i=0;i<96;i++){
+      const a=i*pi/48,r=.82+.07*Math.sin(5*a)+.06*Math.cos(9*a)+wear()*.05;
+      c.lineTo(256+248*r*Math.cos(a),128+116*r*Math.sin(a));
+    }
+    c.closePath();c.strokeStyle='rgba(156,189,201,.36)';c.lineWidth=2;c.stroke();c.clip();
+    const sky=c.createLinearGradient(0,33,12,232);
+    sky.addColorStop(0,'#0a161f');sky.addColorStop(.48,'rgba(62,88,105,.84)');
+    sky.addColorStop(.72,'rgba(117,149,164,.62)');sky.addColorStop(1,'#101a21');
+    c.fillStyle=sky;c.fillRect(0,0,512,256);
+    for(let i=0;i<310;i++){
+      c.fillStyle=i%3?'rgba(204,225,227,.28)':'rgba(8,25,34,.45)';
+      c.fillRect(wear()*512,wear()*256,3+wear()**3*71,1+wear()*2);
+    }
+    chip(c,512,256,490);
+  }),48,.3);
+  const clear=(x,z,rx,rz)=>!obstacles.some(o=>
+    x+rx>o.x*.05&&x-rx<(o.x+o.w)*.05&&z+rz>o.y*.05&&z-rz<(o.y+o.h)*.05);
+  for(const z of [25,55,85])for(const s of [-1,1]){
+    const yaw=s>0?0:pi;
+    // Break the gutter at each cross street; leave the central sightline clear.
+    for(const [start,n] of [[0,2],[31,4],[81,4],[131,2]]){
+      for(let i=0;i<n;i++){
+        const x=start+(i+.5)*9.5;
+        curb(x,.036,z+s*5.33,9.5,1.24,0xffffff,yaw);
+        if(wear()<.61)cracks(x+wear()*4-2,.039,z+s*(3.4+wear()),2+wear()*3,.9,0xffffff,wear()*1.6-.8);
+        if(i%2===0)place(wet,x+wear()*3,.043,z+s*(4+wear()*.85),2+wear()*3.8,1,.7+wear()*1.5,0xffffff,yaw+wear()*.4-.2);
+      }
+    }
+    for(const x of s>0?[16,48,101,136]:[136,101,48,16]){
+      if(!clear(x,z-s*2.73,2.4,.93))continue;
+      evac(x,.042,z-s*2.73,4.1,1.13,0xe6d6a8,yaw);
+      break;
+    }
+    for(const junction of [25,75,125]){
+      const x=junction+s*6.6,edge=z+s*5.15;
+      if(!clear(x,edge,1.4,.82))continue;
+      notices(x-s*.83,.049,edge,.96,.48,0xffffff,wear()*pi);
+      if(s<0)continue;
+      flare(x,.051,edge,.62,.31,0xffffff,-.35);
+      place(pools,x+.18,.066,edge+.06,2.2,1,1.77,0xff8429);
+      place(glint,x+.18,.072,edge-.58,.64,1,2.21,amber,.07);
+    }
+  }
+  marks.finish();
   // Light splashes and ripples around the player use one draw call.
   const waves=batch(new T.RingGeometry(.91,1,16).rotateX(-pi/2),
     new T.MeshBasicMaterial({transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending}),48);
@@ -197,6 +319,8 @@ export function street(T,city,d,obstacles,rand,sheltered){
   let flash;
   return (st,low)=>{
     const time=st.timeS;
+    wet.visible=!low||st.rain>.32;
+    wet.material.opacity=.15+.53*st.rain;
     pools.material.opacity=.52-.22*st.daylight;
     glint.material.opacity=.16+.46*st.rain;
     glint.visible=!low||st.rain>.38;
@@ -234,4 +358,37 @@ export function street(T,city,d,obstacles,rand,sheltered){
     }
     if(waves.count)waves.instanceMatrix.needsUpdate=waves.instanceColor.needsUpdate=true;
   };
+}
+
+// One static, indexed mesh for all printed details. Each quad samples its own
+// region of the sheet, so extra designs don't require new materials or draws.
+function roadSheet(T,city){
+  const sheet=document.createElement('canvas');sheet.width=1024;sheet.height=512;
+  const c=sheet.getContext('2d'),tint=new T.Color(),pos=[],uv=[],colors=[],indices=[];
+  function tile(left,top,w,h,opacity,draw){
+    c.save();c.translate(left,top);c.beginPath();c.rect(0,0,w,h);c.clip();
+    draw(c);c.restore();
+    return (x,y,z,width,length,color,yaw=0)=>{
+      const base=pos.length/3,cos=Math.cos(yaw),sin=Math.sin(yaw);
+      tint.setHex(color);
+      for(const [u,v] of [[0,0],[0,1],[1,1],[1,0]]){
+        const dx=(u-.5)*width,dz=(v-.5)*length;
+        pos.push(x+cos*dx+sin*dz,y,z+cos*dz-sin*dx);
+        uv.push((left+1+u*(w-2))/1024,1-(top+1+v*(h-2))/512);
+        colors.push(tint.r,tint.g,tint.b,opacity);
+      }
+      indices.push(base,base+1,base+2,base,base+2,base+3);
+    };
+  }
+  function finish(){
+    const geo=new T.BufferGeometry(),map=new T.CanvasTexture(sheet);
+    map.colorSpace=T.SRGBColorSpace;
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+    geo.setIndex(indices);
+    const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,toneMapped:false}));
+    mesh.renderOrder=1;city.add(mesh);
+  }
+  return {tile,finish};
 }

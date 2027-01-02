@@ -168,56 +168,147 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
   const stock=roadside(T,city,high,obstacles,district,{box,canvas,expanded,
     upper:(...args)=>place(bridge,...args),light:(...args)=>place(leds,...args)});
   // Separate outer architecture so tactical cameras can skip it entirely.
-  boxes=batch(new T.BoxGeometry(),opaque,expanded?4400:2350,rim);
-  lit=batch(new T.BoxGeometry(),signal,expanded?640:390,rim);
-  // Apartments are lit by the same dusk environment, with varied blinds,
-  // emergency stairwells and dark window bays, all from one facade texture.
-  const facade=canvas(512,1024,(g,w,h)=>{
-    g.fillStyle='#69747a';g.fillRect(0,0,w,h);
-    for(let j=0;j<10;j++){
-      const y=j*102+7;
-      g.fillStyle='#263442';g.fillRect(0,y,w,8);
-      g.fillStyle='#8f9490';g.fillRect(0,y+8,w,6);
-      for(let k=0;k<5;k++){
-        const x=12+k*101;
-        g.fillStyle='#24303a';g.fillRect(x,y+21,81,65);
-        const light=r()>.88;
-        g.fillStyle=light?'#fac583':r()>.44?'#455c65':'#14202c';
-        g.fillRect(x+4,y+25,73,57);
-        g.fillStyle=light?'#846344':'#1c2834';g.fillRect(x+5,y+25,71,35*r());
-        g.fillStyle='#25313a';g.fillRect(x+43,y+24,4,58);g.fillRect(x,y+66,81,3);
-        g.fillStyle='#a7a198';g.fillRect(x-2,y+85,85,4);
-        g.fillStyle='#47555d';g.fillRect(x-2,y+89,86,6);
-        if(r()<.18){g.fillStyle='#45555b';g.fillRect(x+33,y+69,46,21);g.fillStyle='#27353e';for(let j=0;j<5;j++)g.fillRect(x+36,y+71+j*3,39,2)}
+  const d=district;
+  const ocean=d===5||d===7,drains=d===4||d===8;
+  const caution=d===2?0xa4d8c7:drains?0x79a598:0xc38742;
+  const beam=d===2?0x99fff2:ocean?0xffdb90:drains?0x74facb:0xffac57;
+  const lots=2*(Math.ceil(width/12)+Math.ceil(depth/12)+Math.ceil(width/16)+Math.ceil(depth/16)+4);
+  boxes=batch(new T.BoxGeometry(),opaque,(expanded?2600:1250)+lots*22,rim);
+  lit=batch(new T.BoxGeometry(),signal,(expanded?540:320)+lots*3,rim);
+  const steelwork=batch(new T.CylinderGeometry(1,1,1,16),opaque,250+lots*6,rim);
+  const exhaust=[];
+  const industrial=ocean||drains||d===1||d===3;
+  // Sixteen floors of glass, vents and shuttered rooms. Light spills into
+  // adjacent bays in short runs; most of the block has lost power.
+  const facade=canvas(1024,1024,(g,w,h)=>{
+    g.fillStyle='#626e73';g.fillRect(0,0,w,h);
+    for(let j=0;j<16;j++){
+      const y=j*64;
+      g.fillStyle='#26333c';g.fillRect(0,y,w,5);
+      g.fillStyle='#89918e';g.fillRect(0,y+5,w,3);
+      let run=0,warm=false;
+      for(let k=0;k<16;k++){
+        const x=k*64;
+        if(!run&&r()<(d===2?.15:industrial?.065:.105)){
+          run=1+Math.floor(r()**2*4);warm=r()>(d===2?.74:.26);
+        }
+        const on=run>0;
+        if(on)run--;
+        g.fillStyle='#48555c';g.fillRect(x,y+8,2,56);
+        if(!on&&r()<.14){
+          g.fillStyle='#37454a';g.fillRect(x+9,y+18,46,31);
+          g.fillStyle='#697578';
+          for(let p=0;p<6;p++)g.fillRect(x+10,y+19+p*5,44,2);
+          continue;
+        }
+        const inset=industrial?4:9,span=64-inset*2;
+        g.fillStyle='#13202b';g.fillRect(x+inset-3,y+13,span+6,39);
+        const glass=g.createLinearGradient(0,y+16,0,y+49);
+        glass.addColorStop(0,on?(warm?'#ffe7b3':'#b7f6ef'):r()<.55?'#425561':'#263744');
+        glass.addColorStop(1,on?(warm?'#ce804d':'#518c99'):'#101d29');
+        g.fillStyle=glass;g.fillRect(x+inset,y+16,span,33);
+        g.fillStyle=on?(warm?'#815840':'#406267'):'#192631';
+        g.fillRect(x+inset,y+16,span,Math.floor(r()**2*28));
+        g.fillStyle='#1b2831';g.fillRect(x+31,y+15,3,36);
+        g.fillRect(x+inset,y+38,span,2);
+        if(r()<.24)g.fillRect(x+inset,y+16,span*.46,33);
+        g.fillStyle='#939790';g.fillRect(x+inset-4,y+52,span+8,3);
+        g.fillStyle='#404d55';g.fillRect(x+inset-4,y+55,span+8,4);
       }
     }
   });
-  const towers=batch(new T.BoxGeometry(),new T.MeshLambertMaterial({map:facade,emissiveMap:facade,emissive:0x454039}),128,rim);
-  for(let edge=0;edge<4;edge++){
-    const alongX=edge<2,length=alongX?width:depth;
-    for(let i=-2;i<=Math.ceil(length/12)+2;i++){
-      const a=i*12+3,b=(edge%2?1:-1)*(11+15*r())+(edge%2?(alongX?depth:width):0);
-      const x=alongX?a:b,z=alongX?b:a,h=12+r()**2*28,w=9+r()*3;
-      const front=edge%2?-1:1;
-      place(towers,x,h/2,z,w,h,w,[0xcad0d5,0xe8e3d5,0xa9c1c7][Math.floor(3*r())]);
-      box(x,h+.15,z,w+.3,.38,w+.3,steel);
-      if(i%3!==0){
-        const dx=alongX?0:front*w*.504,dz=alongX?front*w*.504:0;
-        box(x+dx,h*.51,z+dz,alongX?.43:.72,h*.98,alongX?.72:.43,iron);
-        for(let j=0;j<3;j++){
-          const y=h*(.25+j*.3);
-          box(x+dx,y,z+dz,alongX?w:.56,.24,alongX?.56:w,steel);
+  facade.wrapS=facade.wrapT=T.RepeatWrapping;
+  const masonry=new T.MeshLambertMaterial({map:facade,emissiveMap:facade,emissive:0xffffff});
+  // Pick a different patch per wall and scale to whole floors in the vertex
+  // shader. All buildings and setbacks still share a single instanced draw.
+  masonry.customProgramCacheKey=()=>'dz-skyline';
+  masonry.onBeforeCompile=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      float span=mix(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz),abs(normal.x));
+      vec2 bays=max(vec2(1.),floor(vec2(span/2.25,length(instanceMatrix[1].xyz)/3.)+.5));
+      vec2 start=floor(fract(instanceMatrix[3].xz*vec2(.317,.159)+normal.zx*.37)*16.);
+      vMapUv=abs(normal.y)>.5 ? vec2(.002) : (uv*bays+start)/16.;
+      vEmissiveMapUv=vMapUv;
+    `);
+    s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance*=.85*smoothstep(.30,.64,max(totalEmissiveRadiance.r,totalEmissiveRadiance.g));
+    `);
+  };
+  const towers=batch(new T.BoxGeometry(),masonry,lots*2,rim);
+  const accent=[0x94704f,0xa95935,0x639d9a,0x9d4e37,0x487476,0x436478,0x9b5038,0xba753c,0x537168][d];
+  for(let edge=0;edge<4;edge++)for(const far of [false,true]){
+    const along=edge<2,length=along?width:depth,front=edge%2?-1:1;
+    const yaw=along?(front>0?0:pi):front*pi/2;
+    const count=Math.ceil(length/(far?16:12)),pitch=length/count;
+    for(let i=far?-1:0;i<count+(far?1:0);i++){
+      const u=(i+.5)*pitch,offset=far?23+r()*2.7:10.5+r()*3.2;
+      const v=(front<0?(along?depth:width):0)-front*offset;
+      const x=along?u:v,z=along?v:u;
+      // Local +Z faces the arena. Both rows stay behind the exclusion wall.
+      function part(mesh,a,y,b,w,h,l,c,tilt=0){
+        place(mesh,x+front*(along?a:b),y,z+front*(along?b:-a),w,h,l,c,yaw,tilt);
+      }
+      const block=(...p)=>part(boxes,...p),light=(...p)=>part(lit,...p);
+      const w=pitch*(.68+r()*.27),l=6+r()*2.8;
+      const floors=far?6+Math.floor(r()**1.5*8):3+Math.floor(r()**2*(industrial?4:7));
+      const h=floors*3,step=far&&r()<.57;
+      const skin=far?[0xabbcc7,0x93a7b4,0xc1ced1]:[0xcdc4b4,0xa8bcc1,0xe0e1d8];
+      const tint=skin[Math.floor(3*r())];
+      part(towers,0,h/2,0,w,h,l,tint);
+      block(0,h,0,w+.23,.38,l+.24,steel);
+      const side=r()<.5?-1:1,core=side*w*.37;
+      block(core,h*.51,l*.48,w*.17,h*1.02,.84,far?0x475862:steel);
+      block(core,h*.89,l*.48+.44,w*.17,1.2,.09,accent);
+      if(!far){
+        block(0,1.92,0,w+.18,3.84,l+.38,0x36444a);
+        block(0,3.9,0,w+.33,.24,l+.72,iron);
+        for(let j=2;j<floors;j+=industrial?2:1){
+          block(-side*w*.12,j*3,l/2,w*.62,.2,industrial?.8:1.64,steel);
+          if(!industrial)block(-side*w*.12,j*3+.44,l/2+.76,w*.62,.75,.13,0x59676a);
         }
+        if(industrial)for(const s of [-1,1])block(s*w*.47,h/2,l/2,.27,h,.43,iron);
       }
-      box(x+1,h+1.2,z,3.2,2.3,3.2,0x414b51);
-      if(i%3===0){
-        box(x,h+4,z,.16,8,.16,iron);
-        box(x,h+6,z,2.3,.11,.11,steel);
-        glow(x,h+8,z,.26,.32,.26,0xff5035);
+      const rise=step?(h>30?3:6):0,roof=h+rise,center=step?-side*w*.1:0;
+      if(step){
+        part(towers,center,h+rise/2,0,w*.65,rise,l*.78,tint);
+        block(center,roof,0,w*.67,.32,l*.81,steel);
       }
-      if(i%2===0){
-        const frontX=alongX?x:x+front*w*.505,frontZ=alongX?z+front*w*.505:z;
-        for(let j=0;j<6;j++)box(frontX,h*.083*(j+1),frontZ,alongX?w*.84:1,.2,alongX?1:w*.84,steel);
+      // Keep even the highest obstruction lights below the old 48 m skyline.
+      const kind=r();
+      if(industrial&&kind<(d===3?.7:drains?.13:.32)){
+        const height=Math.min(45.7-roof,5+r()*6);
+        block(center,roof+1,0,3.75,2,3.2,steel);
+        for(const s of [-1,1]){
+          const a=center+s*.96,top=roof+height+(s>0?1.7:0);
+          part(steelwork,a,(roof+top)/2,0,.56,top-roof,.56,0x594e48);
+          part(steelwork,a,top-1,0,.58,1.45,.58,accent);
+          part(steelwork,a,top-.23,0,.63,.46,.63,0xa39c8a);
+          if(s>0){
+            light(a,top+.14,0,.26,.28,.26,0xff6443);
+            exhaust.push([x+front*(along?a:0),top,z-front*(along?0:a)]);
+          }
+        }
+      }else if(kind<(drains?.79:d===6?.55:.38)){
+        for(const s of [-1,1])block(center+s*1.02,roof+1,0,.26,2,.44,iron);
+        part(steelwork,center,roof+3.1,0,1.58,3,1.58,accent);
+        for(const y of [1.65,2.6,4.56])part(steelwork,center,roof+y,0,1.66,.2,1.66,steel);
+        part(steelwork,center,roof+4.83,0,.39,.46,.39,iron);
+      }else{
+        block(center,roof+1.2,0,3.8,2.38,3,0x465359);
+        block(center,roof+2.43,0,4,.21,3.24,iron);
+        for(let j=0;j<4;j++)block(center,roof+.67+j*.36,1.52,2.96,.18,.12,iron);
+        if(d===2&&i%3===0){
+          block(center,roof+3.93,0,3,3,.34,0x264746);
+          light(center,roof+3.93,.19,.51,2.08,.09,beam);
+          light(center,roof+3.93,.19,2.08,.51,.09,beam);
+        }else if(kind>.72){
+          const mast=Math.min(47.6-roof,6+r()*4);
+          block(center,roof+mast/2,0,.17,mast,.17,iron);
+          for(const y of [mast-1.5,mast-2.4])block(center,roof+y,0,2.7,.12,.14,steel);
+          light(center,roof+mast,0,.27,.32,.27,0xff5941);
+        }
       }
     }
   }
@@ -276,15 +367,10 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
     ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   });
   const bay=batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:dockface}),64,rim);
-  const steelwork=batch(new T.CylinderGeometry(1,1,1,16),opaque,250,rim);
   const tube=(x,y,z,a,h,t,tilt=0)=>place(steelwork,x,y,z,a,h,a,t,0,tilt);
   const conduits=batch(new T.CylinderGeometry(1,1,1,24).rotateX(pi/2),opaque,150,rim);
   const pipe=(x,y,z,a,h,t)=>place(conduits,x,y,z,a,a,h,t);
   const span=(...args)=>place(bridge,...args),lamp=(...args)=>place(leds,...args);
-  const d=district;
-  const ocean=d===5||d===7,drains=d===4||d===8;
-  const caution=d===2?0xa4d8c7:drains?0x79a598:0xc38742;
-  const beam=d===2?0x99fff2:ocean?0xffdb90:drains?0x74facb:0xffac57;
   for(let i=0;i<4;i++){
     const along=i<2,length=along?width:depth,s=i%2?1:-1,base=i%2?(along?depth:width):0;
     const yaw=along?(s>0?pi:0):(-s*pi/2);
@@ -457,7 +543,7 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
   }
   const wire=new T.BufferGeometry();wire.setAttribute('position',new T.Float32BufferAttribute(points,3));
   high.add(new T.LineSegments(wire,new T.LineBasicMaterial({color:0x1a2528,transparent:true,opacity:.82})));
-  const animateAir=air(T,high,obstacles,d,beam,r,place,batch);
+  const animateAir=air(T,high,obstacles,d,beam,r,place,batch,width,depth,exhaust);
   return (st,low)=>{
     high.visible=!!st.immersive;
     stock(st);
@@ -468,7 +554,7 @@ export function freight(T,city,obstacles,district,width=150,depth=110){
 
 // Soft rain halos and moving banks of haze use two camera-facing batches.
 // All movement is in the vertex shader, without per-frame allocations.
-function air(T,high,obstacles,d,beam,r,place,batch){
+function air(T,high,obstacles,d,beam,r,place,batch,width,depth,exhaust){
   const clock={value:0};
   function mist(glow){
     const cv=document.createElement('canvas');cv.width=cv.height=128;
@@ -531,5 +617,16 @@ function air(T,high,obstacles,d,beam,r,place,batch){
     }
   }
   for(let i=0;i<6;i++)place(smoke,19+i*23,.45,i%2?49.4:60.5,10,2.7,1,0x94b2be);
+  // Layer cool harbour mist or refinery dust between rooflines, outside play.
+  const haze=d===3?0xbd9476:d===4||d===8?0x86b2ad:0x98afc2;
+  for(const s of [-18,18]){
+    for(let i=0;i<4;i++)place(smoke,width*(i+.5)/4,8+r()*5,s<0?s:depth+s,width*.47,16,1,haze);
+    for(let i=0;i<3;i++)place(smoke,s<0?s:width+s,8+r()*5,depth*(i+.5)/3,depth*.58,16,1,haze);
+  }
+  const stride=Math.max(1,Math.ceil(exhaust.length/30));
+  for(let i=0;i<exhaust.length;i+=stride){
+    const [x,y,z]=exhaust[i];
+    place(smoke,x,y,z,5.2,10,1,d===3?0x584e48:0x89949a);
+  }
   return (time,low)=>{clock.value=time;smoke.visible=!low};
 }

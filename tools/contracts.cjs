@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');
  const back=()=>p.evaluate(()=>opt(4));
  await select('1');await tap('#contract-start');
  const rush=await p.evaluate(()=>[state().contract,state().stage,state().bossHp,state().wepLv[0]]);
- console.log('Rush',rush);assert.deepEqual(rush,[1,1,1800,4]);
+ console.log('Rush',rush);assert.deepEqual(rush,[1,1,18000,4]);
  await back();await select('2');await p.selectOption('#contract-area','7');await tap('#risk');
  assert.match(await p.locator('#contract-risk').innerText(),/forfeits/);
  if(process.env.CAPTURE)await p.screenshot({path:'contracts.jpg',quality:91});

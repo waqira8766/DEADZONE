@@ -1,0 +1,122 @@
+namespace deadzone
+
+// One dispatch per district. The timer advances only on playable 60 Hz ticks.
+priv const MOTOR_DURATION:u32=3600u32
+priv const MOTOR_RADIUS:f32=46.0
+priv const STREET_LIMIT:u64=128u64
+
+priv fn motor_ready(g:Game) -> bool {
+    if g.phase!=PHASE_PLAYING || g.motor_used || g.arena || g.cage_active ||
+        (g.stage!=0u8 && g.stage!=3u8) || g.cargo!=0u32 || g.district_t<6.0 ||
+        g.blocks.floor!=0u8 || g.elevation!=0.0 || g.lift!=0.0 || g.dash_t>0.0 ||
+        busy(g) || g.down || g.kit.heal>0.0 || g.kit.toss.state==1u8 || g.exit_ticks>0u32 {return false}
+    let near=0u32
+    for z in g.zombies {
+        let x=z.x-g.px
+        let y=z.y-g.py
+        if z.hp>0.0 && x*x+y*y<600.0*600.0 {near+=1u32}
+        if near>=24u32 {break}
+    }
+    if near<24u32 || g.px<66.0 || g.py<66.0 || g.px>world_w(g)-66.0 || g.py>world_h(g)-66.0 {return false}
+    for o in cover_at(g,g.px,g.py) {
+        if point_in_rect(g.px,g.py,MOTOR_RADIUS,o) {return false}
+        // Do not dispatch under the Night Mart or City building roofs.
+        if (o.kind==SILL || o.kind==ROOM_WINDOW) && g.py>=o.y &&
+            g.py<o.y+o.h+208.0 && g.px>o.x-120.0 && g.px<o.x+o.w+120.0 {return false}
+    }
+    true
+}
+
+priv fn park_motor(mut g:Game) {
+    g.motor_ticks=0u32
+    g.pvx=0.0
+    g.pvy=0.0
+    g.invuln_t=std.f32.max(g.invuln_t,1.25)
+}
+
+priv fn toggle_motor(mut g:Game) {
+    if g.phase!=PHASE_PLAYING {return}
+    if g.motor_ticks>0u32 {park_motor(mut g);return}
+    if !motor_ready(g) {return}
+    g.motor_ticks=MOTOR_DURATION
+    g.motor_used=true
+    reset_motion(mut g)
+    g.sword=new_sword()
+    g.blade_time=0.0
+    g.slash_t=0.0
+    g.muzzle_t=0.0
+    g.spool=0.0
+    g.invuln_t=std.f32.max(g.invuln_t,0.85)
+    if g.pvx*g.pvx+g.pvy*g.pvy>100.0 {g.p_aim=std.f32.atan2(g.pvy,g.pvx)}
+    g.pvx=0.0
+    g.pvy=0.0
+    g.director.recovery=0.0
+    g.swarm_warn_t=2.6
+    for _ in 0u64..28u64 {
+        if g.zombies.len()>=STREET_LIMIT {break}
+        spawn_zombie(mut g,0u8)
+    }
+}
+
+priv fn motor_move(mut g:Game,mx:f32,my:f32,dt:f32) {
+    let speed=std.f32.sqrt(g.pvx*g.pvx+g.pvy*g.pvy)
+    let input=std.f32.min(1.0,std.f32.sqrt(mx*mx+my*my))
+    let target:f32=0.0
+    if input>0.09 {
+        let fx=std.f32.cos(g.p_aim)
+        let fy=std.f32.sin(g.p_aim)
+        let turn=std.f32.atan2(fx*my-fy*mx,fx*mx+fy*my)
+        let rate=(8.4-speed*0.009)*dt
+        g.p_aim+=clamp_f32(turn,-rate,rate)
+        target=500.0*input*clamp_f32(1.0-std.f32.abs(turn)*0.49,0.0,1.0)
+    }
+    speed+=clamp_f32(target-speed,-930.0*dt,675.0*dt)
+    let fx=std.f32.cos(g.p_aim)
+    let fy=std.f32.sin(g.p_aim)
+    let x=clamp_f32(g.px+fx*speed*dt,66.0,world_w(g)-66.0)
+    let y=clamp_f32(g.py+fy*speed*dt,66.0,world_h(g)-66.0)
+    // The enclosing circle leaves room to turn at a roadblock. Resolve against
+    // nearby solid cover before measuring speed, so a wall cannot generate hits.
+    for o in cover_at(g,x,y) {
+        if !point_in_rect(x,y,MOTOR_RADIUS,o) {continue}
+        let p=push_circle_out_of_rect(x,y,MOTOR_RADIUS,o)
+        x=p.0
+        y=p.1
+    }
+    g.pvx=(x-g.px)/dt
+    g.pvy=(y-g.py)/dt
+    g.px=x
+    g.py=y
+    let forward=clamp_f32(g.pvx*fx+g.pvy*fy,0.0,500.0)
+    if forward<108.0 {return}
+    for i in 0u64..g.barrels.len() {
+        let dx=g.barrels[i].x-x
+        let dy=g.barrels[i].y-y
+        if g.barrels[i].hp>0.0 && dx*dx+dy*dy<52.0*52.0 {damage_barrel(mut g,i,50.0)}
+    }
+    for i in 0u64..g.zombies.len() {
+        let z=g.zombies[i]
+        if z.hp<=0.0 || z.kind==Z_BOSS {continue}
+        let dx=z.x-x
+        let dy=z.y-y
+        let along=fx*dx+fy*dy
+        let across=fx*dy-fy*dx
+        if along< -16.0 || along>44.0+z.radius || std.f32.abs(across)>21.0+z.radius {continue}
+        if !clear_sight(g,x,y,z.x,z.y,0.0) {continue}
+        // A fast plow kills ordinary infected. Armored targets can survive a
+        // slow pass; throw them clear so a single contact only counts once.
+        if z.hit_t>0.0 && z.shock_t>0.0 {continue}
+        let force=forward/500.0
+        let dmg=if z.kind==Z_ELITE || z.kind==Z_BRUTE {z.max_hp*(0.24+force*0.85)} else {z.hp}
+        credit_damage(mut g,WEAPON_COUNT,z.hp,dmg,false)
+        g.zombies[i].hp-=dmg
+        g.zombies[i].hit_t=0.25
+        g.zombies[i].shock_t=0.6
+        let side:f32=if across>=0.0 {240.0} else {-240.0}
+        g.zombies[i].vx=fx*forward-fy*side
+        g.zombies[i].vy=fy*forward+fx*side
+        g.motor_hits+=1u32
+        cue(mut g,10u8,z.kind,z.x,z.y,g.p_aim,1.0+force)
+        g.shake_t=std.f32.max(g.shake_t,0.08+force*0.06)
+    }
+}

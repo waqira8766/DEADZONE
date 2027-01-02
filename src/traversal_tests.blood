@@ -1,5 +1,22 @@
 namespace deadzone
 
+test "wet pavement preserves tangential motion at a glancing cover corner" {
+    let g=Game.new(902u32)
+    g.start_run()
+    g.obstacles.clear();g.zombies.clear();g.spawn_t=10.0
+    g.kit.weather=0u32
+    g.obstacles.push(Obstacle{x:1500.0,y:1100.0,w:80.0,h:54.0,kind:0u8})
+    g.px=1487.5;g.py=1087.5
+    g.pvx=258.0;g.pvy=0.0
+    g.step(1.0/60.0,1.0,0.0,0.0,false)
+    let dx=g.px-1500.0
+    let dy=g.py-1100.0
+    assert dx*dx+dy*dy>=17.49*17.49
+    assert g.pvx>150.0 && g.pvy<0.0
+    assert std.f32.abs(dx*g.pvx+dy*g.pvy)<0.1
+    assert g.pvx*g.pvx+g.pvy*g.pvy<=258.0*258.0
+}
+
 test "each checkpoint has two solid gatehouses and an open lane behind the rail" {
     let g=Game.new(901u32)
     g.start_run()

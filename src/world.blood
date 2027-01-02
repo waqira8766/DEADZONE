@@ -160,6 +160,22 @@ priv fn build_city_blocks(mut g:Game) {
 // The dressing in the pack can still be used independently during the chase.
 priv fn city_tick(mut g:Game,dt:f32) {
     g.district_t+=dt
+    // The street wave clock stops on safe decks. Re-entering an exit cannot
+    // award more ammunition; the wave counter survives a checkpoint.
+    if g.blocks.floor==0u8 && g.director.recovery<=0.0 {
+        g.wave_t+=dt
+        if g.wave_t>=20.0 {
+            g.wave_t-=20.0
+            g.wave+=1u32
+            g.swarm_warn_t=2.6
+            g.sfx2=g.sfx2 | 4u8
+            if g.zombies.len()<STREET_LIMIT {spawn_zombie(mut g,1u8)}
+            for _ in 0u64..18u64 {
+                if g.zombies.len()>=STREET_LIMIT {break}
+                spawn_zombie(mut g,0u8)
+            }
+        }
+    }
     if g.objective_done==0u8 {return}
     let west=(g.px-WEST_X)*(g.px-WEST_X)+(g.py-WEST_Y)*(g.py-WEST_Y)
     let east=(g.px-EAST_X)*(g.px-EAST_X)+(g.py-EAST_Y)*(g.py-EAST_Y)
@@ -168,8 +184,11 @@ priv fn city_tick(mut g:Game,dt:f32) {
     g.target_x=x
     g.target_y=if west<east {WEST_Y} else {EAST_Y}
     g.target_r=EXIT_RADIUS
-    if std.f32.min(west,east)<=g.target_r*g.target_r {
+    if g.motor_ticks==0u32 && std.f32.min(west,east)<=g.target_r*g.target_r {
         g.exit_ticks+=1u32
+        if g.exit_ticks==1u32 || g.exit_ticks==361u32 {
+            leave_trace(mut g,x,g.target_y,680.0,6.0)
+        }
     } else {
         g.exit_ticks=0u32
     }

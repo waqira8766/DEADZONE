@@ -159,7 +159,7 @@ test "workshop and blitz persist, while earnings and rerolls reset" {
     g.mods = 255u32
     g.blitz = true
     g.start_run()
-    assert g.p_max_hp == 171.0 && magnet_radius(g) == 240.0
+    assert g.p_max_hp == 216.0 && magnet_radius(g) == 240.0
     g.px = g.target_x
     g.py = g.target_y
     sector_tick(mut g,2.1)
@@ -392,6 +392,55 @@ test "combat ledger caps overkill, tracks boss health and clears on redeploy" {
     assert g.damage[WEP_RAIL]==0.0 && g.boss_damage==0.0
 }
 
+test "survivors deploy at full health and every district scales its original boss tenfold" {
+    let g=Game.new(180u32)
+    g.unlocks=9u32
+    let bases=[180.0f32,160.0,180.0,230.0,180.0,180.0]
+    for h in 0u64..6u64 {
+        g.hangar()
+        g.select_hero(h.to_u8())
+        g.start_run()
+        assert g.p_hp==bases[h] && g.p_hp==g.p_max_hp
+    }
+    for i in 0u32..9u32 {
+        g.zombies.clear()
+        g.district=i.to_u8()
+        g.cleared=i
+        g.district_t=100.0
+        spawn_zombie(mut g,2u8)
+        let base=(3800.0+2050.0*i.to_f32())*(1.0+(1.0+i.to_f32()*1.55+1.0-1.0)*0.34)
+        assert g.zombies[0].hp==base*10.0 && g.zombies[0].max_hp==g.zombies[0].hp
+    }
+}
+
+test "field weapons have distinct volleys and accept only a completed reload" {
+    for id in [20u8,21u8,22u8] {
+        let g=Game.new(918u32)
+        select_route(mut g,CITY_ROUTE)
+        g.choose_starter(id)
+        g.start_run()
+        assert g.starter==id
+        let slot=g.active_gun.to_u64()
+        assert slot==(if id==20u8 {0u64} else if id==21u8 {1u64} else {11u64})
+        refill_kit(mut g)
+        let cap=capacity(g,slot)
+        assert cap==(if id==20u8 {15u32} else if id==21u8 {2u32} else {5u32})
+        g.wep_cd[slot]=0.0
+        step_weapons(mut g,0.016,0.0,true)
+        assert g.bullets.len()==(if id==20u8 {3u64} else if id==21u8 {9u64} else {1u64})
+        assert g.kit.rounds[slot]==cap-1u32
+        if id==22u8 {assert g.bullets[0].dmg>200.0 && g.bullets[0].pierce>=5u8}
+        start_reload(mut g,slot)
+        assert !spend_round(mut g,slot)
+        let bytes=std.bytes.Bytes.new()
+        assert save_city(g,mut bytes)
+        let .Some(s)=read_city(bytes.view_of()) else {assert false;return}
+        assert s.starter==id && s.kit.reload[slot]==reload_seconds(g,slot)
+        kit_tick(mut s,reload_seconds(g,slot))
+        assert s.kit.rounds[slot]==cap && s.kit.reserve[slot]==cap*3u32-1u32
+    }
+}
+
 test "boss rush has three distinct bosses with no route unlocks" {
     let g=Game.new(16u32)
     choose_contract(mut g,1u32,1u32)
@@ -399,6 +448,7 @@ test "boss rush has three distinct bosses with no route unlocks" {
     for d in [0u8,3u8,8u8] {
         assert g.district==d && g.stage==1u8 && g.cage_active
         assert g.zombies[0].kind==Z_BOSS && g.zombies[0].hp==g.boss_hp
+        assert g.boss_hp==18000.0+g.cleared.to_f32()*17000.0 && g.boss_hp==g.boss_max_hp
         g.zombies[0].hp=0.0
         g.step(0.02,0.0,0.0,0.0,false)
         if d!=8u8 {
@@ -415,7 +465,7 @@ test "daily contract repeats openings, advances waves and scales payout" {
     let g=Game.new(951u32)
     choose_contract(mut g,63u32,20036u32)
     g.start_run()
-    assert g.rerolls==0u8 && g.p_max_hp<100.0
+    assert g.rerolls==0u8 && g.p_max_hp==180.0*0.65
     let x=g.zombies[0].x
     g.start_run()
     assert g.zombies[0].x==x && g.district==(20036u32%9u32).to_u8()

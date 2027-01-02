@@ -12,7 +12,8 @@ import zlib
 src = Path(__file__).resolve().parents[1] / "src"
 target = src / "city_codec.blood"
 skip = {
-    "Game": {"obstacles", "cues", "sfx1", "sfx2"},
+    # world_save.blood appends the optional vehicle record after the v1 payload.
+    "Game": {"obstacles", "cues", "sfx1", "sfx2", "motor_ticks", "motor_hits", "motor_used"},
     "Director": {"cells", "neighbors"},
     "Blocks": {"focus", "starts", "nearby"},
 }

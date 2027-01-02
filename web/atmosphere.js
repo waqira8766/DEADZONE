@@ -2,7 +2,7 @@
 // advance a storm. Districts have their own local time and prevailing weather.
 //              sun       horizon   night     lamps     hour  rain offset
 const districts=[
-  [0xffca8a,0x989697,0x1d354d,0xffb558,16.8, .12],
+  [0xffc48d,0x8a9da1,0x122e3e,0xffac59,16.8, .12],
   [0xffb777,0xb39a81,0x392b38,0xff8346, 7.1, .61],
   [0xc1f4f0,0x8baeb6,0x143a40,0x86ffef,20.8, .34],
   [0xff9555,0xba7651,0x411f26,0xff7733,17.4, .65],
@@ -48,7 +48,7 @@ export function createAtmosphere(T,scene,city,key,fill,spot){
     }
     lastClock=time;
     const d=st.district,[sun,haze,night,lamp,start,offset]=districts[d];
-    const angle=(time/156+start/24)*2*Math.PI;
+    const angle=(time/156+(st.city?18.45:start)/24)*2*Math.PI;
     const altitude=-Math.cos(angle),day=ramp(-.33,.38,altitude);
     const front=(time/91+offset)%1;
     const manual=st.weather!=null;
@@ -62,20 +62,23 @@ export function createAtmosphere(T,scene,city,key,fill,spot){
     st.lampColor=lamp;st.outages=disabled;st.lamps=lamps;
     st.lightNotice=time<until?notice:'';
     sunColor.setHex(0x719ee8).multiplyScalar(.24).lerp(tint.setHex(sun),day).multiplyScalar(1-.63*storm-.51*mist);
-    scene.fog.color.setHex(night).lerp(tint.setHex(haze),day).lerp(tint.setHex(0xbad9ee),lightning*.13);
+    const dusk=1-Math.abs(2*day-1);
+    scene.fog.color.setHex(night).lerp(tint.setHex(haze),day)
+      .lerp(tint.setHex(0x548593),.21*rain+.12*mist)
+      .lerp(tint.setHex(0xffc28a),dusk*.14).lerp(tint.setHex(0xbad9ee),lightning*.13);
     scene.fog.density=st.immersive?.011+.004*rain+.022*mist+.003*storm:.005+.002*rain+.005*mist;
     scene.background.copy(scene.fog.color);
     key.color.setHex(0x8abfff).lerp(tint.setHex(sun),day).lerp(tint.setHex(0xd8eeff),lightning*.4);
-    key.intensity=1.55+day*1.54-.32*storm+lightning;
+    key.intensity=1.82+day*1.43-.32*storm+lightning;
     // Keep the visible disc, directional shadows and specular reflections together.
     // At night the opposite arc supplies cool moonlight.
     orb.set(Math.sin(angle)*(day*2-1)*18,5+Math.abs(altitude)*24,-17).normalize();
     key.position.copy(key.target.position).addScaledVector(orb,32);
     st.orb=orb;
-    fill.color.setHex(0x86b9fd).lerp(tint.setHex(0xffe8ca),day);
-    fill.intensity=.82+day*.73;
+    fill.color.setHex(0x67cedc).lerp(tint.setHex(0xffe8ca),day).lerp(tint.setHex(0x96dcef),rain*.32);
+    fill.intensity=.92+day*.55;
     fill.position.set(-Math.sin(angle)*8,8,15);
-    bounce.color.setHex(0x8ca6d1).lerp(tint.setHex(0xcce1ee),day);
+    bounce.color.setHex(0x80b8ce).lerp(tint.setHex(0xcce1ee),day);
     bounce.groundColor.setHex(0x574555).lerp(tint.setHex(0x897766),day);
     bounce.intensity=1.05+day*.42+lightning*.4;
     if(st.field.floor===2){
@@ -98,12 +101,13 @@ export function createAtmosphere(T,scene,city,key,fill,spot){
     st.nearSwitch=switchIndex>=0;
     st.lampPower=st.nearSwitch&&!disabled.has(switchIndex);
     const lights=city.userData.lights||[];
+    st.roadLights=lights;
     for(let i=0;i<lights.length;i++){
       const p=lamps[i?second:first],l=lights[i];
       l.intensity=0;
       if(!p||(i&&low))continue;
       l.position.copy(p);l.color.setHex(lamp);
-      l.intensity=(48-24*day)*(1-ramp(105,576,i?b:a));
+      l.intensity=(56-29*day+7*rain)*(1-ramp(105,576,i?b:a));
     }
     spot.intensity=torch?47+18*(1-day):0;
     spot.angle=st.immersive?.395:.48;spot.penumbra=.72;
